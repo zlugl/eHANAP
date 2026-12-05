@@ -119,7 +119,7 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
               () => onNavigate('jobs')
             )}
             {renderTabButton(
-              'Applications',
+              'Status',
               <FileCheck2 className="w-4.5 h-4.5" aria-hidden="true" />,
               currentView === 'seeker-applications',
               () => onNavigate('seeker-applications')

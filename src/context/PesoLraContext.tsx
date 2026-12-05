@@ -13,6 +13,7 @@ import {
   COLLECTIONS,
   subscribeToSupabaseTable,
 } from '../services/supabaseService';
+import { storageAdapter } from '../lib/storageAdapter';
 import { useAuth } from './AuthContext';
 import { useNotification } from './NotificationContext';
 import { useToast } from './ToastContext';
@@ -43,19 +44,38 @@ export const PesoLraProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const { showToast } = useToast();
   const { employers, jobSeekers, setJobSeekers, setAnnouncements, logAudit, isSupabaseConnected } = useDirectory();
 
-  const [referralSlips, setReferralSlips] = useState<PesoReferralSlip[]>(INITIAL_REFERRAL_SLIPS);
-  const [localRecruitmentActivities, setLocalRecruitmentActivities] = useState<LocalRecruitmentActivity[]>(INITIAL_LRA_EVENTS);
+  const [referralSlips, setReferralSlips] = useState<PesoReferralSlip[]>(() =>
+    storageAdapter.getStoredReferralSlips(INITIAL_REFERRAL_SLIPS)
+  );
+  const [localRecruitmentActivities, setLocalRecruitmentActivities] = useState<LocalRecruitmentActivity[]>(() =>
+    storageAdapter.getStoredLraEvents(INITIAL_LRA_EVENTS)
+  );
+
+  useEffect(() => {
+    storageAdapter.setStoredReferralSlips(referralSlips);
+  }, [referralSlips]);
+
+  useEffect(() => {
+    storageAdapter.setStoredLraEvents(localRecruitmentActivities);
+  }, [localRecruitmentActivities]);
 
   // Subscribe to PESO referral slips and LRA events once Supabase connection is established
   useEffect(() => {
     if (!isSupabaseConnected) return;
 
+    const mergeById = <T extends { id: string }>(prev: T[], incoming: T[]): T[] => {
+      const map = new Map<string, T>();
+      prev.forEach((item) => map.set(item.id, item));
+      incoming.forEach((item) => map.set(item.id, item));
+      return Array.from(map.values());
+    };
+
     const unsubs = [
       subscribeToSupabaseTable<PesoReferralSlip>(SUPABASE_TABLES.REFERRAL_SLIPS, (data) => {
-        if (data && data.length > 0) setReferralSlips(data);
+        if (data && data.length > 0) setReferralSlips((prev) => mergeById(prev, data));
       }),
       subscribeToSupabaseTable<LocalRecruitmentActivity>(SUPABASE_TABLES.LRA_EVENTS, (data) => {
-        if (data && data.length > 0) setLocalRecruitmentActivities(data);
+        if (data && data.length > 0) setLocalRecruitmentActivities((prev) => mergeById(prev, data));
       }),
     ];
 

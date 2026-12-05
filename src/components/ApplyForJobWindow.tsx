@@ -108,6 +108,13 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
         type: 'success'
       });
 
+      const fileDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+
       try {
         const extracted = await parseResumeFile(file);
         if (currentSeekerProfile) {
@@ -124,11 +131,21 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
             ...(extracted.softSkills || [])
           ])).filter(Boolean);
 
+          const lowerName = file.name.toLowerCase();
           const newResumeObj = {
             id: newResumeId,
             fileName: file.name,
             fileSize: sizeStr,
-            fileType: (file.name.endsWith('.docx') ? 'docx' : 'pdf') as 'pdf' | 'doc' | 'docx',
+            fileType: lowerName.endsWith('.docx')
+              ? 'docx'
+              : lowerName.endsWith('.doc')
+              ? 'doc'
+              : lowerName.endsWith('.png')
+              ? 'png'
+              : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
+              ? 'jpg'
+              : 'pdf',
+            fileUrl: fileDataUrl || undefined,
             uploadedAt: new Date().toISOString(),
             validationStatus: 'validated' as const,
             extractedSkills: extracted.extractedSkills || [],

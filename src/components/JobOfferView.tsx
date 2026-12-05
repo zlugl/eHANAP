@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext';
 import { getOrCalculateMatch } from '../utils/matchResolver';
 import { ApplyForJobWindow } from './ApplyForJobWindow';
 import { WriteCompanyReviewModal } from './WriteCompanyReviewModal';
+import { JobCardAppliedStatusBar } from './JobCardAppliedStatusBar';
+import { formatTrackerDate, getStatusDisplayMeta } from '../utils/applicationStatusUtils';
 import { 
   ArrowLeft, 
   Bookmark, 
@@ -263,11 +265,22 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
-              {/* Employer Profile Avatar & Verified Badge (Blank container when no logo uploaded) */}
+              {/* Employer Profile Avatar -> opens Employer Public Profile */}
               <button
                 type="button"
-                onClick={() => setActiveTab('company')}
-                title="View Employer Profile & Accreditation"
+                onClick={() => {
+                  if (onNavigate) {
+                    onNavigate('public-profile', {
+                      profileType: 'employer',
+                      employerId: employer?.id || fullJobPost?.employerId,
+                      userId: employer?.userId,
+                      companyName: job.companyName,
+                    });
+                  } else {
+                    setActiveTab('company');
+                  }
+                }}
+                title={`View ${job.companyName}'s profile`}
                 className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 flex items-center justify-center shadow-md shrink-0 border border-white/25 overflow-hidden cursor-pointer hover:ring-4 hover:ring-white/30 transition-all active:scale-95 group"
               >
                 {employerLogo ? (
@@ -311,7 +324,24 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                 </h2>
 
                 <p className="text-xs sm:text-sm text-white/80 font-medium flex items-center gap-1.5 flex-wrap">
-                  <span className="font-semibold text-white">{job.companyName}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onNavigate) {
+                        onNavigate('public-profile', {
+                          profileType: 'employer',
+                          employerId: employer?.id || fullJobPost?.employerId,
+                          userId: employer?.userId,
+                          companyName: job.companyName,
+                        });
+                      } else {
+                        setActiveTab('company');
+                      }
+                    }}
+                    className="font-semibold text-white hover:underline cursor-pointer"
+                  >
+                    {job.companyName}
+                  </button>
                   <span className="text-white/40">•</span>
                   <span className="flex items-center gap-1 text-white/80">
                     <MapPin className="w-3.5 h-3.5 text-white/60" />
@@ -337,10 +367,16 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
               {/* Desktop Quick Apply Button */}
               <div className="hidden md:flex items-center gap-2 mt-2">
                 {existingApp ? (
-                  <div className="px-5 py-2.5 bg-emerald-500/30 border border-emerald-400/50 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm">
-                    <CheckCircle className="w-4 h-4 text-emerald-300" />
-                    <span>Application Submitted</span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate && onNavigate('seeker-applications', { applicationId: existingApp.id })
+                    }
+                    className="px-5 py-2.5 bg-white text-[#111111] border border-white/60 font-semibold text-xs rounded-full flex items-center gap-1.5 cursor-pointer hover:bg-[#F7F7F8] transition-colors"
+                  >
+                    <CheckCircle className="w-4 h-4 text-[#111111]" />
+                    <span>Already Applied · {getStatusDisplayMeta(existingApp.currentStatus).label}</span>
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -1087,20 +1123,32 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
               </h3>
 
               {existingApp ? (
-                <div className="space-y-2">
-                  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-emerald-600" />
-                    <span>Application Submitted</span>
+                <div className="space-y-3 font-['Inter',sans-serif]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F8] border border-[#EAEAEA] text-[#111111] text-xs font-semibold">
+                      <CheckCircle className="w-3.5 h-3.5 text-[#111111]" />
+                      <span>Already Applied</span>
+                    </span>
+                    <span className="text-[11px] text-[#6B7280] tabular-nums">
+                      {formatTrackerDate(existingApp.appliedDate)}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Your profile and active resume have been dispatched to {job.companyName}.
-                  </p>
+
+                  <JobCardAppliedStatusBar
+                    application={existingApp}
+                    onTrackApplication={(applicationId) =>
+                      onNavigate && onNavigate('seeker-applications', { applicationId })
+                    }
+                  />
+
                   <button
                     type="button"
-                    onClick={() => onNavigate && onNavigate('seeker-applications')}
-                    className="w-full py-2.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1"
+                    onClick={() =>
+                      onNavigate && onNavigate('seeker-applications', { applicationId: existingApp.id })
+                    }
+                    className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-[#111111] hover:bg-[#262626] rounded-full transition-colors cursor-pointer flex items-center justify-center gap-1"
                   >
-                    <span>View in My Applications</span>
+                    <span>Open Application Timeline</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1152,10 +1200,16 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
           </button>
 
           {existingApp ? (
-            <div className="flex-1 h-12 bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-xs">
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
-              <span>Application Submitted</span>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate && onNavigate('seeker-applications', { applicationId: existingApp.id })
+              }
+              className="flex-1 h-12 bg-[#111111] hover:bg-[#262626] text-white font-semibold text-xs rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <CheckCircle className="w-4 h-4 text-white" />
+              <span>Already Applied · {getStatusDisplayMeta(existingApp.currentStatus).label}</span>
+            </button>
           ) : (
             <button
               type="button"

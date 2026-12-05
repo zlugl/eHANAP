@@ -412,7 +412,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                       }`}
                     >
                       <FileCheck2 className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                      <span>Applications</span>
+                      <span>Application Status</span>
                     </button>
                     <button
                       type="button"

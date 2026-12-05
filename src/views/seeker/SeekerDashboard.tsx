@@ -4,6 +4,8 @@ import { NotificationDrawer } from '../../components/NotificationDrawer';
 import { getFilteredUserNotifications } from '../../utils/notificationUtils';
 import { JobOfferView } from '../../components/JobOfferView';
 import { ApplyForJobWindow } from '../../components/ApplyForJobWindow';
+import { JobCardAppliedStatusBar } from '../../components/JobCardAppliedStatusBar';
+import { formatTrackerDate, getApplicationRefId, getStatusDisplayMeta, getToneBadgeClasses } from '../../utils/applicationStatusUtils';
 import { ResumeUploadModal } from './ResumeUploadModal';
 import { ResumePDFExportModal } from '../../components/ResumePDFExportModal';
 import { ResumeBuilderModal } from '../../components/ResumeBuilderModal';
@@ -41,6 +43,7 @@ interface SeekerDashboardProps {
 
 interface DisplayJob {
   id: string;
+  employerId?: string;
   title: string;
   companyName: string;
   logoLetter: string;
@@ -290,6 +293,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
 
         return {
           id: job.id,
+          employerId: job.employerId,
           title: job.title,
           companyName: compName,
           logoLetter: `${initial}.`,
@@ -676,7 +680,20 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                             {inv.jobTitle || rawJob?.title || 'Job Vacancy'}
                           </h3>
                           <p className="text-xs font-semibold text-[var(--color-ink-muted)] uppercase mt-0.5">
-                            {inv.companyName || rawJob?.companyName} • {rawJob?.municipality || 'Oriental Mindoro'}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigate('public-profile', {
+                                  profileType: 'employer',
+                                  employerId: inv.employerId || rawJob?.employerId,
+                                  companyName: inv.companyName || rawJob?.companyName,
+                                })
+                              }
+                              className="hover:text-[var(--color-ink)] hover:underline cursor-pointer uppercase"
+                            >
+                              {inv.companyName || rawJob?.companyName}
+                            </button>{' '}
+                            • {rawJob?.municipality || 'Oriental Mindoro'}
                           </p>
                         </div>
 
@@ -788,88 +805,44 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               <div className="space-y-3">
                 {Array.from(myApplicationsMap.values()).map((app: any) => {
                   const job = jobPosts.find(j => j.id === app.jobId);
-                  const stageLabel = formatStageLabel(app.currentStatus);
-                  const stageIdx = getStageIndex(app.currentStatus);
-                  const isRejected = ['rejected', 'not_selected'].includes(app.currentStatus);
-                  const isHired = app.currentStatus === 'hired';
-                  const stages = ['Pending', 'Under Review', 'Shortlisted', 'Hired'];
+                  const meta = getStatusDisplayMeta(app.currentStatus);
+                  const tone = getToneBadgeClasses(meta.tone);
+                  const refId = getApplicationRefId(app);
 
                   return (
                     <div
                       key={app.id}
-                      className="bg-[var(--color-paper)] rounded-2xl p-4 sm:p-5 border border-[var(--color-rule)] space-y-3.5"
+                      onClick={() => onNavigate('seeker-applications', { applicationId: app.id })}
+                      className="bg-[#FFFFFF] rounded-[20px] p-5 border border-[#EAEAEA] hover:border-[#111111] transition-colors cursor-pointer space-y-3.5 font-['Inter',sans-serif]"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-[var(--color-ink)] text-sm sm:text-base">
-                              {job?.title || 'Job Vacancy'}
-                            </h3>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
-                              <Sparkles className="w-3 h-3 text-emerald-600" />
-                              <span>{Math.round(app.matchScore || app.matchResult?.overallMatch || 80)}% Match</span>
-                            </span>
-                          </div>
-                          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-                            {job?.companyName || 'Employer'} • {job?.municipality || 'Roxas'}
+                        <div className="min-w-0">
+                          <span className="text-[11px] font-medium text-[#6B7280] tabular-nums">
+                            {refId} · Applied {formatTrackerDate(app.appliedDate)}
+                          </span>
+                          <h3 className="font-semibold text-[#111111] text-sm sm:text-base mt-0.5 truncate">
+                            {job?.title || app.jobTitle || 'Job Vacancy'}
+                          </h3>
+                          <p className="text-xs text-[#6B7280] mt-0.5 truncate">
+                            {job?.companyName || 'Employer'} · {job?.municipality || 'Roxas'}
                           </p>
                         </div>
 
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                            isHired
-                              ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                              : isRejected
-                              ? 'bg-rose-100 text-rose-900 border-rose-300'
-                              : 'bg-blue-50 text-blue-800 border-blue-200'
-                          }`}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border shrink-0 ${tone.pill}`}
                         >
-                          {stageLabel}
+                          <span className={`w-1.5 h-1.5 rounded-full ${tone.dot}`} />
+                          <span>{meta.label}</span>
                         </span>
                       </div>
 
-                      {/* Real-time 4-Stage Visual Progress Tracker */}
-                      <div className="pt-2 border-t border-[var(--color-rule)] space-y-2">
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {stages.map((st, idx) => {
-                            const isDone = !isRejected && stageIdx >= idx;
-                            const isCurrent = !isRejected && stageIdx === idx;
-                            return (
-                              <div key={st} className="space-y-1">
-                                <div
-                                  className={`h-1.5 rounded-full transition-all ${
-                                    isRejected
-                                      ? idx === 0
-                                        ? 'bg-rose-500'
-                                        : 'bg-rose-100'
-                                      : isDone
-                                      ? isHired
-                                        ? 'bg-emerald-600'
-                                        : 'bg-[var(--color-ink)]'
-                                      : 'bg-[var(--color-paper-warm)] border border-[var(--color-rule)]'
-                                  }`}
-                                />
-                                <span
-                                  className={`block text-[10px] text-center ${
-                                    isCurrent
-                                      ? 'font-bold text-[var(--color-ink)]'
-                                      : isDone
-                                      ? 'font-semibold text-[var(--color-ink-muted)]'
-                                      : 'text-[var(--color-ink-muted)]/60'
-                                  }`}
-                                >
-                                  {st}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {isRejected && (
-                          <p className="text-[11px] font-semibold text-rose-700">
-                            Status: Application was marked as Rejected by the employer.
-                          </p>
-                        )}
-                      </div>
+                      <JobCardAppliedStatusBar
+                        application={app}
+                        onTrackApplication={(applicationId) =>
+                          onNavigate('seeker-applications', { applicationId })
+                        }
+                        compact
+                      />
                     </div>
                   );
                 })}
@@ -914,6 +887,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               filteredSuggested.map((job) => {
                 const isBookmarked = isJobBookmarked(job.id);
                 const match = getJobMatchScore(job.id);
+                const existingSuggestedApp = myApplicationsMap.get(job.id);
                 return (
                   <div
                     key={job.id}
@@ -928,32 +902,64 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                           <span className="tabular-nums font-bold">{match.score}% Match</span>
                         </div>
                         <div className="flex items-center gap-1">
-                          {job.isUrgent && (
+                          {existingSuggestedApp && (
+                            <span className="text-[10px] font-semibold text-[#111111] bg-[#F7F7F8] px-2.5 py-0.5 rounded-full border border-[#EAEAEA]">
+                              Already Applied
+                            </span>
+                          )}
+                          {job.isUrgent && !existingSuggestedApp && (
                             <span className="text-[10px] font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded-md border border-orange-200">
                               ⚡ Urgent
                             </span>
                           )}
-                          <span className="text-[10px] font-medium text-[var(--color-ink)] bg-[var(--color-paper-warm)] px-2 py-0.5 rounded-md border border-[var(--color-rule)]">
-                            {match.label}
-                          </span>
+                          {!existingSuggestedApp && (
+                            <span className="text-[10px] font-medium text-[var(--color-ink)] bg-[var(--color-paper-warm)] px-2 py-0.5 rounded-md border border-[var(--color-rule)]">
+                              {match.label}
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       {/* Top Row: Logo, Title & Bookmark */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          {/* Company Logo (Blank container when no logo uploaded) */}
-                          <div className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
+                          {/* Clickable Company Logo -> opens Employer Public Profile */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate('public-profile', {
+                                profileType: 'employer',
+                                employerId: job.employerId,
+                                companyName: job.companyName,
+                              });
+                            }}
+                            title={`View ${job.companyName}'s profile`}
+                            className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] hover:border-[#111111] flex items-center justify-center shadow-xs shrink-0 overflow-hidden cursor-pointer transition-colors"
+                          >
                             {job.logoUrl ? (
                               <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" />
                             ) : null}
-                          </div>
+                          </button>
                           <div>
                             <h3 className="font-bold text-[var(--color-ink)] text-sm sm:text-base leading-tight group-hover:text-[var(--color-accent)] transition-colors line-clamp-1">
                               {job.title}
                             </h3>
                             <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                              <span className="text-xs text-[var(--color-ink-muted)] font-medium">{job.companyName}</span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onNavigate('public-profile', {
+                                    profileType: 'employer',
+                                    employerId: job.employerId,
+                                    companyName: job.companyName,
+                                  });
+                                }}
+                                className="text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline font-medium cursor-pointer text-left"
+                              >
+                                {job.companyName}
+                              </button>
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--color-paper-warm)] border border-[var(--color-rule)] text-[var(--color-ink)] text-[10px] font-medium">
                                 <CheckCircle2 className="w-3 h-3 text-[var(--color-accent)] stroke-[2.5]" aria-hidden="true" />
                                 <span>PESO-Verified</span>
@@ -1021,6 +1027,16 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                         </span>
                       </div>
                     </div>
+
+                    {existingSuggestedApp && (
+                      <JobCardAppliedStatusBar
+                        application={existingSuggestedApp}
+                        onTrackApplication={(applicationId) =>
+                          onNavigate('seeker-applications', { applicationId })
+                        }
+                        compact
+                      />
+                    )}
 
                   </div>
                 );
@@ -1096,16 +1112,8 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                       </div>
                       <div className="flex items-center gap-1.5">
                         {existingApp && (
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                              isHired
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : isRejected
-                                ? 'bg-rose-100 text-rose-900 border-rose-300'
-                                : 'bg-blue-50 text-blue-800 border-blue-200'
-                            }`}
-                          >
-                            Status: {stageLabel}
+                          <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-[#EAEAEA] bg-[#F7F7F8] text-[#111111]">
+                            Already Applied
                           </span>
                         )}
                         <span className="text-[10px] font-medium text-[var(--color-ink)] bg-[var(--color-paper-warm)] px-2 py-0.5 rounded-md border border-[var(--color-rule)]">
@@ -1117,18 +1125,43 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                     {/* Top Row: Logo, Title & Bookmark */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        {/* Company Logo (Blank container when no logo uploaded) */}
-                        <div className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
+                        {/* Clickable Company Logo -> opens Employer Public Profile */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNavigate('public-profile', {
+                              profileType: 'employer',
+                              employerId: job.employerId,
+                              companyName: job.companyName,
+                            });
+                          }}
+                          title={`View ${job.companyName}'s profile`}
+                          className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] hover:border-[#111111] flex items-center justify-center shadow-xs shrink-0 overflow-hidden cursor-pointer transition-colors"
+                        >
                           {job.logoUrl ? (
                             <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" />
                           ) : null}
-                        </div>
+                        </button>
                         <div>
                           <h3 className="font-bold text-[var(--color-ink)] text-sm sm:text-base leading-tight group-hover:text-[var(--color-accent)] transition-colors line-clamp-1">
                             {job.title}
                           </h3>
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                            <span className="text-xs text-[var(--color-ink-muted)] font-medium">{job.companyName}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNavigate('public-profile', {
+                                  profileType: 'employer',
+                                  employerId: job.employerId,
+                                  companyName: job.companyName,
+                                });
+                              }}
+                              className="text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline font-medium cursor-pointer text-left"
+                            >
+                              {job.companyName}
+                            </button>
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--color-paper-warm)] border border-[var(--color-rule)] text-[var(--color-ink)] text-[10px] font-medium">
                               <CheckCircle2 className="w-3 h-3 text-[var(--color-accent)] stroke-[2.5]" aria-hidden="true" />
                               <span>PESO-Verified</span>
@@ -1182,42 +1215,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                       )}
                     </div>
 
-                    {/* Inline Application Status Tracker if Applied */}
-                    {existingApp && (
-                      <div className="p-3 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-[var(--color-ink)]">Application Stage Tracker:</span>
-                          <span className="font-bold text-[var(--color-accent)]">{stageLabel}</span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {['Pending', 'Under Review', 'Shortlisted', 'Hired'].map((st, idx) => {
-                            const isDone = !isRejected && stageIdx >= idx;
-                            return (
-                              <div key={st} className="space-y-1">
-                                <div
-                                  className={`h-1.5 rounded-full ${
-                                    isRejected
-                                      ? idx === 0
-                                        ? 'bg-rose-500'
-                                        : 'bg-rose-100'
-                                      : isDone
-                                      ? isHired
-                                        ? 'bg-emerald-600'
-                                        : 'bg-[var(--color-ink)]'
-                                      : 'bg-slate-200'
-                                  }`}
-                                />
-                                <span className="block text-[9px] text-center font-semibold text-[var(--color-ink-muted)]">
-                                  {st}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Bottom Row: Experience Level, Salary & Direct Apply Action */}
+                    {/* Bottom Row: Experience Level, Salary & Direct Apply / Already Applied Lock */}
                     <div className="pt-2.5 flex items-center justify-between gap-2 border-t border-[var(--color-rule)]">
                       <div>
                         <span className="font-bold text-[var(--color-ink)] text-xs sm:text-sm font-mono tabular-nums">
@@ -1229,17 +1227,10 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                       </div>
 
                       {existingApp ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNavigate('seeker-applications');
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Track Status ({stageLabel})</span>
-                        </button>
+                        <span className="px-3.5 py-1.5 rounded-full bg-[#F7F7F8] text-[#111111] border border-[#EAEAEA] text-xs font-semibold inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#111111]" />
+                          <span>Already Applied</span>
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -1251,6 +1242,16 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                         </button>
                       )}
                     </div>
+
+                    {/* Minimalist Live Status Bar at bottom of job card */}
+                    {existingApp && (
+                      <JobCardAppliedStatusBar
+                        application={existingApp}
+                        onTrackApplication={(applicationId) =>
+                          onNavigate('seeker-applications', { applicationId })
+                        }
+                      />
+                    )}
 
                   </div>
                 );

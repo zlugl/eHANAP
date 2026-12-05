@@ -4,6 +4,8 @@ import {
   JobStatus,
   Application,
   ApplicationStatus,
+  ApplicationInterviewDetails,
+  ApplicationOfferDetails,
   Interview,
   NotificationItem,
   JobAlertSubscription,
@@ -13,6 +15,11 @@ import {
   MatchResult,
   MatchResolverOptions,
 } from '../types';
+import {
+  generateApplicationReferenceId,
+  getStatusDisplayMeta,
+  isRoleAllowedToSetStatus,
+} from '../utils/applicationStatusUtils';
 import {
   INITIAL_JOB_POSTS,
   INITIAL_APPLICATIONS,
@@ -33,6 +40,12 @@ import { useToast } from './ToastContext';
 import { useDirectory } from './DirectoryContext';
 import { saveDocument, saveDocuments, deleteDocument } from './persistence';
 
+export interface UpdateApplicationStatusOptions {
+  interviewDetails?: ApplicationInterviewDetails;
+  offerDetails?: ApplicationOfferDetails;
+  skipCalendarSync?: boolean;
+}
+
 export interface JobsContextType {
   jobPosts: JobPost[];
   setJobPosts: React.Dispatch<React.SetStateAction<JobPost[]>>;
@@ -50,7 +63,8 @@ export interface JobsContextType {
   updateJobPost: (jobId: string, updates: Partial<JobPost>) => void;
   deleteJobPost: (jobId: string) => void;
   applyForJob: (jobId: string, seekerId: string, resumeId: string, coverNote?: string) => { success: boolean; message: string; application?: Application };
-  updateApplicationStatus: (applicationId: string, status: ApplicationStatus, notes?: string) => void;
+  updateApplicationStatus: (applicationId: string, status: ApplicationStatus, notes?: string, options?: UpdateApplicationStatusOptions) => void;
+  markApplicationReceived: (applicationId: string) => void;
   upsertCandidateApplicationStatus: (jobId: string, seekerId: string, status: ApplicationStatus, notes?: string) => Application | null;
   withdrawApplication: (applicationId: string, notes?: string) => void;
   submitApplicationFeedback: (applicationId: string, feedback: { rating: number; comment: string; submittedBy: string }) => void;
@@ -117,21 +131,31 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!isSupabaseConnected) return;
 
+    const mergeById = <T extends { id: string }>(prev: T[], incoming: T[]): T[] => {
+      const map = new Map<string, T>();
+      prev.forEach((item) => map.set(item.id, item));
+      incoming.forEach((item) => map.set(item.id, item));
+      return Array.from(map.values());
+    };
+
     const unsubs = [
       subscribeToSupabaseTable<JobPost>(SUPABASE_TABLES.JOB_POSTS, (data) => {
-        if (data && data.length > 0) setJobPosts(data);
+        if (data && data.length > 0) setJobPosts((prev) => mergeById(prev, data));
       }),
       subscribeToSupabaseTable<Application>(SUPABASE_TABLES.APPLICATIONS, (data) => {
-        if (data && data.length > 0) setApplications(data);
+        if (data && data.length > 0) setApplications((prev) => mergeById(prev, data));
       }),
       subscribeToSupabaseTable<Interview>(SUPABASE_TABLES.INTERVIEWS, (data) => {
-        if (data && data.length > 0) setInterviews(data);
+        if (data && data.length > 0) setInterviews((prev) => mergeById(prev, data));
       }),
       subscribeToSupabaseTable<JobAlertSubscription>(SUPABASE_TABLES.JOB_SUBSCRIPTIONS, (data) => {
-        if (data && data.length > 0) setJobSubscriptions(data);
+        if (data && data.length > 0) setJobSubscriptions((prev) => mergeById(prev, data));
       }),
       subscribeToSupabaseTable<CandidateMatch>(SUPABASE_TABLES.CANDIDATE_MATCHES, (data) => {
-        if (data && data.length > 0) setCandidateMatches(data);
+        if (data && data.length > 0) setCandidateMatches((prev) => mergeById(prev, data));
+      }),
+      subscribeToSupabaseTable<CandidateInvitation>(SUPABASE_TABLES.INVITATIONS, (data) => {
+        if (data && data.length > 0) setInvitations((prev) => mergeById(prev, data));
       }),
     ];
 
@@ -526,38 +550,38 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       job
     );
 
+    const nowIso = new Date().toISOString();
     const initialHistory: Application['statusHistory'] = [
       {
         status: 'submitted',
-        updatedAt: new Date().toISOString(),
-        updatedBy: `${seeker.firstName} ${seeker.lastName}`,
+        updatedAt: nowIso,
+        timestamp: nowIso,
+        updatedBy: `${seeker.firstName} ${seeker.lastName}`.trim(),
+        updatedByRole: 'job_seeker',
         notes: coverNote
           ? `Application submitted with note: "${coverNote.slice(0, 100)}${coverNote.length > 100 ? '...' : ''}"`
-          : 'Application submitted via eHANAP platform.',
+          : 'Application submitted via eHANAP.',
       }
     ];
 
-    if (atsResult.score >= 50) {
-      initialHistory.push({
-        status: 'ats_screened',
-        updatedAt: new Date().toISOString(),
-        updatedBy: 'eHANAP ATS Engine',
-        notes: `ATS Audit passed with score ${atsResult.score}/100 (Grade ${atsResult.grade}, ${atsResult.matchedKeywords.length} matching job keywords).`,
-      });
-    }
+    const referenceId = generateApplicationReferenceId(
+      applications.map(a => a.referenceId).filter(Boolean) as string[]
+    );
 
     const newApp: Application = {
       id: `app-${crypto.randomUUID()}`,
+      referenceId,
       jobId,
+      jobTitle: job.title,
       jobSeekerId: seekerId,
       employerId: job.employerId,
-      appliedDate: new Date().toISOString(),
+      appliedDate: nowIso,
       resumeId,
       coverNote: coverNote?.trim() || undefined,
-      currentStatus: atsResult.score >= 60 ? 'ats_screened' : 'submitted',
+      currentStatus: 'submitted',
       matchResult,
       matchScore: matchResult.overallMatch,
-      applicantName: `${seeker.firstName} ${seeker.lastName}`,
+      applicantName: `${seeker.firstName} ${seeker.lastName}`.trim(),
       decisionTreeOutcome: matchResult.outcome,
       atsScore: atsResult.score,
       atsResult,
@@ -610,48 +634,289 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true, message: 'Application submitted successfully!', application: newApp };
   };
 
-  // Update Application Status (Employer)
-  const updateApplicationStatus = (applicationId: string, status: ApplicationStatus, notes?: string) => {
+  // Update Application Status (Role-Permissioned Two-Way Sync)
+  const updateApplicationStatus = (
+    applicationId: string,
+    status: ApplicationStatus,
+    notes?: string,
+    options?: UpdateApplicationStatusOptions
+  ) => {
     const app = applications.find(a => a.id === applicationId);
     if (!app) {
       logAudit('APPLICATION_STATUS_UPDATED', 'Application', applicationId, `Status changed to ${status}`);
       return;
     }
 
+    // Role permission enforcement
+    if (currentUser && !isRoleAllowedToSetStatus(currentUser.role, status)) {
+      showToast({
+        title: 'Action Not Permitted',
+        message: 'Your current account role is not authorized to trigger this status update.',
+        type: 'alert',
+      });
+      return;
+    }
+
     const job = jobPosts.find(j => j.id === app.jobId);
     const seeker = jobSeekers.find(s => s.id === app.jobSeekerId);
+    const employer = employers.find(e => e.id === app.employerId);
+    const nowIso = new Date().toISOString();
+
+    const actorRole = currentUser?.role || 'system';
+    const actorName =
+      actorRole === 'employer'
+        ? employer?.companyName || currentUser?.name || 'Employer'
+        : actorRole === 'job_seeker'
+        ? (seeker ? `${seeker.firstName} ${seeker.lastName}`.trim() : currentUser?.name || 'Applicant')
+        : currentUser?.name || 'System';
+
+    let nextInterviewDetails = app.interviewDetails;
+    if (options?.interviewDetails) {
+      nextInterviewDetails = {
+        ...app.interviewDetails,
+        ...options.interviewDetails,
+        contactName:
+          options.interviewDetails.contactName ||
+          employer?.hrContactPerson ||
+          employer?.representativeName ||
+          employer?.companyName ||
+          job?.companyName,
+        contactRole:
+          options.interviewDetails.contactRole ||
+          (employer?.hrContactPerson ? 'HR Contact' : 'Hiring Representative'),
+        contactPhone:
+          options.interviewDetails.contactPhone ||
+          employer?.hrContactNumber ||
+          employer?.contactNumber,
+        contactEmail: options.interviewDetails.contactEmail || employer?.email,
+      };
+    } else if (status === 'interview_confirmed' && app.interviewDetails) {
+      nextInterviewDetails = {
+        ...app.interviewDetails,
+        confirmedBySeeker: true,
+        confirmedAt: nowIso,
+        rescheduleRequested: false,
+      };
+    } else if (status === 'reschedule_requested' && app.interviewDetails) {
+      nextInterviewDetails = {
+        ...app.interviewDetails,
+        confirmedBySeeker: false,
+        rescheduleRequested: true,
+        rescheduleNote: notes || app.interviewDetails.rescheduleNote,
+      };
+    }
+
+    let nextOfferDetails = app.offerDetails;
+    if (status === 'offer_sent') {
+      nextOfferDetails = {
+        sentAt: nowIso,
+        status: 'pending',
+        notes: notes || options?.offerDetails?.notes,
+        salaryOffered: options?.offerDetails?.salaryOffered || job?.salaryRange,
+        startDate: options?.offerDetails?.startDate,
+        ...options?.offerDetails,
+      };
+    } else if (status === 'offer_accepted') {
+      nextOfferDetails = {
+        sentAt: app.offerDetails?.sentAt || nowIso,
+        ...app.offerDetails,
+        status: 'accepted',
+        respondedAt: nowIso,
+        responseNote: notes,
+      };
+    } else if (status === 'offer_declined') {
+      nextOfferDetails = {
+        sentAt: app.offerDetails?.sentAt || nowIso,
+        ...app.offerDetails,
+        status: 'declined',
+        respondedAt: nowIso,
+        responseNote: notes,
+      };
+    }
+
+    // Sync built-in calendar Interview when employer schedules interview from Update Status modal
+    if (
+      !options?.skipCalendarSync &&
+      (status === 'for_interview' || status === 'interview_scheduled') &&
+      nextInterviewDetails &&
+      nextInterviewDetails.date &&
+      nextInterviewDetails.time &&
+      job &&
+      seeker
+    ) {
+      const interviewType: Interview['interviewType'] =
+        nextInterviewDetails.mode === 'On-site' ? 'face_to_face' : 'video';
+      const existingInterview = interviews.find(
+        i => i.applicationId === app.id && i.status !== 'cancelled' && i.status !== 'declined'
+      );
+
+      if (existingInterview) {
+        const updatedInterview: Interview = {
+          ...existingInterview,
+          interviewType,
+          format: interviewType,
+          date: nextInterviewDetails.date,
+          time: nextInterviewDetails.time,
+          scheduledDate: nextInterviewDetails.date,
+          scheduledTime: nextInterviewDetails.time,
+          locationOrLink: nextInterviewDetails.locationOrLink,
+          instructions: nextInterviewDetails.notes || existingInterview.instructions,
+          notes: nextInterviewDetails.notes || existingInterview.notes,
+          contactPerson: nextInterviewDetails.contactName || existingInterview.contactPerson,
+          contactPhone: nextInterviewDetails.contactPhone || existingInterview.contactPhone,
+          status: 'rescheduled',
+          updatedAt: nowIso,
+        };
+        nextInterviewDetails = { ...nextInterviewDetails, interviewId: updatedInterview.id };
+        setInterviews(prev => prev.map(i => (i.id === updatedInterview.id ? updatedInterview : i)));
+        saveDocument(COLLECTIONS.INTERVIEWS, updatedInterview);
+      } else {
+        const createdInterview: Interview = {
+          id: `int-${crypto.randomUUID()}`,
+          applicationId: app.id,
+          jobId: job.id,
+          vacancyId: job.id,
+          jobTitle: job.title,
+          employerId: app.employerId,
+          companyName: (job.companyName || employer?.companyName || '').toUpperCase(),
+          jobSeekerId: seeker.id,
+          seekerId: seeker.id,
+          applicantName: `${seeker.firstName} ${seeker.lastName}`.trim().toUpperCase(),
+          interviewType,
+          format: interviewType,
+          date: nextInterviewDetails.date,
+          time: nextInterviewDetails.time,
+          scheduledDate: nextInterviewDetails.date,
+          scheduledTime: nextInterviewDetails.time,
+          locationOrLink: nextInterviewDetails.locationOrLink,
+          instructions: nextInterviewDetails.notes || '',
+          notes: nextInterviewDetails.notes || '',
+          contactPerson:
+            nextInterviewDetails.contactName ||
+            employer?.hrContactPerson ||
+            employer?.representativeName ||
+            job.companyName,
+          contactPhone: nextInterviewDetails.contactPhone || employer?.hrContactNumber || employer?.contactNumber,
+          status: 'scheduled',
+          remindersSent: {},
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        nextInterviewDetails = { ...nextInterviewDetails, interviewId: createdInterview.id };
+        setInterviews(prev => [createdInterview, ...prev]);
+        saveDocument(COLLECTIONS.INTERVIEWS, createdInterview);
+      }
+    }
+
+    // Sync seeker confirmation / reschedule back to built-in calendar Interview
+    if (!options?.skipCalendarSync && (status === 'interview_confirmed' || status === 'reschedule_requested')) {
+      const targetInterview = interviews.find(
+        i => i.applicationId === app.id && i.status !== 'cancelled'
+      );
+      if (targetInterview) {
+        const syncedInterview: Interview = {
+          ...targetInterview,
+          status: status === 'interview_confirmed' ? 'accepted' : 'reschedule_requested',
+          rescheduleNotes: status === 'reschedule_requested' && notes ? notes : targetInterview.rescheduleNotes,
+          updatedAt: nowIso,
+        };
+        setInterviews(prev => prev.map(i => (i.id === syncedInterview.id ? syncedInterview : i)));
+        saveDocument(COLLECTIONS.INTERVIEWS, syncedInterview);
+      }
+    }
 
     const newHistory = [
-      ...app.statusHistory,
+      ...(app.statusHistory || []),
       {
         status,
-        updatedAt: new Date().toISOString(),
-        updatedBy: currentUser?.name || 'System',
+        updatedAt: nowIso,
+        timestamp: nowIso,
+        updatedBy: actorName,
+        changedBy: actorName,
+        updatedByRole: actorRole,
         notes,
       }
     ];
 
-    const updatedApp = { ...app, currentStatus: status, statusHistory: newHistory, notes };
-    setApplications(prev => prev.map(a => a.id === applicationId ? updatedApp : a));
+    const updatedApp: Application = {
+      ...app,
+      currentStatus: status,
+      statusHistory: newHistory,
+      notes: notes !== undefined ? notes : app.notes,
+      interviewDetails: nextInterviewDetails,
+      offerDetails: nextOfferDetails,
+    };
+
+    setApplications(prev => prev.map(a => (a.id === applicationId ? updatedApp : a)));
     saveDocument(COLLECTIONS.APPLICATIONS, updatedApp);
 
-    if (seeker) {
+    const statusMeta = getStatusDisplayMeta(status);
+    const isSeekerInitiated =
+      actorRole === 'job_seeker' ||
+      ['interview_confirmed', 'reschedule_requested', 'offer_accepted', 'offer_declined', 'withdrawn'].includes(status);
+
+    if (isSeekerInitiated) {
+      // Notify Employer
+      const employerRecipientId = employer?.userId || app.employerId;
+      if (employerRecipientId) {
+        const applicantLabel = (app.applicantName || (seeker ? `${seeker.firstName} ${seeker.lastName}` : 'Applicant')).trim();
+        const empNotif: NotificationItem = {
+          id: `notif-${crypto.randomUUID()}`,
+          recipientId: employerRecipientId,
+          recipientRole: 'employer',
+          title: `${statusMeta.employerListLabel}: ${applicantLabel}`,
+          message:
+            status === 'interview_confirmed'
+              ? `${applicantLabel} confirmed the interview schedule for "${job?.title || 'Position'}".`
+              : status === 'reschedule_requested'
+              ? `${applicantLabel} requested to reschedule the interview for "${job?.title || 'Position'}".${notes ? ` Note: ${notes}` : ''}`
+              : status === 'offer_accepted'
+              ? `${applicantLabel} accepted your job offer for "${job?.title || 'Position'}".`
+              : status === 'offer_declined'
+              ? `${applicantLabel} declined the job offer for "${job?.title || 'Position'}".`
+              : `${applicantLabel} updated application status for "${job?.title || 'Position'}" to ${statusMeta.label}.`,
+          type: status === 'offer_accepted' || status === 'interview_confirmed' ? 'success' : 'warning',
+          read: false,
+          createdAt: nowIso,
+          link: 'employer-applicants',
+        };
+        setNotifications(n => [empNotif, ...n]);
+        saveDocument(COLLECTIONS.NOTIFICATIONS, empNotif);
+      }
+    } else if (seeker) {
+      // Notify Job Seeker
       const seekerUser = users.find(u => u.id === seeker.userId);
-      if (seekerUser) {
+      const recipientId = seekerUser?.id || seeker.userId;
+      if (recipientId) {
         const notif: NotificationItem = {
           id: `notif-${crypto.randomUUID()}`,
-          recipientId: seekerUser.id,
+          recipientId,
           recipientRole: 'job_seeker',
-          title: status === 'hired'
-            ? `🎉 Congratulations! You are HIRED by ${job?.companyName || 'Employer'}!`
-            : `Application Status: ${(status || '').replace(/_/g, ' ').toUpperCase()}`,
-          message: status === 'hired'
-            ? `Congratulations ${seeker.firstName}! ${job?.companyName || 'Your employer'} has officially hired you for "${job?.title}". Please check your application dashboard for onboarding instructions.`
-            : `Your application for "${job?.title || 'Position'}" at ${job?.companyName || 'Company'} is now: ${(status || '').replace(/_/g, ' ').toUpperCase()}.`,
-          type: status === 'hired' ? 'success' : 'info',
+          title:
+            status === 'hired'
+              ? `Congratulations — Hired by ${job?.companyName || 'Employer'}`
+              : status === 'offer_sent'
+              ? `Job Offer Received: ${job?.title || 'Position'}`
+              : status === 'for_interview' || status === 'interview_scheduled'
+              ? `Interview Scheduled: ${job?.title || 'Position'}`
+              : `Application Status: ${statusMeta.label}`,
+          message:
+            status === 'hired'
+              ? `${job?.companyName || 'Your employer'} has finalized your hiring for "${job?.title || 'Position'}".`
+              : status === 'offer_sent'
+              ? `${job?.companyName || 'Employer'} sent you a job offer for "${job?.title || 'Position'}". Open Application Status to review and respond.`
+              : status === 'for_interview' || status === 'interview_scheduled'
+              ? `${job?.companyName || 'Employer'} scheduled an interview for "${job?.title || 'Position'}"${nextInterviewDetails?.date ? ` on ${nextInterviewDetails.date} at ${nextInterviewDetails.time}` : ''}. Open Application Status to confirm.`
+              : `Your application for "${job?.title || 'Position'}" at ${job?.companyName || 'Company'} is now: ${statusMeta.label}.`,
+          type:
+            status === 'hired'
+              ? 'success'
+              : status === 'for_interview' || status === 'interview_scheduled' || status === 'offer_sent'
+              ? 'action'
+              : 'info',
           read: false,
-          createdAt: new Date().toISOString(),
-          link: '/seeker/applications',
+          createdAt: nowIso,
+          link: 'seeker-applications',
         };
         setNotifications(n => [notif, ...n]);
         saveDocument(COLLECTIONS.NOTIFICATIONS, notif);
@@ -663,15 +928,26 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           employmentStatus: 'hired',
           currentEmployer: job?.companyName || 'Registered Employer',
           hiredPosition: job?.title || 'Job Opening',
-          hiredAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          hiredAt: nowIso,
+          updatedAt: nowIso,
         };
-        setJobSeekers(prev => prev.map(s => s.id === seeker.id ? updatedSeeker : s));
+        setJobSeekers(prev => prev.map(s => (s.id === seeker.id ? updatedSeeker : s)));
         saveDocument(COLLECTIONS.JOB_SEEKERS, updatedSeeker);
       }
     }
 
-    logAudit('APPLICATION_STATUS_UPDATED', 'Application', applicationId, `Status changed to ${status}`);
+    logAudit('APPLICATION_STATUS_UPDATED', 'Application', applicationId, `Status changed to ${status} by ${actorName}`);
+  };
+
+  // Automatically mark submitted application as received the first time employer opens it
+  const markApplicationReceived = (applicationId: string) => {
+    if (currentUser && currentUser.role !== 'employer' && currentUser.role !== 'admin') return;
+    const app = applications.find(a => a.id === applicationId);
+    if (!app) return;
+    const isInitialStage = ['submitted', 'applied', 'ats_screened'].includes(app.currentStatus);
+    const alreadyReceived = (app.statusHistory || []).some(h => h.status === 'received');
+    if (!isInitialStage || alreadyReceived) return;
+    updateApplicationStatus(applicationId, 'received', 'Application opened and received by employer.');
   };
 
   const withdrawApplication = (applicationId: string, notes: string = 'Application withdrawn by applicant') => {
@@ -852,7 +1128,29 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setInterviews(prev => [newInterview, ...prev]);
     saveDocument(COLLECTIONS.INTERVIEWS, newInterview);
 
-    updateApplicationStatus(interviewData.applicationId, 'interview_scheduled', `Interview scheduled for ${interviewData.date} at ${interviewData.time}`);
+    const employerRecord = employers.find(e => e.id === interviewData.employerId);
+    updateApplicationStatus(
+      interviewData.applicationId,
+      'for_interview',
+      `Interview scheduled for ${interviewData.date} at ${interviewData.time}`,
+      {
+        skipCalendarSync: true,
+        interviewDetails: {
+          mode: normalizedFormat === 'face_to_face' || normalizedFormat === 'in_person' ? 'On-site' : 'Online',
+          date: interviewData.date,
+          time: interviewData.time,
+          locationOrLink: normalizedLocation,
+          notes: normalizedNotes,
+          contactName: interviewData.contactPerson || employerRecord?.hrContactPerson || employerRecord?.representativeName,
+          contactRole: employerRecord?.hrContactPerson ? 'HR Contact' : 'Hiring Representative',
+          contactPhone: interviewData.contactPhone || employerRecord?.hrContactNumber || employerRecord?.contactNumber,
+          contactEmail: employerRecord?.email,
+          confirmedBySeeker: false,
+          rescheduleRequested: false,
+          interviewId: newInterview.id,
+        },
+      }
+    );
 
     const seeker = jobSeekers.find(s => s.id === interviewData.jobSeekerId);
     if (seeker) {
@@ -926,6 +1224,32 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setInterviews(prev => prev.map(i => (i.id === interviewId ? updatedInterview : i)));
     saveDocument(COLLECTIONS.INTERVIEWS, updatedInterview);
+
+    if (existing.applicationId) {
+      const empRec = employers.find(e => e.id === existing.employerId);
+      updateApplicationStatus(
+        existing.applicationId,
+        'for_interview',
+        `Interview rescheduled to ${updates.date} at ${updates.time}`,
+        {
+          skipCalendarSync: true,
+          interviewDetails: {
+            mode: nextFormat === 'face_to_face' || nextFormat === 'in_person' ? 'On-site' : 'Online',
+            date: updates.date,
+            time: updates.time,
+            locationOrLink: nextLocation,
+            notes: nextNotes,
+            contactName: existing.contactPerson || empRec?.hrContactPerson || empRec?.representativeName,
+            contactRole: empRec?.hrContactPerson ? 'HR Contact' : 'Hiring Representative',
+            contactPhone: existing.contactPhone || empRec?.hrContactNumber || empRec?.contactNumber,
+            contactEmail: empRec?.email,
+            confirmedBySeeker: false,
+            rescheduleRequested: false,
+            interviewId: existing.id,
+          },
+        }
+      );
+    }
 
     const seeker = jobSeekers.find(s => s.id === existing.jobSeekerId || s.id === existing.seekerId);
     if (seeker) {
@@ -1019,6 +1343,25 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setInterviews(prev => prev.map(i => i.id === interviewId ? updated : i));
     saveDocument(COLLECTIONS.INTERVIEWS, updated);
 
+    // Sync seeker interview response directly into the linked Application timeline
+    if (interview.applicationId) {
+      if (status === 'accepted') {
+        updateApplicationStatus(
+          interview.applicationId,
+          'interview_confirmed',
+          notes || 'Applicant confirmed the interview schedule.',
+          { skipCalendarSync: true }
+        );
+      } else if (status === 'reschedule_requested') {
+        updateApplicationStatus(
+          interview.applicationId,
+          'reschedule_requested',
+          notes || 'Applicant requested to reschedule the interview.',
+          { skipCalendarSync: true }
+        );
+      }
+    }
+
     const emp = employers.find(e => e.id === interview.employerId);
     if (emp) {
       const notif: NotificationItem = {
@@ -1090,6 +1433,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setInvitations(prev => [newInvitation, ...prev]);
+    saveDocument(COLLECTIONS.INVITATIONS, newInvitation);
 
     const inviteNotif: NotificationItem = {
       id: `notif-invite-${crypto.randomUUID()}`,
@@ -1131,13 +1475,17 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!existing) return;
 
     const nowIso = new Date().toISOString();
+    const updatedInvitation: CandidateInvitation = {
+      ...existing,
+      status,
+      respondedAt: nowIso,
+    };
     setInvitations(prev =>
       prev.map(inv =>
-        inv.id === invitationId
-          ? { ...inv, status, respondedAt: nowIso }
-          : inv
+        inv.id === invitationId ? updatedInvitation : inv
       )
     );
+    saveDocument(COLLECTIONS.INVITATIONS, updatedInvitation);
 
     if (status === 'declined') {
       const emp = employers.find(e => e.id === existing.employerId);
@@ -1206,6 +1554,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deleteJobPost,
         applyForJob,
         updateApplicationStatus,
+        markApplicationReceived,
         upsertCandidateApplicationStatus,
         withdrawApplication,
         submitApplicationFeedback,

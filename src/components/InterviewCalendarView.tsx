@@ -22,11 +22,13 @@ import {
 interface InterviewCalendarViewProps {
   userRole: 'employer' | 'job_seeker';
   onEditOrReschedule?: (interview: Interview) => void;
+  onNavigate?: (view: string, params?: any) => void;
 }
 
 export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
   userRole,
   onEditOrReschedule,
+  onNavigate,
 }) => {
   const { 
     currentEmployerProfile, 
@@ -457,11 +459,40 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                     <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
                       <div>
                         <h4 className="font-bold text-slate-900 text-sm">{inv.jobTitle}</h4>
-                        <p className="text-slate-600 font-bold uppercase mt-0.5">
-                          {userRole === 'employer'
-                            ? `APPLICANT: ${(inv.applicantName || '').toUpperCase()}`
-                            : `EMPLOYER: ${(inv.companyName || '').toUpperCase()}`}
-                        </p>
+                        {onNavigate ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (userRole === 'employer') {
+                                const seekerRec = jobSeekers.find(
+                                  (s) => s.id === inv.jobSeekerId || s.id === inv.seekerId
+                                );
+                                onNavigate('public-profile', {
+                                  profileType: 'job_seeker',
+                                  seekerId: seekerRec?.id || inv.jobSeekerId || inv.seekerId,
+                                  userId: seekerRec?.userId,
+                                });
+                              } else {
+                                onNavigate('public-profile', {
+                                  profileType: 'employer',
+                                  employerId: inv.employerId,
+                                  companyName: inv.companyName,
+                                });
+                              }
+                            }}
+                            className="text-slate-600 hover:text-[#111111] font-bold uppercase mt-0.5 hover:underline cursor-pointer text-left"
+                          >
+                            {userRole === 'employer'
+                              ? `APPLICANT: ${(inv.applicantName || '').toUpperCase()}`
+                              : `EMPLOYER: ${(inv.companyName || '').toUpperCase()}`}
+                          </button>
+                        ) : (
+                          <p className="text-slate-600 font-bold uppercase mt-0.5">
+                            {userRole === 'employer'
+                              ? `APPLICANT: ${(inv.applicantName || '').toUpperCase()}`
+                              : `EMPLOYER: ${(inv.companyName || '').toUpperCase()}`}
+                          </p>
+                        )}
                       </div>
 
                       <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase border shrink-0 ${

@@ -39,6 +39,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({ isOpen, on
 
   const [step, setStep] = useState<'select' | 'parsing' | 'review'>('select');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFileDataUrl, setSelectedFileDataUrl] = useState<string>('');
   const [extractedData, setExtractedData] = useState<ExtractedResumePayload | null>(null);
   const [atsResult, setAtsResult] = useState<AtsScanResult | null>(null);
   
@@ -123,6 +124,15 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({ isOpen, on
       setSelectedFile(file);
       setExtractionMethod(isPdf ? 'pdf_text' : isImage ? 'image_ocr' : 'docx');
       setStep('parsing');
+
+      // Capture real data URL for protected in-app viewing (never downloads to device)
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setSelectedFileDataUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
 
       // Extract details from document via server & high-precision local NLP engine
       const result = await parseResumeFile(file);
@@ -228,11 +238,23 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({ isOpen, on
   const handleSaveParsedResume = () => {
     const newResumeId = `res-${Date.now()}`;
     const candidateFullName = [firstName, middleName, lastName].filter(Boolean).map(s => s.trim()).filter(Boolean).join(' ');
+    const lowerSelected = (selectedFile?.name || '').toLowerCase();
+    const detectedFileType = lowerSelected.endsWith('.docx')
+      ? 'docx'
+      : lowerSelected.endsWith('.doc')
+      ? 'doc'
+      : lowerSelected.endsWith('.png')
+      ? 'png'
+      : lowerSelected.endsWith('.jpg') || lowerSelected.endsWith('.jpeg')
+      ? 'jpg'
+      : 'pdf';
+
     const newResumeObj: ResumeFile = {
       id: newResumeId,
       fileName: selectedFile?.name || 'Uploaded_Resume.pdf',
       fileSize: selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB` : '1.2 MB',
-      fileType: (selectedFile?.name.endsWith('.docx') ? 'docx' : 'pdf') as 'pdf' | 'doc' | 'docx',
+      fileType: detectedFileType,
+      fileUrl: selectedFileDataUrl || undefined,
       uploadedAt: new Date().toISOString(),
       validationStatus: 'validated' as const,
       extractedSkills: skills,

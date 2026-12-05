@@ -14,7 +14,11 @@ import {
   FileText
 } from 'lucide-react';
 
-export const SeekerInterviewsPage: React.FC = () => {
+interface SeekerInterviewsPageProps {
+  onNavigate?: (view: string, params?: any) => void;
+}
+
+export const SeekerInterviewsPage: React.FC<SeekerInterviewsPageProps> = ({ onNavigate }) => {
   const { currentSeekerProfile, interviews, respondToInterview } = useApp();
   const [activeTab, setActiveTab] = useState<'calendar' | 'list'>('calendar');
   const [rescheduleNotes, setRescheduleNotes] = useState<{ [id: string]: string }>({});
@@ -82,7 +86,7 @@ export const SeekerInterviewsPage: React.FC = () => {
       </div>
 
       {activeTab === 'calendar' ? (
-        <InterviewCalendarView userRole="job_seeker" />
+        <InterviewCalendarView userRole="job_seeker" onNavigate={onNavigate} />
       ) : myInterviews.length === 0 ? (
         <div className="bg-[var(--color-paper)] p-12 text-center rounded-2xl border border-[var(--color-rule)]">
           <Calendar className="w-10 h-10 text-[var(--color-ink-muted)] mx-auto mb-3" aria-hidden="true" />
@@ -107,7 +111,23 @@ export const SeekerInterviewsPage: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[var(--color-rule)] pb-4">
                   <div>
                     <h2 className="text-base font-bold text-[var(--color-ink)] font-display">{inv.jobTitle}</h2>
-                    <p className="text-xs font-bold text-[var(--color-ink-muted)] uppercase">{inv.companyName}</p>
+                    {onNavigate ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate('public-profile', {
+                            profileType: 'employer',
+                            employerId: inv.employerId,
+                            companyName: inv.companyName,
+                          })
+                        }
+                        className="text-xs font-bold text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline uppercase cursor-pointer text-left"
+                      >
+                        {inv.companyName}
+                      </button>
+                    ) : (
+                      <p className="text-xs font-bold text-[var(--color-ink-muted)] uppercase">{inv.companyName}</p>
+                    )}
                     <span className="inline-block text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2.5 py-0.5 rounded-md mt-1.5">
                       {fmt === 'video'
                         ? 'Online / Video Interview (Meet / Zoom)'

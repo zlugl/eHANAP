@@ -181,6 +181,7 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
       {activeTab === 'calendar' ? (
         <InterviewCalendarView
           userRole="employer"
+          onNavigate={onNavigate}
           onEditOrReschedule={(inv) => {
             setReschedulingInterview(inv);
             setSelectedInterviewModalAppId(inv.applicationId);
@@ -223,17 +224,40 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        {seeker?.profilePicture ? (
-                          <img
-                            src={seeker.profilePicture}
-                            alt={inv.applicantName}
-                            className="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
-                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate('public-profile', {
+                              profileType: 'job_seeker',
+                              seekerId: seeker?.id || inv.jobSeekerId || inv.seekerId,
+                              userId: seeker?.userId,
+                            })
+                          }
+                          title={`View ${inv.applicantName}'s profile`}
+                          className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 hover:border-[#111111] overflow-hidden shrink-0 cursor-pointer transition-colors"
+                        >
+                          {seeker?.profilePicture ? (
+                            <img
+                              src={seeker.profilePicture}
+                              alt={inv.applicantName}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : null}
+                        </button>
                         <div>
-                          <h3 className="text-sm font-bold text-slate-900 uppercase">{inv.applicantName}</h3>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate('public-profile', {
+                                profileType: 'job_seeker',
+                                seekerId: seeker?.id || inv.jobSeekerId || inv.seekerId,
+                                userId: seeker?.userId,
+                              })
+                            }
+                            className="text-sm font-bold text-slate-900 uppercase hover:underline cursor-pointer text-left"
+                          >
+                            {inv.applicantName}
+                          </button>
                           <p className="text-xs text-slate-600 font-semibold">{inv.jobTitle}</p>
                           <p className="text-[11px] text-slate-400 uppercase">{seeker?.municipality || 'ORIENTAL MINDORO'}</p>
                         </div>

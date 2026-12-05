@@ -75,7 +75,7 @@ export const SeekerNav: React.FC<SeekerNavProps> = ({
             ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
             : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
         }`}
-        title="Applications"
+        title="Application Status"
       >
         <FileCheck2
           className={`w-4 h-4 mb-0.5 ${
@@ -85,7 +85,7 @@ export const SeekerNav: React.FC<SeekerNavProps> = ({
           }`}
           aria-hidden="true"
         />
-        <span>Applications</span>
+        <span>Application Status</span>
       </button>
 
       <button

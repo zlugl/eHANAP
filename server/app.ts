@@ -28,17 +28,25 @@ function getServerSupabaseClient(): SupabaseClient | null {
 }
 
 /**
+ * Resolves the authenticated Supabase user ID from an access token.
+ */
+export async function getSupabaseUserIdFromToken(token: string): Promise<string | null> {
+  const client = getServerSupabaseClient();
+  if (!client || !token) return null;
+  try {
+    const { data, error } = await client.auth.getUser(token);
+    return !error && data?.user?.id ? data.user.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Verifies a Supabase access token against Supabase Auth without mutating session state.
  */
 export async function verifySupabaseToken(token: string): Promise<boolean> {
-  const client = getServerSupabaseClient();
-  if (!client || !token) return false;
-  try {
-    const { data, error } = await client.auth.getUser(token);
-    return Boolean(!error && data?.user);
-  } catch {
-    return false;
-  }
+  const userId = await getSupabaseUserIdFromToken(token);
+  return Boolean(userId);
 }
 
 function createIpRateLimiter(maxRequests: number, windowMs: number): express.RequestHandler {
@@ -113,10 +121,57 @@ export function createApp(options?: AppOptions): express.Express {
 
   app.use(express.json({ limit }));
 
+  // Enforce inline document headers (never Content-Disposition: attachment) on all API & file routes
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (
+      req.path.startsWith('/api/files') ||
+      req.path.startsWith('/api/documents') ||
+      /\.(pdf|docx?|png|jpe?g|webp)$/i.test(req.path)
+    ) {
+      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    }
+    next();
+  });
+
   // API Routes
   app.get('/api/health', handleHealthCheck);
   app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, handleResumeParsing);
   app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, handleResumeParsing);
+
+  // Strict owner-only profile update endpoint (enforces authUser.id === :userId)
+  app.put('/api/profile/:userId', rateLimitMiddleware, async (req, res) => {
+    const authHeader = req.headers.authorization;
+    const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
+    const token = match?.[1]?.trim() || '';
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication required to update a profile.',
+      });
+    }
+
+    const authenticatedUserId = await getSupabaseUserIdFromToken(token);
+    if (!authenticatedUserId) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: invalid or expired session token.',
+      });
+    }
+
+    if (authenticatedUserId !== req.params.userId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: only the authenticated profile owner can update this profile.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      userId: authenticatedUserId,
+    });
+  });
 
   return app;
 }

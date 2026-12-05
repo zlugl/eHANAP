@@ -145,12 +145,12 @@ ${(seeker.certifications || []).map(c => `- ${c.name} (${c.issuingOrganization},
             </div>
             <div>
               <h3 className="font-bold text-sm sm:text-base text-white flex flex-wrap items-center gap-2">
-                <span>Standard Resume PDF Export</span>
+                <span>Protected Resume Preview</span>
                 <span className="text-[10px] bg-emerald-900 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded-full font-bold">
-                  PESO Verified
+                  In-App View Only
                 </span>
               </h3>
-              <p className="text-xs text-slate-300">{seeker.firstName} {seeker.lastName} • Ready for print or PDF download</p>
+              <p className="text-xs text-slate-300">{seeker.firstName} {seeker.lastName} · Protected preview (download &amp; print disabled)</p>
             </div>
           </div>
 
@@ -180,36 +180,9 @@ ${(seeker.certifications || []).map(c => `- ${c.name} (${c.issuingOrganization},
             </div>
 
             <button
-              onClick={handleCopyText}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5"
-              title="Copy text resume to clipboard"
-            >
-              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              <span className="hidden sm:inline">{copied ? 'Copied!' : 'Copy Text'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={isDownloadingPdf}
-              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
-            >
-              {isDownloadingPdf ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Downloading...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4" />
-                  <span>Download PDF</span>
-                </>
-              )}
-            </button>
-
-            <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors ml-1"
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors ml-1 cursor-pointer"
+              aria-label="Close resume preview"
             >
               <X className="w-5 h-5" />
             </button>

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { ROXAS_BARANGAYS, JOB_CATEGORIES } from '../constants';
 import { getOrCalculateMatch } from '../utils/matchResolver';
-import { ApplicationTrackingBar } from '../components/ApplicationTrackingBar';
+import { JobCardAppliedStatusBar } from '../components/JobCardAppliedStatusBar';
 import { 
   Search, 
   MapPin, 
@@ -846,12 +846,24 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                         
                         <div className="flex items-start gap-4 min-w-0">
                           
-                          {/* Squircle Company Brand Logo (Blank container when no logo uploaded) */}
-                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80">
+                          {/* Clickable Company Logo -> opens Employer Public Profile */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate('public-profile', {
+                                profileType: 'employer',
+                                employerId: job.employerId,
+                                companyName: job.companyName,
+                              });
+                            }}
+                            title={`View ${job.companyName}'s profile`}
+                            className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 hover:border-[#111111] transition-colors cursor-pointer"
+                          >
                             {job.companyLogo ? (
                               <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" />
                             ) : null}
-                          </div>
+                          </button>
 
                           {/* Titles & Meta */}
                           <div className="min-w-0 space-y-1">
@@ -864,11 +876,31 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                 </span>
                               )}
+                              {ongoingApp && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F7F7F8] text-[#111111] border border-[#EAEAEA]">
+                                  Already Applied
+                                </span>
+                              )}
                             </div>
 
                             {/* Subtitle: "by [Company] in [Category]" */}
                             <p className="text-xs text-slate-500 font-medium">
-                              by <span className="font-semibold text-slate-800">{job.companyName}</span> in <span className="text-indigo-600 font-semibold">{job.category}</span>
+                              by{' '}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onNavigate('public-profile', {
+                                    profileType: 'employer',
+                                    employerId: job.employerId,
+                                    companyName: job.companyName,
+                                  });
+                                }}
+                                className="font-semibold text-slate-800 hover:underline cursor-pointer"
+                              >
+                                {job.companyName}
+                              </button>{' '}
+                              in <span className="text-indigo-600 font-semibold">{job.category}</span>
                             </p>
 
                             {/* Badges Row */}
@@ -938,29 +970,14 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 
                       </div>
 
-                      {/* Ongoing Application Tracking UI (If seeker has ongoing application) */}
+                      {/* Minimalist Already Applied Live Status Bar (Navigates directly to Application Status timeline) */}
                       {ongoingApp && (
-                        <div 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNavigate('job-detail', { jobId: job.id });
-                          }}
-                          className="p-3 bg-indigo-50/50 border border-indigo-200/70 rounded-2xl space-y-2 hover:border-indigo-400 transition-colors mt-2"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-                              <span className="font-bold text-indigo-950 uppercase tracking-wider text-[10px]">
-                                Application Status Active
-                              </span>
-                            </div>
-                            <span className="text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
-                              Click to View Details
-                            </span>
-                          </div>
-                          <ApplicationTrackingBar 
-                            currentStatus={ongoingApp.currentStatus}
-                            statusNotes={ongoingApp.notes}
+                        <div className="pt-2">
+                          <JobCardAppliedStatusBar
+                            application={ongoingApp}
+                            onTrackApplication={(applicationId) =>
+                              onNavigate('seeker-applications', { applicationId })
+                            }
                           />
                         </div>
                       )}

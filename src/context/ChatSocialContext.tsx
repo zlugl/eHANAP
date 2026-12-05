@@ -13,7 +13,10 @@ import {
   INITIAL_PROFILE_VIEWS,
 } from '../data/mockData';
 import { storageAdapter } from '../lib/storageAdapter';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { SUPABASE_TABLES, updateRecord } from '../services/supabaseService';
 import { useAuth } from './AuthContext';
+import { useDirectory } from './DirectoryContext';
 
 export interface ChatSocialContextType {
   bookmarkedJobIds: string[];
@@ -33,6 +36,7 @@ export const ChatSocialContext = createContext<ChatSocialContextType | undefined
 
 export const ChatSocialProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
+  const { currentSeekerProfile, setJobSeekers } = useDirectory();
 
   const [bookmarkedJobIds, setBookmarkedJobIds] = useState<string[]>(() => {
     return storageAdapter.getBookmarks(INITIAL_BOOKMARKED_JOB_IDS);
@@ -42,6 +46,15 @@ export const ChatSocialProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [companyReviews, setCompanyReviews] = useState<CompanyReview[]>(INITIAL_COMPANY_REVIEWS);
   const [profileViews, setProfileViews] = useState<ProfileViewEvent[]>(INITIAL_PROFILE_VIEWS);
 
+  // Merge cloud-saved bookmarks from the active seeker profile into local state
+  useEffect(() => {
+    if (currentSeekerProfile?.bookmarkedJobIds && currentSeekerProfile.bookmarkedJobIds.length > 0) {
+      setBookmarkedJobIds((prev) =>
+        Array.from(new Set([...prev, ...currentSeekerProfile.bookmarkedJobIds!]))
+      );
+    }
+  }, [currentSeekerProfile?.id]);
+
   useEffect(() => {
     storageAdapter.setBookmarks(bookmarkedJobIds);
   }, [bookmarkedJobIds]);
@@ -49,7 +62,22 @@ export const ChatSocialProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const toggleBookmarkJob = (jobId: string) => {
     setBookmarkedJobIds(prev => {
       const exists = prev.includes(jobId);
-      return exists ? prev.filter(id => id !== jobId) : [jobId, ...prev];
+      const next = exists ? prev.filter(id => id !== jobId) : [jobId, ...prev];
+      if (currentSeekerProfile?.id) {
+        setJobSeekers((seekers) =>
+          seekers.map((s) =>
+            s.id === currentSeekerProfile.id ? { ...s, bookmarkedJobIds: next } : s
+          )
+        );
+        if (isSupabaseConfigured()) {
+          updateRecord(SUPABASE_TABLES.JOB_SEEKERS, currentSeekerProfile.id, {
+            bookmarkedJobIds: next,
+          }).catch((err) => {
+            console.warn('[Supabase] Failed to persist bookmarked jobs:', err);
+          });
+        }
+      }
+      return next;
     });
   };
 

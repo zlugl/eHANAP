@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Award } from 'lucide-react';
 import { motion } from 'motion/react';
 import { EducationRecord, WorkExperienceRecord, CertificationRecord } from '../../../types';
+import { SecureDocumentViewer } from '../../../components/SecureDocumentViewer';
 
 // ==========================================
 // 1. Education Modal
@@ -551,30 +552,19 @@ export interface CertificateLightboxProps {
 }
 
 export const CertificateLightbox: React.FC<CertificateLightboxProps> = ({ proof, onClose }) => {
-  if (!proof) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
-      onClick={onClose}
-    >
-      <div
-        className="relative max-w-2xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <div>
-            <h4 className="text-sm font-bold">{proof.name}</h4>
-            {proof.issuer && <p className="text-xs text-slate-400">{proof.issuer}</p>}
-          </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="p-4 bg-slate-950 flex items-center justify-center max-h-[70vh] overflow-auto">
-          <img src={proof.url} alt="Proof" className="max-w-full max-h-[60vh] object-contain rounded-xl" />
-        </div>
-      </div>
-    </div>
+    <SecureDocumentViewer
+      isOpen={Boolean(proof)}
+      onClose={onClose}
+      file={
+        proof
+          ? {
+              fileName: proof.name,
+              fileUrl: proof.url,
+              documentType: proof.issuer ? `Credential · ${proof.issuer}` : 'Credential',
+            }
+          : null
+      }
+    />
   );
 };

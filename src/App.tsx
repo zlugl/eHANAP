@@ -13,6 +13,8 @@ import { JobDetailPage } from './views/JobDetailPage';
 import { EmployerSearchPage } from './views/EmployerSearchPage';
 import { AuthModal } from './views/AuthModal';
 
+const PublicProfilePage = lazy(() => import('./views/PublicProfilePage').then(m => ({ default: m.PublicProfilePage })));
+
 // Seeker Views (Code-Split / Lazy Loaded)
 const SeekerDashboard = lazy(() => import('./views/seeker/SeekerDashboard').then(m => ({ default: m.SeekerDashboard })));
 const SeekerApplicationsPage = lazy(() => import('./views/seeker/SeekerApplicationsPage').then(m => ({ default: m.SeekerApplicationsPage })));
@@ -57,8 +59,22 @@ import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
 
 function AppContent() {
   const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, showToast } = useApp();
-  const [currentView, setCurrentView] = useState<string>('landing');
-  const [viewParams, setViewParams] = useState<any>({});
+  const [currentView, setCurrentView] = useState<string>(() => {
+    if (typeof window !== 'undefined' && /^\/profile\/[^/]+/i.test(window.location.pathname)) {
+      return 'public-profile';
+    }
+    return 'landing';
+  });
+  const [viewParams, setViewParams] = useState<any>(() => {
+    if (typeof window !== 'undefined') {
+      const m = window.location.pathname.match(/^\/profile\/([^/]+)/i);
+      if (m && m[1]) {
+        return { userId: decodeURIComponent(m[1]) };
+      }
+    }
+    return {};
+  });
+  const [navHistory, setNavHistory] = useState<Array<{ view: string; params?: any }>>([]);
   
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -101,7 +117,11 @@ function AppContent() {
       'job-matching': 'admin-job-matching',
       'lra': 'admin-lra'
     };
-    if (routeAliases[cleanView]) {
+    if (cleanView.startsWith('profile-')) {
+      const extractedId = cleanView.slice('profile-'.length);
+      cleanView = 'public-profile';
+      params = { ...(params || {}), userId: params?.userId || extractedId };
+    } else if (routeAliases[cleanView]) {
       cleanView = routeAliases[cleanView];
     }
 
@@ -160,9 +180,45 @@ function AppContent() {
       return;
     }
 
-    setCurrentView(cleanView || 'landing');
-    if (params) setViewParams(params);
+    const nextView = cleanView || 'landing';
+    if (nextView !== currentView || JSON.stringify(params || {}) !== JSON.stringify(viewParams || {})) {
+      setNavHistory((prev) => [...prev.slice(-20), { view: currentView, params: viewParams }]);
+    }
+    setCurrentView(nextView);
+    setViewParams(params || {});
+    if (typeof window !== 'undefined') {
+      if (nextView === 'public-profile') {
+        const slugId = params?.userId || params?.seekerId || params?.employerId || '';
+        if (slugId) {
+          window.history.pushState({ view: nextView, params }, '', `/profile/${encodeURIComponent(slugId)}`);
+        }
+      } else if (window.location.pathname.startsWith('/profile/')) {
+        window.history.pushState({ view: nextView, params }, '', '/');
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGoBack = () => {
+    setNavHistory((prev) => {
+      if (prev.length === 0) {
+        const fallback = currentUser ? getRoleDefaultView(currentUser.role) : 'landing';
+        setCurrentView(fallback);
+        setViewParams({});
+        if (typeof window !== 'undefined' && window.location.pathname.startsWith('/profile/')) {
+          window.history.replaceState({}, '', '/');
+        }
+        return prev;
+      }
+      const last = prev[prev.length - 1];
+      setCurrentView(last.view);
+      setViewParams(last.params || {});
+      if (typeof window !== 'undefined' && last.view !== 'public-profile' && window.location.pathname.startsWith('/profile/')) {
+        window.history.replaceState({}, '', '/');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return prev.slice(0, -1);
+    });
   };
 
   // Seeker profile setup gate: If seeker profile is not completed, enforce setup wizard across all resolutions
@@ -238,7 +294,7 @@ function AppContent() {
           ? 'Complete your company profile and upload your business documents in the Profile tab to apply for PESO/LGU verification before posting jobs.'
           : 'Your profile and documents are awaiting PESO/LGU verification. Job posting will unlock once your account is verified.'
       });
-      handleNavigate('employer-profile');
+      handleNavigate('employer-profile', { mode: 'detail', section: 'verification' });
       return;
     }
     setIsPostJobModalOpen(true);
@@ -345,6 +401,14 @@ function AppContent() {
                 <EmployerSearchPage onNavigate={handleNavigate} />
               )}
 
+              {currentView === 'public-profile' && (
+                <PublicProfilePage
+                  params={viewParams}
+                  onNavigate={handleNavigate}
+                  onGoBack={handleGoBack}
+                />
+              )}
+
               {/* Seeker Views */}
               {currentView === 'seeker-dashboard' && (
                 <SeekerDashboard 
@@ -415,7 +479,7 @@ function AppContent() {
               )}
 
               {currentView === 'employer-profile' && (
-                <EmployerProfilePage onNavigate={handleNavigate} />
+                <EmployerProfilePage onNavigate={handleNavigate} params={viewParams} />
               )}
 
               {/* Admin Views */}

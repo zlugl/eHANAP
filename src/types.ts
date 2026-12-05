@@ -18,6 +18,7 @@ export type JobStatus = 'active' | 'closed' | 'paused' | 'pending_approval' | 'f
 export type ApplicationStatus = 
   | 'applied'
   | 'submitted'
+  | 'received'
   | 'ats_screened'
   | 'under_review'
   | 'reviewed'
@@ -25,8 +26,13 @@ export type ApplicationStatus =
   | 'shortlisted'
   | 'for_interview'
   | 'interview_scheduled'
+  | 'interview_confirmed'
+  | 'reschedule_requested'
   | 'interview_completed'
   | 'for_final_review'
+  | 'offer_sent'
+  | 'offer_accepted'
+  | 'offer_declined'
   | 'hired'
   | 'rejected'
   | 'not_selected'
@@ -576,8 +582,46 @@ export interface MatchResolverOptions {
   allowCompute?: boolean;
 }
 
+export interface ApplicationInterviewDetails {
+  mode: 'On-site' | 'Online';
+  date: string;
+  time: string;
+  locationOrLink: string;
+  notes?: string;
+  contactName?: string;
+  contactRole?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  confirmedBySeeker?: boolean;
+  confirmedAt?: string;
+  rescheduleRequested?: boolean;
+  rescheduleNote?: string;
+  interviewId?: string;
+}
+
+export interface ApplicationOfferDetails {
+  sentAt: string;
+  notes?: string;
+  salaryOffered?: string;
+  startDate?: string;
+  status?: 'pending' | 'accepted' | 'declined';
+  respondedAt?: string;
+  responseNote?: string;
+}
+
+export interface ApplicationStatusHistoryItem {
+  status: ApplicationStatus;
+  updatedAt: string;
+  timestamp?: string;
+  updatedBy: string;
+  changedBy?: string;
+  updatedByRole?: UserRole | 'system';
+  notes?: string;
+}
+
 export interface Application {
   id: string;
+  referenceId?: string;
   jobId: string;
   jobTitle?: string;
   jobSeekerId: string;
@@ -586,12 +630,9 @@ export interface Application {
   resumeId: string;
   currentStatus: ApplicationStatus;
   matchResult: MatchResult;
-  statusHistory: {
-    status: ApplicationStatus;
-    updatedAt: string;
-    updatedBy: string;
-    notes?: string;
-  }[];
+  statusHistory: ApplicationStatusHistoryItem[];
+  interviewDetails?: ApplicationInterviewDetails;
+  offerDetails?: ApplicationOfferDetails;
   notes?: string;
   coverNote?: string;
   matchScore?: number;

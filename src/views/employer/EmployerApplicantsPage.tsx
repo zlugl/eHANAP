@@ -7,6 +7,15 @@ import { evaluateResumeForAts } from '../../utils/atsEngine';
 import { getOrCalculateMatch } from '../../utils/matchResolver';
 import { EmployerStatusUpdateModal } from '../../components/EmployerStatusUpdateModal';
 import { ApplicationStatusTracker } from '../../components/ApplicationStatusTracker';
+import { InterviewDetailsModal } from '../../components/InterviewDetailsModal';
+import { SecureDocumentFile, SecureDocumentViewer } from '../../components/SecureDocumentViewer';
+import { resumeToSecureDocument } from '../../utils/secureDocumentHelper';
+import {
+  formatTrackerDate,
+  getApplicationRefId,
+  getStatusDisplayMeta,
+  getToneBadgeClasses,
+} from '../../utils/applicationStatusUtils';
 import { ApplicationStatus, Application, JobSeekerProfile } from '../../types';
 import { 
   Users, 
@@ -47,7 +56,9 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
     jobPosts, 
     applications, 
     jobSeekers, 
+    interviews,
     updateApplicationStatus, 
+    markApplicationReceived,
     upsertCandidateApplicationStatus,
     submitApplicationFeedback,
     inviteCandidateToApply,
@@ -58,6 +69,9 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
 
   const [selectedJobId, setSelectedJobId] = useState<string>(initialJobId || '');
   const [activeViewTab, setActiveViewTab] = useState<'pipeline' | 'ranking_roster'>('pipeline');
+  const [selectedApplicantAppId, setSelectedApplicantAppId] = useState<string | null>(null);
+  const [interviewDetailsAppId, setInterviewDetailsAppId] = useState<string | null>(null);
+  const [secureViewerFile, setSecureViewerFile] = useState<SecureDocumentFile | null>(null);
   const [scoutTargetSeekerId, setScoutTargetSeekerId] = useState<string | null>(null);
   const [scoutMessage, setScoutMessage] = useState<string>('');
   
@@ -74,7 +88,7 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
 
   // Filters & Sorting
   const [sortBy, setSortBy] = useState<'match' | 'ats'>('match');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'applied' | 'reviewed' | 'interview' | 'hired' | 'rejected'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'applied' | 'reviewed' | 'shortlisted' | 'interview' | 'offer' | 'hired' | 'rejected'>('all');
   const [rosterFilter, setRosterFilter] = useState<'all' | 'highly_qualified' | 'qualified' | 'moderate' | 'invited'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -192,20 +206,32 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
 
     const filtered = mapped.filter(item => {
       if (statusFilter === 'all') return true;
-      if (statusFilter === 'applied' || (statusFilter as string) === 'submitted') {
-        return ['applied', 'submitted'].includes(item.app.currentStatus);
+      if (statusFilter === 'applied') {
+        return ['applied', 'submitted', 'ats_screened'].includes(item.app.currentStatus);
       }
-      if (statusFilter === 'reviewed' || (statusFilter as string) === 'under_review' || (statusFilter as string) === 'qualified' || (statusFilter as string) === 'shortlisted') {
-        return ['under_review', 'ats_screened', 'reviewed', 'qualified', 'shortlisted', 'for_final_review'].includes(item.app.currentStatus);
+      if (statusFilter === 'reviewed') {
+        return ['received', 'under_review', 'reviewed', 'qualified'].includes(item.app.currentStatus);
       }
-      if (statusFilter === 'interview' || (statusFilter as string) === 'interview_scheduled') {
-        return ['for_interview', 'interview_scheduled', 'interview_completed'].includes(item.app.currentStatus);
+      if (statusFilter === 'shortlisted') {
+        return ['shortlisted', 'for_final_review'].includes(item.app.currentStatus);
+      }
+      if (statusFilter === 'interview') {
+        return [
+          'for_interview',
+          'interview_scheduled',
+          'interview_confirmed',
+          'reschedule_requested',
+          'interview_completed',
+        ].includes(item.app.currentStatus);
+      }
+      if (statusFilter === 'offer') {
+        return ['offer_sent', 'offer_accepted'].includes(item.app.currentStatus);
       }
       if (statusFilter === 'hired') {
         return item.app.currentStatus === 'hired';
       }
       if (statusFilter === 'rejected') {
-        return ['rejected', 'not_selected'].includes(item.app.currentStatus);
+        return ['rejected', 'not_selected', 'withdrawn', 'offer_declined'].includes(item.app.currentStatus);
       }
       return item.app.currentStatus === statusFilter;
     });
@@ -221,12 +247,33 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
   const allJobApps = applications.filter(a => a.jobId === effectiveJobId);
   const statusCounts = {
     all: allJobApps.length,
-    applied: allJobApps.filter(a => ['applied', 'submitted'].includes(a.currentStatus)).length,
-    reviewed: allJobApps.filter(a => ['under_review', 'ats_screened', 'reviewed', 'qualified', 'shortlisted', 'for_final_review'].includes(a.currentStatus)).length,
-    interview: allJobApps.filter(a => ['for_interview', 'interview_scheduled', 'interview_completed'].includes(a.currentStatus)).length,
+    applied: allJobApps.filter(a => ['applied', 'submitted', 'ats_screened'].includes(a.currentStatus)).length,
+    reviewed: allJobApps.filter(a => ['received', 'under_review', 'reviewed', 'qualified'].includes(a.currentStatus)).length,
+    shortlisted: allJobApps.filter(a => ['shortlisted', 'for_final_review'].includes(a.currentStatus)).length,
+    interview: allJobApps.filter(a =>
+      ['for_interview', 'interview_scheduled', 'interview_confirmed', 'reschedule_requested', 'interview_completed'].includes(a.currentStatus)
+    ).length,
+    offer: allJobApps.filter(a => ['offer_sent', 'offer_accepted'].includes(a.currentStatus)).length,
     hired: allJobApps.filter(a => a.currentStatus === 'hired').length,
-    rejected: allJobApps.filter(a => ['rejected', 'not_selected'].includes(a.currentStatus)).length,
+    rejected: allJobApps.filter(a => ['rejected', 'not_selected', 'withdrawn', 'offer_declined'].includes(a.currentStatus)).length,
   };
+
+  const handleOpenApplicant = (app: Application) => {
+    setSelectedApplicantAppId(app.id);
+    // Automatically shift Application Submitted -> Application Received the first time employer opens it
+    if (['submitted', 'applied', 'ats_screened'].includes(app.currentStatus)) {
+      markApplicationReceived(app.id);
+    }
+  };
+
+  const selectedApplicantItem = useMemo(() => {
+    if (rankedApplicants.length === 0) return null;
+    if (selectedApplicantAppId) {
+      const found = rankedApplicants.find(item => item.app.id === selectedApplicantAppId);
+      if (found) return found;
+    }
+    return rankedApplicants[0];
+  }, [rankedApplicants, selectedApplicantAppId]);
 
   const handleStatusChange = (appId: string, newStatus: ApplicationStatus) => {
     updateApplicationStatus(appId, newStatus);
@@ -240,7 +287,7 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="min-h-screen bg-[#F7F7F8] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-['Inter',sans-serif]">
       
       {/* Header Bar */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -491,21 +538,42 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
                           #{rank}
                         </div>
 
-                        {(seeker.profilePicture || seeker.avatarUrl) ? (
-                          <img
-                            src={seeker.profilePicture || seeker.avatarUrl}
-                            alt={`${seeker.firstName} ${seeker.lastName}`}
-                            className="w-12 h-12 rounded-2xl object-cover ring-1 ring-slate-200 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 shrink-0" />
-                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate('public-profile', {
+                              profileType: 'job_seeker',
+                              seekerId: seeker.id,
+                              userId: seeker.userId,
+                            })
+                          }
+                          title={`View ${seeker.firstName} ${seeker.lastName}'s profile`}
+                          className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 hover:border-[#111111] overflow-hidden shrink-0 cursor-pointer transition-colors"
+                        >
+                          {(seeker.profilePicture || seeker.avatarUrl) ? (
+                            <img
+                              src={seeker.profilePicture || seeker.avatarUrl}
+                              alt={`${seeker.firstName} ${seeker.lastName}`}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : null}
+                        </button>
 
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="text-base font-black text-slate-900 uppercase">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onNavigate('public-profile', {
+                                    profileType: 'job_seeker',
+                                    seekerId: seeker.id,
+                                    userId: seeker.userId,
+                                  })
+                                }
+                                className="text-base font-black text-slate-900 uppercase hover:underline cursor-pointer text-left"
+                              >
                                 {seeker.firstName} {seeker.lastName}
-                              </h3>
+                              </button>
                               <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                                 outcome === 'HIGHLY_QUALIFIED' || outcome === 'HIGHLY QUALIFIED'
                                   ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
@@ -777,325 +845,285 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
       ) : (
 
         /* =============================================================== */
-        /* TAB 2: ACTIVE APPLICANTS PIPELINE (APPLIED RESUMES)            */
+        /* TAB 2: ACTIVE APPLICANTS PIPELINE (MINIMALIST MONOCHROME)       */
         /* =============================================================== */
-        <div className="space-y-4">
+        <div className="space-y-4 font-['Inter',sans-serif]">
           
-          {/* Controls Strip: Filter Chips & Sort Selector */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
-            
-            {/* Status Tabs: 1. Applied ↓ 2. Reviewed ↓ 3. Interview Scheduled ↓ 4a. Accepted/Hired / 4b. Rejected */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-              <button
-                onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                All ({statusCounts.all})
-              </button>
-              <button
-                onClick={() => setStatusFilter('applied')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'applied' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Applied ({statusCounts.applied})
-              </button>
-              <button
-                onClick={() => setStatusFilter('reviewed')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'reviewed' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Reviewed ({statusCounts.reviewed})
-              </button>
-              <button
-                onClick={() => setStatusFilter('interview')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'interview' ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Interview Scheduled ({statusCounts.interview})
-              </button>
-              <button
-                onClick={() => setStatusFilter('hired')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'hired' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Accepted / Hired ({statusCounts.hired})
-              </button>
-              <button
-                onClick={() => setStatusFilter('rejected')}
-                className={`px-3 py-1.5 rounded-xl font-bold transition-colors whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 ${
-                  statusFilter === 'rejected' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Rejected ({statusCounts.rejected})
-              </button>
+          {/* Controls Strip: Monochrome Status Pills & Sort Selector */}
+          <div className="bg-[#FFFFFF] p-3.5 sm:p-4 rounded-[20px] border border-[#EAEAEA] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+              {[
+                { key: 'all', label: `All (${statusCounts.all})` },
+                { key: 'applied', label: `New (${statusCounts.applied})` },
+                { key: 'reviewed', label: `In Review (${statusCounts.reviewed})` },
+                { key: 'shortlisted', label: `Shortlisted (${statusCounts.shortlisted})` },
+                { key: 'interview', label: `For Interview (${statusCounts.interview})` },
+                { key: 'offer', label: `Offer (${statusCounts.offer})` },
+                { key: 'hired', label: `Hired (${statusCounts.hired})` },
+                { key: 'rejected', label: `Not Selected (${statusCounts.rejected})` },
+              ].map((chip) => {
+                const isActive = statusFilter === chip.key;
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => setStatusFilter(chip.key as any)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer border ${
+                      isActive
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-[#FFFFFF] text-[#6B7280] border-[#EAEAEA] hover:text-[#111111] hover:border-[#111111]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Sort Toggle */}
-            <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-              <span className="text-xs font-semibold text-slate-500">Sort By:</span>
-              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+            <div className="flex items-center gap-2 self-end lg:self-center shrink-0">
+              <span className="text-[11px] font-medium text-[#6B7280]">Sort:</span>
+              <div className="inline-flex rounded-full bg-[#F7F7F8] p-0.5 border border-[#EAEAEA]">
                 <button
+                  type="button"
                   onClick={() => setSortBy('match')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer active:scale-95 disabled:opacity-50 ${
-                    sortBy === 'match' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                    sortBy === 'match' ? 'bg-[#111111] text-white' : 'text-[#6B7280] hover:text-[#111111]'
                   }`}
                 >
-                  Decision Tree Match
+                  Match %
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSortBy('ats')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-50 ${
-                    sortBy === 'ats' ? 'bg-white text-emerald-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                    sortBy === 'ats' ? 'bg-[#111111] text-white' : 'text-[#6B7280] hover:text-[#111111]'
                   }`}
                 >
-                  <Cpu className="w-3 h-3 text-emerald-600" />
-                  <span>ATS Resume Score</span>
+                  ATS Score
                 </button>
               </div>
             </div>
-
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-2">
-            <span>Showing <strong className="text-slate-900">{rankedApplicants.length}</strong> applicants</span>
-            <span className="flex items-center gap-1">
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              {sortBy === 'ats' ? 'Ranked by Resume ATS Grade' : 'Ranked by Decision Tree Match'}
-            </span>
           </div>
 
           {rankedApplicants.length === 0 ? (
-            <div className="bg-white p-12 text-center rounded-3xl border border-slate-200">
-              <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-sm font-bold text-slate-800">No Applicants in This Pipeline Stage</h3>
-              <p className="text-xs text-slate-500 mt-1">Review the Candidate Ranking Roster to invite qualified candidates from the Roxas pool.</p>
+            <div className="bg-[#FFFFFF] p-12 text-center rounded-[20px] border border-[#EAEAEA] space-y-2">
+              <Users className="w-9 h-9 text-[#D1D5DB] mx-auto" />
+              <h3 className="text-sm font-semibold text-[#111111]">No applicants in this stage</h3>
+              <p className="text-xs text-[#6B7280] max-w-sm mx-auto">
+                Only job seekers who explicitly applied (or accepted a scout invitation) appear here. Switch to Recommended Talent to scout unapplied matches.
+              </p>
             </div>
           ) : (
-            <div className="space-y-4">
-              {rankedApplicants.map(({ app, seeker, atsResult, atsScore }, index) => {
-                const rank = index + 1;
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* LEFT COLUMN: Applicant List Cards */}
+              <div className="lg:col-span-5 space-y-2.5">
+                <div className="flex items-center justify-between px-1 text-[11px] text-[#6B7280]">
+                  <span>
+                    <strong className="text-[#111111] font-semibold">{rankedApplicants.length}</strong>{' '}
+                    {rankedApplicants.length === 1 ? 'applicant' : 'applicants'}
+                  </span>
+                  <span>Select an applicant to view timeline</span>
+                </div>
 
-                return (
-                  <div
-                    key={app.id}
-                    className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs hover:border-blue-300 transition-colors space-y-4"
-                  >
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                      
-                      <div className="flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-2xl font-black text-sm flex items-center justify-center shrink-0 shadow-xs tabular-nums ${
-                          rank === 1 ? 'bg-amber-400 text-amber-950 ring-2 ring-amber-200' :
-                          rank === 2 ? 'bg-slate-300 text-slate-900' :
-                          rank === 3 ? 'bg-amber-700 text-white' :
-                          'bg-slate-100 text-slate-700'
-                        }`}>
-                          #{rank}
-                        </div>
+                {rankedApplicants.map(({ app, seeker }) => {
+                  const isSelected = selectedApplicantItem?.app.id === app.id;
+                  const meta = getStatusDisplayMeta(app.currentStatus);
+                  const tone = getToneBadgeClasses(meta.tone);
+                  const refId = getApplicationRefId(app);
+                  const appliedOn = formatTrackerDate(app.appliedDate);
+                  const displayName =
+                    app.applicantName ||
+                    (seeker ? `${seeker.firstName} ${seeker.lastName}`.trim() : 'Applicant');
 
-                        {seeker?.profilePicture ? (
-                          <img
-                            src={seeker.profilePicture}
-                            alt={app.applicantName}
-                            className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
-                        )}
-
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-base font-bold text-slate-900">{app.applicantName}</h3>
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${
-                              (app.decisionTreeOutcome || app.matchResult?.outcome || '') === 'HIGHLY_QUALIFIED' || (app.decisionTreeOutcome || app.matchResult?.outcome || '') === 'HIGHLY QUALIFIED' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' :
-                              (app.decisionTreeOutcome || app.matchResult?.outcome || '') === 'QUALIFIED' ? 'bg-blue-100 text-blue-900 border-blue-300' :
-                              'bg-amber-100 text-amber-900 border-amber-300'
-                            }`}>
-                              {(app.decisionTreeOutcome || app.matchResult?.outcome || 'QUALIFIED').replace(/_/g, ' ')}
-                            </span>
-                          </div>
-
-                          <p className="text-xs text-slate-600 mt-0.5 font-medium">
-                            {seeker?.primaryDegree || seeker?.educationalAttainment || 'Qualified Candidate'} • {seeker?.municipality || 'Oriental Mindoro'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Match & ATS Scores + Action Triggers */}
-                      <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-                        <span className="inline-flex items-center gap-1 bg-slate-900 text-emerald-400 border border-slate-800 px-3 py-1.5 rounded-xl font-black text-xs shadow-inner">
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="tabular-nums font-bold">{app.matchScore}% Match</span>
-                        </span>
-
-                        <button
-                          onClick={() => setSelectedAtsApplicant({ app, seeker, atsResult, atsScore })}
-                          className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-xl font-black text-xs transition-colors shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
-                          title="Open Applicant Tracking System (ATS) Audit & Resume Screening"
-                        >
-                          <Cpu className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="tabular-nums font-bold">ATS: {atsScore}% ({atsResult?.grade || 'A'})</span>
-                        </button>
-
-                        <button
-                          onClick={() => setSelectedReportTarget({ applicationId: app.id })}
-                          className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-slate-300" />
-                          <span>Match Report</span>
-                        </button>
-                      </div>
-
-                    </div>
-
-                    {/* Category-Level Qualification Breakdown */}
-                    {app.matchResult && (
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-100 text-xs">
-                        {[
-                          { label: 'Skills', score: app.matchResult.skillsMatchScore ?? 80 },
-                          { label: 'Education', score: app.matchResult.educationMatchScore ?? 85 },
-                          { label: 'Degree', score: app.matchResult.degreeAlignmentScore ?? 80 },
-                          { label: 'Experience', score: app.matchResult.experienceMatchScore ?? 75 },
-                          { label: 'Certifications', score: app.matchResult.certificationsMatchScore ?? 75 },
-                        ].map((catItem) => (
-                          <div key={catItem.label} className="p-2 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <div className="flex items-center justify-between text-[10px]">
-                              <span className="font-semibold text-slate-500">{catItem.label}</span>
-                              <span className="font-black text-slate-900 tabular-nums">{Math.round(catItem.score)}%</span>
-                            </div>
-                            <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mt-1">
-                              <div
-                                className={`h-full rounded-full ${
-                                  catItem.score >= 80 ? 'bg-emerald-500' : catItem.score >= 50 ? 'bg-amber-500' : 'bg-rose-500'
-                                }`}
-                                style={{ width: `${Math.min(100, Math.max(4, catItem.score))}%` }}
+                  return (
+                    <div
+                      key={app.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenApplicant(app)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleOpenApplicant(app);
+                        }
+                      }}
+                      className={`w-full text-left bg-[#FFFFFF] rounded-[20px] p-4 border transition-colors cursor-pointer space-y-3 ${
+                        isSelected
+                          ? 'border-[#111111] ring-1 ring-[#111111]'
+                          : 'border-[#EAEAEA] hover:border-[#6B7280]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          {/* Clickable avatar -> opens Seeker Public Profile */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate('public-profile', {
+                                profileType: 'job_seeker',
+                                seekerId: seeker?.id || app.jobSeekerId,
+                                userId: seeker?.userId,
+                              });
+                            }}
+                            title={`View ${displayName}'s profile`}
+                            className="w-10 h-10 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] hover:border-[#111111] overflow-hidden shrink-0 transition-colors cursor-pointer"
+                          >
+                            {(seeker?.profilePicture || seeker?.avatarUrl) ? (
+                              <img
+                                src={seeker.profilePicture || seeker.avatarUrl}
+                                alt={displayName}
+                                className="w-full h-full object-cover"
                               />
-                            </div>
+                            ) : null}
+                          </button>
+
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-[#6B7280] tabular-nums">
+                              {refId}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNavigate('public-profile', {
+                                  profileType: 'job_seeker',
+                                  seekerId: seeker?.id || app.jobSeekerId,
+                                  userId: seeker?.userId,
+                                });
+                              }}
+                              className="text-sm font-semibold text-[#111111] hover:underline truncate block max-w-full text-left cursor-pointer"
+                            >
+                              {displayName}
+                            </button>
+                            <p className="text-xs text-[#6B7280] truncate">
+                              {activeJob?.title || app.jobTitle || 'Job Vacancy'}
+                            </p>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </div>
 
-                    {/* Candidate Recruitment Pipeline Flowchart */}
-                    <ApplicationStatusTracker
-                      application={app}
-                      jobTitle={activeJob?.title}
-                      candidateName={app.applicantName}
-                      appliedDate={app.appliedDate}
-                      matchScore={app.matchScore}
-                      isEmployer={true}
-                      onUpdateStatus={(newStatus) => handleStatusChange(app.id, newStatus)}
-                      onScheduleInterview={() => setSelectedInterviewAppId(app.id)}
-                    />
-
-                    {/* Actions Bar */}
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs bg-slate-50 p-3 rounded-xl">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-600">Current Status:</span>
-                        <select
-                          value={
-                            ['applied', 'submitted'].includes(app.currentStatus) ? 'applied' :
-                            ['under_review', 'ats_screened', 'reviewed', 'qualified', 'shortlisted', 'for_final_review'].includes(app.currentStatus) ? 'reviewed' :
-                            ['for_interview', 'interview_scheduled', 'interview_completed'].includes(app.currentStatus) ? 'interview_scheduled' :
-                            app.currentStatus === 'hired' ? 'hired' : 'rejected'
-                          }
-                          onChange={e => handleStatusChange(app.id, e.target.value as ApplicationStatus)}
-                          className={`px-2.5 py-1 border rounded-lg font-bold text-xs transition-colors ${
-                            app.currentStatus === 'rejected' || app.currentStatus === 'not_selected'
-                              ? 'border-rose-400 bg-rose-50 text-rose-800 ring-2 ring-rose-200'
-                              : app.currentStatus === 'hired'
-                              ? 'border-emerald-400 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200'
-                              : 'border-slate-300 bg-white text-slate-800'
-                          }`}
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border shrink-0 whitespace-nowrap ${tone.pill}`}
                         >
-                          <option value="applied">Applied</option>
-                          <option value="reviewed">Reviewed</option>
-                          <option value="interview_scheduled">Interview Scheduled</option>
-                          <option value="hired">Accepted / Hired</option>
-                          <option value="rejected" className="text-rose-700 font-bold bg-rose-50">Rejected (Finished)</option>
-                        </select>
-
-                        {(app.currentStatus === 'rejected' || app.currentStatus === 'not_selected') && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
-                            Finished • Rejected
-                          </span>
-                        )}
+                          <span className={`w-1.5 h-1.5 rounded-full ${tone.dot}`} />
+                          <span>{meta.employerListLabel}</span>
+                        </span>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          onClick={() => setSelectedInterviewAppId(app.id)}
-                          className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-50"
-                        >
-                          <Calendar className="w-3.5 h-3.5" />
-                          <span>Schedule Interview</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleStatusChange(app.id, 'hired')}
-                          className={`px-3 py-1.5 font-bold text-xs rounded-lg transition-colors cursor-pointer active:scale-95 disabled:opacity-50 ${
-                            app.currentStatus === 'hired'
-                              ? 'bg-emerald-600 text-white shadow-xs'
-                              : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                          }`}
-                        >
-                          Accept / Hire
-                        </button>
-
-                        <button
-                          onClick={() => handleStatusChange(app.id, 'rejected')}
-                          className={`px-3 py-1.5 font-bold text-xs rounded-lg transition-colors cursor-pointer active:scale-95 disabled:opacity-50 ${
-                            app.currentStatus === 'rejected' || app.currentStatus === 'not_selected'
-                              ? 'bg-rose-600 text-white shadow-xs'
-                              : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200'
-                          }`}
-                        >
-                          {app.currentStatus === 'rejected' || app.currentStatus === 'not_selected' ? 'Rejected (Finished)' : 'Reject'}
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setFeedbackApp(app);
-                            setFeedbackRating(app.feedback?.rating || 5);
-                            setFeedbackComment(app.feedback?.comment || '');
-                          }}
-                          className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs rounded-lg flex items-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
-                        >
-                          <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
-                          <span>{app.feedback ? `Feedback (${app.feedback.rating}★)` : 'Rate & Feedback'}</span>
-                        </button>
+                      <div className="pt-2.5 border-t border-[#EAEAEA] flex items-center justify-between text-[11px] text-[#6B7280]">
+                        <span className="tabular-nums">Applied {appliedOn}</span>
+                        <span className="font-semibold text-[#111111] tabular-nums">
+                          {Math.round(app.matchScore || app.matchResult?.overallMatch || 0)}% Match
+                        </span>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    {/* Status History Trail Preview */}
-                    {app.statusHistory && app.statusHistory.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {/* RIGHT COLUMN: Mirrored Applicant Status Detail Card */}
+              <div className="lg:col-span-7 space-y-3">
+                {selectedApplicantItem && (() => {
+                  const { app, seeker, atsResult, atsScore } = selectedApplicantItem;
+                  const linkedInterview = interviews.find(
+                    i => i.applicationId === app.id && i.status !== 'cancelled'
+                  );
+                  const attachedResume =
+                    seeker?.resumes?.find(r => r.id === app.resumeId) || seeker?.resumes?.[0];
+                  const resumeFileName =
+                    attachedResume?.fileName ||
+                    (seeker
+                      ? `${seeker.firstName}_${seeker.lastName}_Resume.pdf`.replace(/\s+/g, '_')
+                      : 'Applicant_Resume.pdf');
+                  const displayName =
+                    app.applicantName ||
+                    (seeker ? `${seeker.firstName} ${seeker.lastName}`.trim() : 'Applicant');
+                  const workSetup = activeJob?.workSetup || 'On-site';
+                  const location =
+                    activeJob?.workLocation || activeJob?.municipality || 'Roxas, Oriental Mindoro';
+
+                  return (
+                    <>
+                      <ApplicationStatusTracker
+                        application={app}
+                        jobTitle={activeJob?.title || app.jobTitle}
+                        companyName={currentEmployerProfile.companyName}
+                        applicantName={displayName}
+                        applicantAvatar={seeker?.profilePicture || seeker?.avatarUrl}
+                        workSetupLocation={`${workSetup} · ${location}`}
+                        employer={currentEmployerProfile}
+                        linkedInterview={linkedInterview}
+                        resumeFileName={resumeFileName}
+                        onViewResume={() => {
+                          setSecureViewerFile(resumeToSecureDocument(attachedResume, seeker));
+                        }}
+                        isEmployer={true}
+                        onVisitApplicantProfile={() =>
+                          onNavigate('public-profile', {
+                            profileType: 'job_seeker',
+                            seekerId: seeker?.id || app.jobSeekerId,
+                            userId: seeker?.userId,
+                          })
+                        }
+                        onOpenUpdateStatus={() => setSelectedStatusModalApp(app)}
+                        onOpenInterviewDetails={() => setInterviewDetailsAppId(app.id)}
+                      />
+
+                      {/* Clean Minimalist Utility Bar (Match Report, ATS Audit, Rating) */}
+                      <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-3 text-[11px] text-[#6B7280]">
                           <span>
-                            Last status change: <strong className="text-slate-800 capitalize">{app.statusHistory[app.statusHistory.length - 1].status.replace(/_/g, ' ')}</strong>
-                            {app.statusHistory[app.statusHistory.length - 1].notes ? ` — "${app.statusHistory[app.statusHistory.length - 1].notes}"` : ''}
+                            Match:{' '}
+                            <strong className="text-[#111111] font-semibold tabular-nums">
+                              {Math.round(app.matchScore || app.matchResult?.overallMatch || 0)}%
+                            </strong>
+                          </span>
+                          <span className="text-[#EAEAEA]">|</span>
+                          <span>
+                            ATS:{' '}
+                            <strong className="text-[#111111] font-semibold tabular-nums">
+                              {atsScore}% ({atsResult?.grade || 'A'})
+                            </strong>
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStatusModalApp(app)}
-                          className="text-indigo-600 hover:text-indigo-800 font-bold hover:underline cursor-pointer"
-                        >
-                          View Full Log ({app.statusHistory.length})
-                        </button>
-                      </div>
-                    )}
 
-                  </div>
-                );
-              })}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {seeker && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAtsApplicant({ app, seeker, atsResult, atsScore })}
+                              className="px-3 py-1.5 rounded-full border border-[#EAEAEA] bg-[#F7F7F8] hover:border-[#111111] text-[11px] font-semibold text-[#111111] transition-colors cursor-pointer"
+                            >
+                              Resume Audit
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedReportTarget({ applicationId: app.id })}
+                            className="px-3 py-1.5 rounded-full border border-[#EAEAEA] bg-[#F7F7F8] hover:border-[#111111] text-[11px] font-semibold text-[#111111] transition-colors cursor-pointer"
+                          >
+                            Match Report
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFeedbackApp(app);
+                              setFeedbackRating(app.feedback?.rating || 5);
+                              setFeedbackComment(app.feedback?.comment || '');
+                            }}
+                            className="px-3 py-1.5 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:border-[#111111] text-[11px] font-semibold text-[#111111] transition-colors cursor-pointer"
+                          >
+                            {app.feedback ? `Rated ${app.feedback.rating}/5` : 'Add Evaluation'}
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           )}
 
@@ -1239,7 +1267,9 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
         <EmployerStatusUpdateModal
           isOpen={Boolean(selectedStatusModalApp)}
           onClose={() => setSelectedStatusModalApp(null)}
-          application={selectedStatusModalApp}
+          application={
+            applications.find(a => a.id === selectedStatusModalApp.id) || selectedStatusModalApp
+          }
           candidateName={selectedStatusModalApp.applicantName}
           jobTitle={activeJob?.title}
           onOpenScheduleInterview={() => {
@@ -1249,6 +1279,34 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
           }}
         />
       )}
+
+      {/* Map-Free Interview Details Modal (Employer Preview) */}
+      {interviewDetailsAppId && (() => {
+        const targetApp = applications.find(a => a.id === interviewDetailsAppId);
+        if (!targetApp) return null;
+        const targetInterview = interviews.find(
+          i => i.applicationId === targetApp.id && i.status !== 'cancelled'
+        );
+        return (
+          <InterviewDetailsModal
+            isOpen={true}
+            onClose={() => setInterviewDetailsAppId(null)}
+            application={targetApp}
+            jobTitle={activeJob?.title || targetApp.jobTitle || 'Job Vacancy'}
+            companyName={currentEmployerProfile.companyName}
+            employer={currentEmployerProfile}
+            linkedInterview={targetInterview}
+            isEmployer={true}
+          />
+        );
+      })()}
+
+      {/* Secure In-App Document Viewer for Applicant Resumes */}
+      <SecureDocumentViewer
+        isOpen={Boolean(secureViewerFile)}
+        onClose={() => setSecureViewerFile(null)}
+        file={secureViewerFile}
+      />
 
     </div>
   );

@@ -6,6 +6,7 @@ export const PUBLIC_ROUTES = [
   'jobs',
   'job-detail',
   'employers',
+  'public-profile',
   'privacy',
   'terms',
   'about',

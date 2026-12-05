@@ -43,7 +43,9 @@ import {
   FileCheck,
   GitPullRequest,
   GraduationCap,
-  UserPlus
+  UserPlus,
+  CloudUpload,
+  RefreshCw
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -63,8 +65,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     candidateMatches,
     verifyEmployer, 
     upsertCandidateApplicationStatus,
+    syncLocalDataToSupabase,
+    isSupabaseConnected,
     showToast 
   } = useApp();
+
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+
+  const handleManualCloudSync = async () => {
+    setIsSyncingCloud(true);
+    try {
+      await syncLocalDataToSupabase();
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
 
   const [announcementText, setAnnouncementText] = useState('');
   const [announcementAudience, setAnnouncementAudience] = useState<'all' | 'job_seeker' | 'employer'>('all');
@@ -337,6 +352,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           >
             <UserPlus className="w-4 h-4 text-amber-400" />
             <span>Upload Walk-In Bio-Data</span>
+          </button>
+
+          <button
+            onClick={handleManualCloudSync}
+            disabled={isSyncingCloud}
+            title={isSupabaseConnected ? 'Push all localStorage records to Supabase' : 'Check Supabase connection & sync local data'}
+            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+          >
+            {isSyncingCloud ? (
+              <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
+            ) : (
+              <CloudUpload className="w-4 h-4 text-emerald-400" />
+            )}
+            <span>{isSyncingCloud ? 'Syncing to Supabase...' : 'Sync Local Data to Supabase'}</span>
           </button>
         </div>
       </div>

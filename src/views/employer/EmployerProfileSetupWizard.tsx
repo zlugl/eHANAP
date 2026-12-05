@@ -4,6 +4,7 @@ import { markProfileCompletedInStorage } from '../../utils/routeGuards';
 import { ORIENTAL_MINDORO_MUNICIPALITIES, JOB_CATEGORIES, ROXAS_BARANGAYS } from '../../constants';
 import { PESO_EMPLOYER_REQUIREMENTS } from '../../data/pesoEmployerRequirements';
 import { EmployerVerificationDocument } from '../../types';
+import { SecureDocumentViewer } from '../../components/SecureDocumentViewer';
 import { 
   Building2, 
   MapPin, 
@@ -996,75 +997,22 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
         </div>
       </div>
 
-      {/* In-App Document Preview Modal */}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
-          onClick={() => setPreviewDoc(null)}
-        >
-          <div
-            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 flex flex-col max-h-[90vh]"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-              <div className="min-w-0">
-                <h4 className="text-sm font-bold truncate">{previewDoc.requirementTitle || previewDoc.fileName}</h4>
-                <p className="text-[11px] text-slate-400 truncate">
-                  {previewDoc.fileName} • {previewDoc.fileSize}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={previewDoc.fileUrl}
-                  download={previewDoc.fileName}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-1"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(null)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-            <div className="p-4 bg-slate-100 flex-1 overflow-auto flex items-center justify-center min-h-[360px]">
-              {previewDoc.mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/i.test(previewDoc.fileName) ? (
-                <img
-                  src={previewDoc.fileUrl}
-                  alt={previewDoc.fileName}
-                  className="max-w-full max-h-[70vh] object-contain rounded-xl shadow-md"
-                />
-              ) : previewDoc.mimeType === 'application/pdf' || /\.pdf$/i.test(previewDoc.fileName) ? (
-                <iframe
-                  src={previewDoc.fileUrl}
-                  title={previewDoc.fileName}
-                  className="w-full h-[70vh] rounded-xl bg-white border border-slate-200"
-                />
-              ) : (
-                <div className="text-center p-8 bg-white rounded-2xl border border-slate-200 space-y-3 max-w-md">
-                  <FileText className="w-12 h-12 text-blue-600 mx-auto" />
-                  <h5 className="text-sm font-bold text-slate-900">{previewDoc.fileName}</h5>
-                  <p className="text-xs text-slate-500">
-                    Office document ({previewDoc.fileSize}). Click the button below to download and inspect this file.
-                  </p>
-                  <a
-                    href={previewDoc.fileUrl}
-                    download={previewDoc.fileName}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download File</span>
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Secure In-App Document Viewer (Watermarked, Zero Download/Print) */}
+      <SecureDocumentViewer
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        file={
+          previewDoc
+            ? {
+                fileName: previewDoc.fileName,
+                fileUrl: previewDoc.fileUrl,
+                mimeType: previewDoc.mimeType,
+                fileSize: previewDoc.fileSize,
+                documentType: previewDoc.requirementTitle || 'Verification Document',
+              }
+            : null
+        }
+      />
 
       {/* Celebration & Confirmation Modal */}
       {isSubmitted && (

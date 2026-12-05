@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
 import { ToastProvider, useToast, ToastInput } from './ToastContext';
 import { NotificationProvider, useNotification } from './NotificationContext';
 import { AuthProvider, useAuth } from './AuthContext';
 import { DirectoryProvider, useDirectory, normalizeEmployerProfileToUpperCase } from './DirectoryContext';
 import { ChatSocialProvider, useChatSocial } from './ChatSocialContext';
-import { JobsProvider, useJobs } from './JobsContext';
+import { JobsProvider, useJobs, UpdateApplicationStatusOptions } from './JobsContext';
 import { PesoLraProvider, usePesoLra } from './PesoLraContext';
 import {
   User,
@@ -37,8 +37,14 @@ import {
 } from '../types';
 import { INITIAL_USERS, INITIAL_NOTIFICATIONS } from '../data/mockData';
 import { getOrCalculateMatch, invalidateMatchCache } from '../utils/matchResolver';
-import { COLLECTIONS, seedDemoDataToSupabase } from '../services/supabaseService';
+import {
+  COLLECTIONS,
+  seedDemoDataToSupabase,
+  syncAllLocalStorageToSupabase,
+  LocalToSupabaseSyncResult,
+} from '../services/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { storageAdapter } from '../lib/storageAdapter';
 import { markProfileCompletedInStorage } from '../utils/routeGuards';
 import { saveDocument, saveDocuments } from './persistence';
 
@@ -62,6 +68,8 @@ export interface AppContextType {
   activeToast: ToastNotification | null;
   isSupabaseConnected: boolean;
   isSyncing: boolean;
+  lastSupabaseSyncAt: string | null;
+  syncLocalDataToSupabase: () => Promise<LocalToSupabaseSyncResult>;
 
   // Actions
   getMatch: (seeker: JobSeekerProfile | null | undefined, job: JobPost | null | undefined, options?: MatchResolverOptions) => MatchResult;
@@ -80,7 +88,8 @@ export interface AppContextType {
   updateJobPost: (jobId: string, updates: Partial<JobPost>) => void;
   deleteJobPost: (jobId: string) => void;
   applyForJob: (jobId: string, seekerId: string, resumeId: string, coverNote?: string) => { success: boolean; message: string; application?: Application };
-  updateApplicationStatus: (applicationId: string, status: ApplicationStatus, notes?: string) => void;
+  updateApplicationStatus: (applicationId: string, status: ApplicationStatus, notes?: string, options?: UpdateApplicationStatusOptions) => void;
+  markApplicationReceived: (applicationId: string) => void;
   upsertCandidateApplicationStatus: (jobId: string, seekerId: string, status: ApplicationStatus, notes?: string) => Application | null;
   submitApplicationFeedback: (applicationId: string, feedback: { rating: number; comment: string; submittedBy: string }) => void;
   scheduleInterview: (interviewData: Omit<Interview, 'id' | 'createdAt' | 'status'>) => { success: boolean; message: string; interview?: Interview };
@@ -367,8 +376,34 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
   };
 
-  // Cross-domain: updating a seeker profile normalizes to ALL CAPS, recalculates application match scores, and syncs Auth user metadata
+  // Cross-domain: updating a seeker profile enforces owner permission, normalizes to ALL CAPS, recalculates match scores, and syncs Auth user metadata
   const updateJobSeekerProfile = (seekerId: string, rawProfileData: Partial<JobSeekerProfile>) => {
+    if (!currentUser) return;
+    if (currentUser.role !== 'admin') {
+      if (currentUser.role !== 'job_seeker') {
+        showToast({
+          title: 'Permission Denied',
+          message: 'Only the profile owner can update this profile.',
+          type: 'alert',
+        });
+        return;
+      }
+      if (
+        seekerId &&
+        currentSeekerProfile &&
+        seekerId !== currentSeekerProfile.id &&
+        seekerId !== currentSeekerProfile.userId &&
+        seekerId !== currentUser.id
+      ) {
+        showToast({
+          title: 'Permission Denied',
+          message: 'You can only edit your own profile.',
+          type: 'alert',
+        });
+        return;
+      }
+    }
+
     const profileData = normalizeSeekerProfileToUpperCase(rawProfileData);
     const emailToMatch = (profileData.email || currentUser?.email || '').toLowerCase().trim();
     const matchesSeeker = (s: JobSeekerProfile) =>
@@ -660,6 +695,91 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => clearInterval(timer);
   }, [currentUser, currentEmployerProfile?.id, currentSeekerProfile?.id, jobs.interviews]);
 
+  const [lastSupabaseSyncAt, setLastSupabaseSyncAt] = useState<string | null>(() =>
+    storageAdapter.getItem<string | null>('ehanap_last_supabase_sync_at', null)
+  );
+
+  const syncLocalDataToSupabase = useCallback(async (): Promise<LocalToSupabaseSyncResult> => {
+    const result = await syncAllLocalStorageToSupabase({
+      snapshot: {
+        users,
+        employers,
+        jobSeekers,
+        jobPosts: jobs.jobPosts,
+        applications: jobs.applications,
+        candidateMatches: jobs.candidateMatches,
+        invitations: jobs.invitations,
+        interviews: jobs.interviews,
+        lraEvents: pesoLra.localRecruitmentActivities,
+        referralSlips: pesoLra.referralSlips,
+        notifications,
+        auditLogs,
+        announcements,
+        jobSubscriptions: jobs.jobSubscriptions,
+        bookmarks: chatSocial.bookmarkedJobIds,
+        activeSeekerId: currentSeekerProfile?.id || null,
+      },
+    });
+
+    if (result.totalSynced > 0 || result.success) {
+      setLastSupabaseSyncAt(result.syncedAt);
+    }
+
+    if (!result.configured) {
+      showToast({
+        title: 'Supabase Not Configured',
+        message: 'Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file to enable cloud sync.',
+        type: 'alert',
+      });
+    } else if (!result.connected) {
+      showToast({
+        title: 'Supabase Connection Failed',
+        message: result.errors[0] || 'Could not reach your Supabase database. Check your internet connection and credentials.',
+        type: 'alert',
+      });
+    } else if (result.success) {
+      showToast({
+        title: 'Synced to Supabase',
+        message:
+          result.totalLocal === 0
+            ? 'No local records found to sync. Your database is up to date.'
+            : `Saved ${result.totalSynced} of ${result.totalLocal} local record(s) to Supabase.`,
+        type: 'success',
+      });
+    } else {
+      const hint = result.requiresAuthHint
+        ? ' Sign in with your Supabase Auth account to sync protected tables.'
+        : result.requiresMigrationHint
+        ? ' Run the latest SQL migration in Supabase SQL Editor to sync newly added fields.'
+        : '';
+      showToast({
+        title: result.totalSynced > 0 ? 'Partial Sync Completed' : 'Sync Needs Attention',
+        message: `Saved ${result.totalSynced}/${result.totalLocal} record(s).${hint}`,
+        type: 'alert',
+      });
+    }
+
+    return result;
+  }, [
+    users,
+    employers,
+    jobSeekers,
+    jobs.jobPosts,
+    jobs.applications,
+    jobs.candidateMatches,
+    jobs.invitations,
+    jobs.interviews,
+    jobs.jobSubscriptions,
+    pesoLra.localRecruitmentActivities,
+    pesoLra.referralSlips,
+    notifications,
+    auditLogs,
+    announcements,
+    chatSocial.bookmarkedJobIds,
+    currentSeekerProfile?.id,
+    showToast,
+  ]);
+
   const resetToDemoData = async () => {
     if (isSupabaseConfigured()) {
       await seedDemoDataToSupabase().catch((err) => {
@@ -702,6 +822,8 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         activeToast,
         isSupabaseConnected,
         isSyncing,
+        lastSupabaseSyncAt,
+        syncLocalDataToSupabase,
         getMatch: jobs.getMatch,
         switchUserRole,
         switchDemoRole,
@@ -719,6 +841,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         deleteJobPost: jobs.deleteJobPost,
         applyForJob: jobs.applyForJob,
         updateApplicationStatus: jobs.updateApplicationStatus,
+        markApplicationReceived: jobs.markApplicationReceived,
         upsertCandidateApplicationStatus: jobs.upsertCandidateApplicationStatus,
         submitApplicationFeedback: jobs.submitApplicationFeedback,
         scheduleInterview: jobs.scheduleInterview,

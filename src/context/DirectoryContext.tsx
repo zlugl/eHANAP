@@ -18,6 +18,7 @@ import {
   subscribeToSupabaseTable,
   ensureDemoAccountsExistInSupabase,
   testSupabaseConnection,
+  syncAllLocalStorageToSupabase,
 } from '../services/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { storageAdapter } from '../lib/storageAdapter';
@@ -90,8 +91,12 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return INITIAL_JOB_SEEKERS;
   });
 
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
-  const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>(INITIAL_ANNOUNCEMENTS);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() =>
+    storageAdapter.getStoredAuditLogs(INITIAL_AUDIT_LOGS)
+  );
+  const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>(() =>
+    storageAdapter.getStoredAnnouncements(INITIAL_ANNOUNCEMENTS)
+  );
   const [isSupabaseConnected, setIsSupabaseConnected] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(true);
 
@@ -107,6 +112,18 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [jobSeekers]);
 
+  useEffect(() => {
+    if (auditLogs && auditLogs.length > 0) {
+      storageAdapter.setStoredAuditLogs(auditLogs);
+    }
+  }, [auditLogs]);
+
+  useEffect(() => {
+    if (announcements && announcements.length > 0) {
+      storageAdapter.setStoredAnnouncements(announcements);
+    }
+  }, [announcements]);
+
   // Initialize Supabase connection and directory/system table subscriptions
   useEffect(() => {
     const unsubs: Array<() => void> = [];
@@ -118,9 +135,17 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         try {
           const conn = await testSupabaseConnection();
           if (conn.connected) {
-            console.log(`[Supabase] Connected to Roxas PostgreSQL database (${conn.latencyMs}ms). Initializing real-time listeners...`);
+            console.log(`[Supabase] Connected to Roxas PostgreSQL database (${conn.latencyMs}ms). Syncing localStorage and initializing real-time listeners...`);
             setIsSupabaseConnected(true);
             await ensureDemoAccountsExistInSupabase();
+
+            // Push any existing localStorage records to Supabase first before subscribing
+            const syncRes = await syncAllLocalStorageToSupabase();
+            if (syncRes.totalSynced > 0) {
+              console.log(`[Supabase] Auto-synced ${syncRes.totalSynced} localStorage record(s) to Supabase.`);
+            } else if (syncRes.errors.length > 0) {
+              console.warn('[Supabase] Startup localStorage sync notices:', syncRes.errors);
+            }
 
             unsubs.push(
               subscribeToSupabaseTable<EmployerProfile>(SUPABASE_TABLES.EMPLOYERS, (data) => {
@@ -155,12 +180,23 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               }),
               subscribeToSupabaseTable<AuditLog>(SUPABASE_TABLES.AUDIT_LOGS, (data) => {
                 if (data && data.length > 0) {
-                  const sorted = [...data].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-                  setAuditLogs(sorted);
+                  setAuditLogs(prev => {
+                    const map = new Map<string, AuditLog>();
+                    prev.forEach(a => map.set(a.id, a));
+                    data.forEach(a => map.set(a.id, a));
+                    return Array.from(map.values()).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+                  });
                 }
               }),
               subscribeToSupabaseTable<SystemAnnouncement>(SUPABASE_TABLES.ANNOUNCEMENTS, (data) => {
-                if (data && data.length > 0) setAnnouncements(data);
+                if (data && data.length > 0) {
+                  setAnnouncements(prev => {
+                    const map = new Map<string, SystemAnnouncement>();
+                    prev.forEach(a => map.set(a.id, a));
+                    data.forEach(a => map.set(a.id, a));
+                    return Array.from(map.values());
+                  });
+                }
               })
             );
           }
@@ -180,6 +216,14 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubs.forEach(unsub => unsub());
     };
   }, []);
+
+  // Re-sync localStorage records after a user authenticates so RLS-scoped rows persist
+  useEffect(() => {
+    if (!isSupabaseConnected || !currentUser?.id) return;
+    syncAllLocalStorageToSupabase().catch((err) => {
+      console.warn('[Supabase] Post-login localStorage sync notice:', err);
+    });
+  }, [isSupabaseConnected, currentUser?.id]);
 
   // Derived current profiles for logged-in user
   const currentEmployerProfile = currentUser?.role === 'employer'
@@ -233,30 +277,22 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             const synthesized: JobSeekerProfile = {
               id: `seeker-${currentUser.id}`,
               userId: currentUser.id,
-              firstName: currentUser.name.split(' ')[0] || 'User',
-              lastName: currentUser.name.split(' ').slice(1).join(' ') || 'Roxas',
+              firstName: currentUser.name.split(' ')[0] || '',
+              lastName: currentUser.name.split(' ').slice(1).join(' ') || '',
               email: currentUser.email,
               contactNumber: currentUser.phone || '',
-              dateOfBirth: '2000-01-01',
-              address: 'Brgy. Bagumbayan, Roxas, Oriental Mindoro',
-              municipality: 'Roxas',
-              professionalSummary: 'Registered job seeker on eHANAP Roxas.',
-              educationalAttainment: "College Graduate",
-              primaryDegree: 'BS Information Technology',
-              technicalSkills: ['Computer Literacy', 'Cash Handling', 'POS Operation', 'Customer Service'],
-              softSkills: ['Communication', 'Teamwork', 'Problem Solving'],
-              tradeSkills: ['Computer Hardware Servicing'],
-              practicalSkills: ['POS Terminal Operation', 'Customer Assistance'],
+              dateOfBirth: '',
+              address: '',
+              municipality: '',
+              professionalSummary: '',
+              educationalAttainment: '',
+              primaryDegree: '',
+              technicalSkills: [],
+              softSkills: [],
               education: [],
               workExperience: [],
               certifications: [],
               resumes: [],
-              jobPreferences: {
-                categories: ['Customer Service & Retail', 'Information Technology & Software'],
-                municipalities: ['Roxas'],
-                employmentTypes: ['Full-time'],
-                minSalary: '12000'
-              },
               isProfileCompleted: true,
               updatedAt: new Date().toISOString()
             };
@@ -265,15 +301,15 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const uncompletedBase: JobSeekerProfile = {
             id: `seeker-${currentUser.id}`,
             userId: currentUser.id,
-            firstName: currentUser.name.split(' ')[0] || 'User',
+            firstName: currentUser.name.split(' ')[0] || '',
             lastName: currentUser.name.split(' ').slice(1).join(' ') || '',
-            dateOfBirth: '2000-01-01',
+            dateOfBirth: '',
             email: currentUser.email,
             contactNumber: currentUser.phone || '',
-            address: 'Roxas, Oriental Mindoro',
-            municipality: 'Roxas',
-            professionalSummary: 'Registered job seeker on eHANAP Roxas.',
-            educationalAttainment: "College Graduate",
+            address: '',
+            municipality: '',
+            professionalSummary: '',
+            educationalAttainment: '',
             primaryDegree: '',
             technicalSkills: [],
             softSkills: [],
@@ -314,6 +350,23 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateEmployerProfile = (employerIdOrData: string | Partial<EmployerProfile>, maybeData?: Partial<EmployerProfile>) => {
     const targetId = typeof employerIdOrData === 'string' ? employerIdOrData : (currentEmployerProfile?.id || '');
     const rawProfileData = typeof employerIdOrData === 'string' ? (maybeData || {}) : employerIdOrData;
+
+    // Strict owner permission enforcement: only the profile owner (or admin) may update an employer profile
+    if (!currentUser) return;
+    if (currentUser.role !== 'admin') {
+      if (currentUser.role !== 'employer') return;
+      if (
+        typeof employerIdOrData === 'string' &&
+        targetId &&
+        currentEmployerProfile &&
+        targetId !== currentEmployerProfile.id &&
+        targetId !== currentEmployerProfile.userId &&
+        targetId !== currentUser.id
+      ) {
+        return;
+      }
+    }
+
     const profileData = normalizeEmployerProfileToUpperCase(rawProfileData);
     const emailToMatch = (profileData.email || currentUser?.email || '').toLowerCase().trim();
 

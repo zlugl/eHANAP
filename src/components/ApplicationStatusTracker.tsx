@@ -1,33 +1,50 @@
 import React, { useState } from 'react';
-import { ApplicationStatus, Application } from '../types';
-import { 
-  Check, 
-  Calendar, 
-  ChevronRight, 
-  Sparkles, 
-  Clock, 
-  Building2, 
-  XCircle, 
-  ExternalLink, 
-  ChevronDown, 
-  ChevronUp, 
-  UserCheck,
-  X
-} from 'lucide-react';
-import { ApplicationTrackingBar } from './ApplicationTrackingBar';
+import {
+  Application,
+  ApplicationStatus,
+  EmployerProfile,
+  Interview,
+} from '../types';
+import {
+  buildVerticalStepperStages,
+  formatTrackerDate,
+  formatTrackerDateTime,
+  getApplicationRefId,
+  getStatusDisplayMeta,
+  getToneBadgeClasses,
+  isInterviewStageStatus,
+  resolveInterviewDetails,
+} from '../utils/applicationStatusUtils';
+import { ChevronDown, ChevronUp, FileText, ArrowUpRight } from 'lucide-react';
 
-interface ApplicationStatusTrackerProps {
+export interface ApplicationStatusTrackerProps {
   application: Application;
   jobTitle?: string;
   companyName?: string;
   companyLogo?: string;
+  applicantName?: string;
+  applicantAvatar?: string;
+  workSetupLocation?: string;
+  employer?: EmployerProfile | null;
+  linkedInterview?: Interview | null;
+  resumeFileName?: string;
+  onViewResume?: () => void;
+  isEmployer?: boolean;
+  onOpenUpdateStatus?: () => void;
+  onOpenInterviewDetails?: () => void;
+  onConfirmInterview?: () => void;
+  onRequestReschedule?: (reason: string) => void;
+  onAcceptOffer?: () => void;
+  onDeclineOffer?: () => void;
+  onVisitEmployerProfile?: () => void;
+  onVisitApplicantProfile?: () => void;
+  onViewVacancy?: () => void;
+  // Backward-compatible optional props
   employerId?: string;
   appliedDate?: string;
   matchScore?: number;
-  isEmployer?: boolean;
   candidateName?: string;
   onUpdateStatus?: (newStatus: ApplicationStatus) => void;
-  onVisitEmployerProfile?: () => void;
   onScheduleInterview?: () => void;
   onViewDetails?: () => void;
   className?: string;
@@ -38,398 +55,548 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
   jobTitle,
   companyName,
   companyLogo,
-  employerId,
-  appliedDate,
-  matchScore,
+  applicantName,
+  applicantAvatar,
+  workSetupLocation,
+  linkedInterview,
+  resumeFileName,
+  onViewResume,
   isEmployer = false,
-  candidateName,
-  onUpdateStatus,
+  onOpenUpdateStatus,
+  onOpenInterviewDetails,
+  onConfirmInterview,
+  onRequestReschedule,
+  onAcceptOffer,
+  onDeclineOffer,
   onVisitEmployerProfile,
+  onVisitApplicantProfile,
+  onViewVacancy,
+  appliedDate,
+  candidateName,
   onScheduleInterview,
-  onViewDetails,
   className = '',
 }) => {
-  const [showHistory, setShowHistory] = useState(false);
-  const [showVerticalTimeline, setShowVerticalTimeline] = useState(true);
-  const currentStatus = application.currentStatus;
+  const [showOfferCard, setShowOfferCard] = useState(false);
+  const [showRescheduleInput, setShowRescheduleInput] = useState(false);
+  const [rescheduleNote, setRescheduleNote] = useState('');
+  const [showFullHistory, setShowFullHistory] = useState(false);
 
-  const displayDate = appliedDate 
-    ? new Date(appliedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : (application.appliedDate ? new Date(application.appliedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Aug 12, 2026');
+  const refId = getApplicationRefId(application);
+  const statusMeta = getStatusDisplayMeta(application.currentStatus);
+  const toneClasses = getToneBadgeClasses(statusMeta.tone);
+  const stages = buildVerticalStepperStages(application, linkedInterview);
+  const interviewInfo = resolveInterviewDetails(application, linkedInterview);
 
-  const displayMatchScore = matchScore ?? application.matchScore ?? 94;
+  const displayApplicant = applicantName || candidateName || application.applicantName || 'Applicant';
+  const displayJobTitle = jobTitle || application.jobTitle || 'Job Vacancy';
+  const displayCompany = companyName || 'Employer';
+  const displayAppliedDate = formatTrackerDate(appliedDate || application.appliedDate);
+  const displayLocation = workSetupLocation || 'On-site · Roxas, Oriental Mindoro';
 
-  // Step completion logic for 4-step vertical progress timeline (Prompt Requirement 5)
-  const isUnderReviewDone = [
-    'reviewed', 'under_review', 'ats_screened', 'qualified', 'shortlisted', 'for_final_review',
-    'interview_scheduled', 'for_interview', 'interview_completed',
-    'hired', 'rejected', 'not_selected'
-  ].includes(currentStatus);
-  const isInterviewScheduledDone = [
-    'interview_scheduled', 'for_interview', 'interview_completed',
-    'hired'
-  ].includes(currentStatus);
-  const isDecisionDone = ['hired', 'rejected', 'not_selected'].includes(currentStatus);
+  const isInInterviewStage =
+    isInterviewStageStatus(application.currentStatus) || Boolean(interviewInfo?.date);
+  const needsSeekerConfirmation =
+    !isEmployer &&
+    isInInterviewStage &&
+    !interviewInfo?.confirmedBySeeker &&
+    application.currentStatus !== 'interview_confirmed' &&
+    application.currentStatus !== 'reschedule_requested' &&
+    application.currentStatus !== 'interview_completed' &&
+    application.currentStatus !== 'hired';
+  const isOfferSent = application.currentStatus === 'offer_sent';
 
-  const verticalTimelineSteps = [
-    {
-      step: 1,
-      title: 'Submitted',
-      desc: 'Application received & verified by PESO system',
-      date: displayDate,
-      isCompleted: isUnderReviewDone || isInterviewScheduledDone || isDecisionDone,
-      isActive: currentStatus === 'applied' || currentStatus === 'submitted',
-    },
-    {
-      step: 2,
-      title: 'Under Review',
-      desc: 'Decision Tree qualification check & employer credentials review',
-      date: isUnderReviewDone ? 'Reviewed' : 'In Progress',
-      isCompleted: isInterviewScheduledDone || isDecisionDone,
-      isActive: ['reviewed', 'under_review', 'ats_screened', 'qualified', 'shortlisted', 'for_final_review'].includes(currentStatus),
-    },
-    {
-      step: 3,
-      title: 'Interview Scheduled',
-      desc: isInterviewScheduledDone ? 'Formal interview coordinated with employer' : 'Interview session coordination',
-      date: isInterviewScheduledDone ? 'Scheduled' : 'Pending Review',
-      isCompleted: isDecisionDone,
-      isActive: ['for_interview', 'interview_scheduled', 'interview_completed'].includes(currentStatus),
-    },
-    {
-      step: 4,
-      title: (currentStatus === 'rejected' || currentStatus === 'not_selected') ? 'Decision (Finished)' : 'Decision',
-      desc: currentStatus === 'hired' ? 'Accepted & Hired 🎉' : (currentStatus === 'rejected' || currentStatus === 'not_selected') ? 'Application finished — applicant was not selected.' : 'Final placement decision stage',
-      date: isDecisionDone ? (currentStatus === 'hired' ? 'Placed' : 'Finished') : 'Pending Outcome',
-      isCompleted: isDecisionDone,
-      isActive: isDecisionDone,
-    },
-  ];
+  const avatarSrc = isEmployer ? applicantAvatar : companyLogo;
 
-  // Format Status Badge text
-  const formatStatusDisplay = (status: ApplicationStatus): string => {
-    switch (status) {
-      case 'applied':
-      case 'submitted':
-        return 'Applied';
-      case 'ats_screened':
-      case 'under_review':
-      case 'reviewed':
-      case 'qualified':
-      case 'shortlisted':
-      case 'for_final_review':
-        return 'Reviewed';
-      case 'for_interview':
-      case 'interview_scheduled':
-      case 'interview_completed':
-        return 'Interview Scheduled';
-      case 'hired':
-        return 'Accepted / Hired 🎉';
-      case 'rejected':
-      case 'not_selected':
-        return 'Rejected (Finished)';
-      default:
-        return String(status).replace(/_/g, ' ');
-    }
-  };
-
-  const getStatusBadgeTheme = (status: ApplicationStatus) => {
-    if (status === 'hired') return 'bg-emerald-50 text-emerald-800 border-emerald-300';
-    if (status === 'rejected' || status === 'not_selected') return 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
-    if (['for_interview', 'interview_scheduled', 'interview_completed'].includes(status)) {
-      return 'bg-purple-50 text-purple-800 border-purple-300';
-    }
-    if (['reviewed', 'under_review', 'ats_screened', 'qualified', 'shortlisted'].includes(status)) {
-      return 'bg-amber-50 text-amber-800 border-amber-300';
-    }
-    return 'bg-blue-50 text-blue-800 border-blue-300';
+  const handleRescheduleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onRequestReschedule) return;
+    onRequestReschedule(rescheduleNote.trim() || 'Requested an alternative interview time.');
+    setRescheduleNote('');
+    setShowRescheduleInput(false);
   };
 
   return (
-    <div className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4 font-sans ${className}`}>
-      
-      {/* Top Application Details Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          {companyLogo ? (
-            <img 
-              src={companyLogo} 
-              alt={companyName || 'Company'} 
-              onClick={onVisitEmployerProfile}
-              className={`w-12 h-12 rounded-2xl object-cover ring-1 ring-slate-200 shrink-0 bg-slate-50 ${
-                onVisitEmployerProfile ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400 hover:opacity-90 transition-all' : ''
-              }`}
-              title={onVisitEmployerProfile ? 'Click to visit employer profile' : undefined}
-            />
+    <article
+      className={`bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] text-[#111111] font-['Inter',sans-serif] overflow-hidden ${className}`}
+    >
+      {/* Card Header */}
+      <div className="p-5 sm:p-6 pb-4 flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          {/* Clean Neutral Placeholder Container (Blank when no image uploaded) */}
+          {((isEmployer && onVisitApplicantProfile) || (!isEmployer && onVisitEmployerProfile)) ? (
+            <button
+              type="button"
+              onClick={isEmployer ? onVisitApplicantProfile : onVisitEmployerProfile}
+              title={isEmployer ? `View ${displayApplicant}'s profile` : `View ${displayCompany}'s profile`}
+              className="w-11 h-11 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] hover:border-[#111111] overflow-hidden shrink-0 transition-colors cursor-pointer"
+            >
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={isEmployer ? displayApplicant : displayCompany}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
+            </button>
           ) : (
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700 shrink-0 font-bold text-base">
-              {isEmployer ? (candidateName?.[0] || 'C') : (companyName?.[0] || 'E')}
+            <div className="w-11 h-11 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] overflow-hidden shrink-0">
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={isEmployer ? displayApplicant : displayCompany}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
             </div>
           )}
 
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight leading-snug">
-              {isEmployer ? (candidateName || application.applicantName || 'Applicant Profile') : (jobTitle || 'Job Vacancy')}
-            </h3>
-
-            <div className="text-xs text-slate-500 font-medium mt-0.5 flex flex-wrap items-center gap-1.5">
-              {isEmployer ? (
-                <span>Applied for <strong className="text-slate-800">{jobTitle || 'Job Vacancy'}</strong> · Applied {displayDate}</span>
-              ) : (
-                <>
-                  {onVisitEmployerProfile ? (
-                    <button
-                      type="button"
-                      onClick={onVisitEmployerProfile}
-                      className="font-bold text-indigo-600 hover:text-indigo-800 transition-colors inline-flex items-center gap-1 hover:underline cursor-pointer group text-left"
-                      title="Click to visit employer's profile"
-                    >
-                      <Building2 className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>{companyName || 'Employer Profile'}</span>
-                      <ExternalLink className="w-3 h-3 text-indigo-400 group-hover:text-indigo-600 shrink-0" />
-                    </button>
-                  ) : (
-                    <span className="font-bold text-slate-700">{companyName || 'Employer'}</span>
-                  )}
-                  <span>· Applied {displayDate}</span>
-                </>
-              )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-medium text-[#6B7280] tabular-nums">{refId}</span>
             </div>
+            <h2 className="text-[15px] sm:text-base font-semibold text-[#111111] leading-snug tracking-tight truncate">
+              {isEmployer ? (
+                onVisitApplicantProfile ? (
+                  <button
+                    type="button"
+                    onClick={onVisitApplicantProfile}
+                    className="hover:underline cursor-pointer text-left truncate max-w-full"
+                  >
+                    {displayApplicant}
+                  </button>
+                ) : (
+                  displayApplicant
+                )
+              ) : (
+                displayJobTitle
+              )}
+            </h2>
+            <p className="text-xs text-[#6B7280] mt-0.5 truncate">
+              {isEmployer ? (
+                <span>{displayJobTitle}</span>
+              ) : onVisitEmployerProfile ? (
+                <button
+                  type="button"
+                  onClick={onVisitEmployerProfile}
+                  className="hover:text-[#111111] hover:underline transition-colors cursor-pointer text-left"
+                >
+                  {displayCompany}
+                </button>
+              ) : (
+                <span>{displayCompany}</span>
+              )}
+            </p>
           </div>
         </div>
 
-        {/* Right Match Score & Status Badge */}
-        <div className="flex items-center gap-3.5 self-start sm:self-center shrink-0">
-          <div className="text-right">
-            <p className="text-sm sm:text-base font-black text-emerald-600 leading-tight">
-              {displayMatchScore}%
-            </p>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-              Match
-            </p>
-          </div>
+        {/* Status Pill */}
+        <span
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border shrink-0 whitespace-nowrap ${toneClasses.pill}`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${toneClasses.dot}`} />
+          <span>{isEmployer ? statusMeta.employerListLabel : statusMeta.label}</span>
+        </span>
+      </div>
 
-          <span className={`px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap shadow-2xs ${getStatusBadgeTheme(currentStatus)}`}>
-            {formatStatusDisplay(currentStatus)}
-          </span>
+      {/* Metadata Grid separated by thin divider */}
+      <div className="mx-5 sm:mx-6 py-4 border-y border-[#EAEAEA] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <p className="text-[11px] text-[#6B7280]">Applicant</p>
+          <p className="text-xs font-semibold text-[#111111] mt-0.5 truncate">{displayApplicant}</p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[11px] text-[#6B7280]">Applied On</p>
+          <p className="text-xs font-semibold text-[#111111] mt-0.5 tabular-nums truncate">
+            {displayAppliedDate}
+          </p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[11px] text-[#6B7280]">Work Setup / Location</p>
+          <p className="text-xs font-semibold text-[#111111] mt-0.5 truncate">{displayLocation}</p>
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-[11px] text-[#6B7280]">Current Status</p>
+          <p className="text-xs font-semibold text-[#111111] mt-0.5 truncate">{statusMeta.label}</p>
         </div>
       </div>
 
-      {/* Stepper Display with View Mode Selector */}
-      <div className="pt-2 pb-1 space-y-3">
-        {/* Toggle between 4-Step Vertical Timeline and Horizontal Stepper */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
-              4-Step Application Timeline
+      {/* Optional Clickable Resume / Attachment Row (primarily for Employer detail view) */}
+      {resumeFileName && (
+        <div className="mx-5 sm:mx-6 pt-3.5">
+          <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileText className="w-4 h-4 text-[#6B7280] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#6B7280]">Attached Resume</p>
+                <p className="text-xs font-semibold text-[#111111] truncate">{resumeFileName}</p>
+              </div>
+            </div>
+            {onViewResume && (
+              <button
+                type="button"
+                onClick={onViewResume}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-[11px] font-semibold text-[#111111] shrink-0 transition-colors cursor-pointer"
+              >
+                <span>Open</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Minimalist Vertical Status Stepper */}
+      <div className="px-5 sm:px-6 py-5">
+        <ol className="relative space-y-0">
+          {stages.map((stage, idx) => {
+            const isLast = idx === stages.length - 1;
+            const nextStage = stages[idx + 1];
+            const isConnectorDark =
+              stage.state === 'completed' &&
+              nextStage &&
+              nextStage.state !== 'upcoming';
+
+            return (
+              <li key={`${stage.id}-${idx}`} className="relative pl-7 pb-5 last:pb-0">
+                {/* Vertical Hairline Connector */}
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-[7px] top-[18px] bottom-0 w-px ${
+                      isConnectorDark ? 'bg-[#111111]' : 'bg-[#EAEAEA]'
+                    }`}
+                  />
+                )}
+
+                {/* Stepper Dot */}
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-[3px] w-[15px] h-[15px] flex items-center justify-center"
+                >
+                  {stage.state === 'completed' && (
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#111111]" />
+                  )}
+
+                  {stage.state === 'active' && (
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full border-2 bg-[#FFFFFF] flex items-center justify-center ${
+                        stage.tone === 'amber'
+                          ? 'border-amber-500'
+                          : stage.tone === 'green'
+                          ? 'border-emerald-600'
+                          : 'border-[#111111]'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          stage.tone === 'amber'
+                            ? 'bg-amber-500'
+                            : stage.tone === 'green'
+                            ? 'bg-emerald-600'
+                            : 'bg-[#111111]'
+                        }`}
+                      />
+                    </span>
+                  )}
+
+                  {stage.state === 'terminal_green' && (
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-600 bg-emerald-50 flex items-center justify-center">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                    </span>
+                  )}
+
+                  {stage.state === 'terminal_red' && (
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-rose-500 bg-rose-50 flex items-center justify-center">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    </span>
+                  )}
+
+                  {stage.state === 'upcoming' && (
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D1D5DB]" />
+                  )}
+                </span>
+
+                {/* Stage Content */}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`text-[13px] leading-snug ${
+                        stage.state === 'upcoming'
+                          ? 'font-normal text-[#9CA3AF]'
+                          : stage.state === 'terminal_red'
+                          ? 'font-semibold text-rose-700'
+                          : stage.state === 'terminal_green'
+                          ? 'font-semibold text-emerald-800'
+                          : 'font-semibold text-[#111111]'
+                      }`}
+                    >
+                      {stage.label}
+                    </span>
+
+                    {stage.metaPill && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          stage.metaPill === 'Confirmed'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : stage.metaPill === 'Reschedule Requested' ||
+                              stage.metaPill === 'Awaiting Confirmation'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-[#F7F7F8] text-[#6B7280] border-[#EAEAEA]'
+                        }`}
+                      >
+                        {stage.metaPill}
+                      </span>
+                    )}
+                  </div>
+
+                  {stage.timestamp && stage.state !== 'upcoming' && (
+                    <p className="text-[11px] text-[#6B7280] mt-0.5 tabular-nums">
+                      {stage.timestamp}
+                    </p>
+                  )}
+
+                  {stage.subtitle && stage.state !== 'upcoming' && (
+                    <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{stage.subtitle}</p>
+                  )}
+
+                  {stage.note && stage.state !== 'upcoming' && (
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[12px] px-3 py-2 mt-2">
+                      {stage.note}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* Expandable Offer Details Box (Seeker side when "View Offer" is clicked) */}
+      {!isEmployer && isOfferSent && showOfferCard && (
+        <div className="mx-5 sm:mx-6 mb-4 p-4 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              Job Offer Details
             </span>
+            {application.offerDetails?.sentAt && (
+              <span className="text-[11px] text-[#6B7280] tabular-nums">
+                {formatTrackerDate(application.offerDetails.sentAt)}
+              </span>
+            )}
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            {application.offerDetails?.salaryOffered && (
+              <div>
+                <p className="text-[11px] text-[#6B7280]">Compensation</p>
+                <p className="font-semibold text-[#111111] mt-0.5">
+                  {application.offerDetails.salaryOffered}
+                </p>
+              </div>
+            )}
+            {application.offerDetails?.startDate && (
+              <div>
+                <p className="text-[11px] text-[#6B7280]">Target Start Date</p>
+                <p className="font-semibold text-[#111111] mt-0.5">
+                  {formatTrackerDate(application.offerDetails.startDate)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {application.offerDetails?.notes && (
+            <p className="text-xs text-[#111111] leading-relaxed bg-[#FFFFFF] border border-[#EAEAEA] rounded-[12px] p-3">
+              {application.offerDetails.notes}
+            </p>
+          )}
+
+          <div className="flex items-center gap-2 pt-1">
+            {onAcceptOffer && (
+              <button
+                type="button"
+                onClick={onAcceptOffer}
+                className="flex-1 py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Accept Offer
+              </button>
+            )}
+            {onDeclineOffer && (
+              <button
+                type="button"
+                onClick={onDeclineOffer}
+                className="flex-1 py-2.5 px-4 rounded-full bg-[#FFFFFF] hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Decline Offer
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Inline Reschedule Input (Seeker side if requesting reschedule directly from card) */}
+      {!isEmployer && showRescheduleInput && (
+        <form
+          onSubmit={handleRescheduleSubmit}
+          className="mx-5 sm:mx-6 mb-4 p-4 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] space-y-2.5"
+        >
+          <label className="block text-xs font-semibold text-[#111111]">
+            Request Schedule Change
+          </label>
+          <textarea
+            rows={2}
+            value={rescheduleNote}
+            onChange={(e) => setRescheduleNote(e.target.value)}
+            placeholder="Share your preferred date/time or short reason..."
+            className="w-full rounded-[12px] border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none resize-none"
+          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRescheduleInput(false)}
+              className="px-4 py-2 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] text-xs font-medium text-[#6B7280] hover:text-[#111111] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-2 px-4 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold cursor-pointer"
+            >
+              Submit Request
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Primary Bottom Pill CTA Section */}
+      <div className="px-5 sm:px-6 pb-5 space-y-2.5">
+        {isEmployer ? (
+          <div className="space-y-2">
+            {(onOpenUpdateStatus || onScheduleInterview) && (
+              <button
+                type="button"
+                onClick={onOpenUpdateStatus || onScheduleInterview}
+                className="w-full py-3 px-5 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Update Status
+              </button>
+            )}
+            {isInInterviewStage && onOpenInterviewDetails && (
+              <button
+                type="button"
+                onClick={onOpenInterviewDetails}
+                className="w-full py-2.5 px-5 rounded-full bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] border border-[#EAEAEA] text-xs font-medium transition-colors cursor-pointer"
+              >
+                View Interview Details
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {/* Stage-adaptive matte black pill CTA for Job Seeker */}
+            {isOfferSent ? (
+              <button
+                type="button"
+                onClick={() => setShowOfferCard((prev) => !prev)}
+                className="w-full py-3 px-5 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {showOfferCard ? 'Hide Offer Details' : 'View Offer'}
+              </button>
+            ) : isInInterviewStage && (onOpenInterviewDetails || onScheduleInterview) ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenInterviewDetails || onScheduleInterview}
+                  className="w-full py-3 px-5 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  View Interview Details
+                </button>
+                {needsSeekerConfirmation && (onConfirmInterview || onRequestReschedule) && (
+                  <div className="flex items-center gap-2">
+                    {onConfirmInterview && (
+                      <button
+                        type="button"
+                        onClick={onConfirmInterview}
+                        className="flex-1 py-2.5 px-4 rounded-full bg-[#F7F7F8] hover:bg-[#EAEAEA] text-[#111111] border border-[#EAEAEA] text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        Confirm Schedule
+                      </button>
+                    )}
+                    {onRequestReschedule && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRescheduleInput((prev) => !prev)}
+                        className="flex-1 py-2.5 px-4 rounded-full bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#6B7280] hover:text-[#111111] border border-[#EAEAEA] text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        Request Reschedule
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : null}
+          </div>
+        )}
+
+        {/* Minimal Footer Strip: Activity Log Toggle + Optional Vacancy Link */}
+        <div className="pt-2 border-t border-[#EAEAEA] flex items-center justify-between gap-2 text-[11px] text-[#6B7280]">
           <button
             type="button"
-            onClick={() => setShowVerticalTimeline(!showVerticalTimeline)}
-            className="text-[11px] font-bold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+            onClick={() => setShowFullHistory((prev) => !prev)}
+            className="inline-flex items-center gap-1 hover:text-[#111111] font-medium transition-colors cursor-pointer"
           >
-            {showVerticalTimeline ? 'Switch to Compact Stepper' : 'View Vertical Timeline'}
+            <span>Timeline Log ({(application.statusHistory || []).length})</span>
+            {showFullHistory ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
           </button>
+
+          {!isEmployer && onViewVacancy && (
+            <button
+              type="button"
+              onClick={onViewVacancy}
+              className="inline-flex items-center gap-1 hover:text-[#111111] font-medium transition-colors cursor-pointer"
+            >
+              <span>View Posting</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
-        {/* 1. Prompt Mandated: 4-Step Vertical Progress Timeline (Submitted, Under Review, Interview Scheduled, Decision) */}
-        {showVerticalTimeline ? (
-          <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-3">
-            <div className="relative pl-6 space-y-4">
-              {/* Vertical connecting background line */}
-              <div className="absolute left-2.5 top-3 bottom-3 w-0.5 bg-slate-200 -translate-x-1/2" />
-
-              {verticalTimelineSteps.map((st, idx) => {
-                const isLast = idx === verticalTimelineSteps.length - 1;
-                const isRejected = currentStatus === 'rejected' || currentStatus === 'not_selected';
-                const isRejectedStep = isLast && isRejected;
-
+        {/* Chronological Audit Log */}
+        {showFullHistory && (application.statusHistory || []).length > 0 && (
+          <div className="pt-2 space-y-2">
+            <div className="rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] p-3.5 space-y-2.5 max-h-48 overflow-y-auto">
+              {[...(application.statusHistory || [])].reverse().map((item, idx) => {
+                const meta = getStatusDisplayMeta(item.status);
                 return (
-                  <div key={st.step} className="relative flex items-start gap-3.5 group">
-                    {/* Node Marker */}
-                    <div className="absolute -left-6 top-0.5 flex items-center justify-center">
-                      {isRejectedStep ? (
-                        <div className="w-5 h-5 rounded-full bg-rose-600 border-2 border-white flex items-center justify-center text-white shadow-xs ring-4 ring-rose-500/25">
-                          <X className="w-3 h-3 stroke-[3]" />
-                        </div>
-                      ) : st.isCompleted ? (
-                        <div className="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white flex items-center justify-center text-white shadow-xs">
-                          <Check className="w-3 h-3 stroke-[3]" />
-                        </div>
-                      ) : st.isActive ? (
-                        <div className="w-5 h-5 rounded-full border-2 border-blue-600 bg-white flex items-center justify-center shadow-xs ring-4 ring-blue-500/20">
-                          <div className="w-2 h-2 rounded-full bg-blue-600 animate-ping" />
-                        </div>
-                      ) : (
-                        <div className="w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shadow-2xs">
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                        </div>
-                      )}
+                  <div
+                    key={`${item.status}-${idx}`}
+                    className="pb-2 border-b border-[#EAEAEA] last:border-0 last:pb-0 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#111111]">{meta.label}</span>
+                      <span className="text-[#6B7280] tabular-nums shrink-0">
+                        {formatTrackerDateTime(item.updatedAt || item.timestamp)}
+                      </span>
                     </div>
-
-                    {/* Step Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-xs font-black leading-tight ${
-                            isRejectedStep
-                              ? 'text-rose-800'
-                              : st.isCompleted 
-                              ? 'text-emerald-900' 
-                              : st.isActive 
-                              ? 'text-blue-700' 
-                              : 'text-slate-600'
-                          }`}>
-                            {st.title}
-                          </span>
-                          {st.isActive && !isRejectedStep && !st.isCompleted && (
-                            <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                              Active Stage
-                            </span>
-                          )}
-                          {isRejectedStep ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1 shadow-2xs">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
-                              Finished • Rejected
-                            </span>
-                          ) : st.isCompleted ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                              Completed
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className={`text-[10px] font-bold shrink-0 ${isRejectedStep ? 'text-rose-600' : 'text-slate-400'}`}>
-                          {st.date}
-                        </span>
-                      </div>
-                      <p className={`text-[11px] mt-0.5 leading-snug ${isRejectedStep ? 'text-rose-700 font-medium' : 'text-slate-500'}`}>
-                        {st.desc}
+                    {item.notes && <p className="text-[#6B7280] mt-0.5">{item.notes}</p>}
+                    {(item.updatedBy || item.changedBy) && (
+                      <p className="text-[10px] text-[#9CA3AF] mt-0.5">
+                        By {item.updatedBy || item.changedBy}
                       </p>
-                    </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
-        ) : (
-          /* Horizontal Stepper Option */
-          <div className="pt-1 pb-1">
-            <ApplicationTrackingBar 
-              currentStatus={currentStatus} 
-              statusNotes={application.notes}
-              isEmployer={isEmployer}
-              onUpdateStatus={onUpdateStatus}
-            />
-          </div>
         )}
       </div>
-
-      {/* Action Buttons Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
-        <div className="flex items-center gap-2">
-          {/* Status History Trigger */}
-          {application.statusHistory && application.statusHistory.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowHistory(!showHistory)}
-              className="text-slate-500 hover:text-slate-800 font-medium text-xs flex items-center gap-1 transition-colors"
-            >
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Status History ({application.statusHistory.length})</span>
-              {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Seeker View: Status updated by employer notice */}
-          {!isEmployer && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-200/90 rounded-xl text-[11px] font-bold text-slate-600">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Status updated by employer</span>
-            </div>
-          )}
-
-
-          {/* Interview Details Action - Hidden if seeker is already hired since interview was already conducted */}
-          {onScheduleInterview && currentStatus !== 'hired' && (
-            <button
-              type="button"
-              onClick={onScheduleInterview}
-              className="px-3.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-xs rounded-xl transition-colors flex items-center gap-1"
-            >
-              <Calendar className="w-3.5 h-3.5 text-purple-600" />
-              <span>{isEmployer ? 'Schedule Interview' : 'Interview Session'}</span>
-            </button>
-          )}
-
-          {/* Hired Confirmation Badge when already hired */}
-          {currentStatus === 'hired' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-2xs">
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Interview Conducted • Hired 🎉</span>
-            </span>
-          )}
-
-          {onViewDetails && (
-            <button
-              type="button"
-              onClick={onViewDetails}
-              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors"
-            >
-              Details
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Expandable Status History Audit Log */}
-      {showHistory && application.statusHistory && application.statusHistory.length > 0 && (
-        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2 text-xs">
-          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-            {application.statusHistory.map((hist, idx) => {
-              const dateStr = hist.timestamp 
-                ? new Date(hist.timestamp).toLocaleString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : 'Recent update';
-
-              return (
-                <div key={idx} className="flex items-start gap-2.5 pb-2 border-b border-slate-100 last:border-0 last:pb-0">
-                  <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-800 capitalize">
-                        {formatStatusDisplay(hist.status)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 shrink-0 font-medium">
-                        {dateStr}
-                      </span>
-                    </div>
-                    {hist.notes && (
-                      <p className="text-[11px] text-slate-600 mt-0.5 italic">
-                        "{hist.notes}"
-                      </p>
-                    )}
-                    {hist.changedBy && (
-                      <span className="text-[10px] text-slate-400 block mt-0.5">
-                        Updated by: {hist.changedBy}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-    </div>
+    </article>
   );
 };

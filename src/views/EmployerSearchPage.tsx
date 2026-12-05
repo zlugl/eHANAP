@@ -233,21 +233,44 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
                   className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all p-6 flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-3">
-                    {/* Top Row: Logo, Name & Verified Badge */}
+                    {/* Top Row: Logo, Name & Verified Badge (Clickable -> Employer Public Profile) */}
                     <div className="flex items-start gap-3.5">
-                      {emp.logoUrl ? (
-                        <img
-                          src={emp.logoUrl}
-                          alt={emp.companyName}
-                          className="w-14 h-14 rounded-2xl object-cover ring-1 ring-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 shrink-0" />
-                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate('public-profile', {
+                            profileType: 'employer',
+                            employerId: emp.id,
+                            userId: emp.userId,
+                            companyName: emp.companyName,
+                          })
+                        }
+                        title={`View ${emp.companyName}'s profile`}
+                        className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 hover:border-[#111111] overflow-hidden shrink-0 cursor-pointer transition-colors"
+                      >
+                        {emp.logoUrl ? (
+                          <img
+                            src={emp.logoUrl}
+                            alt={emp.companyName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : null}
+                      </button>
                       <div>
-                        <h3 className="text-base font-bold text-slate-900 line-clamp-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate('public-profile', {
+                              profileType: 'employer',
+                              employerId: emp.id,
+                              userId: emp.userId,
+                              companyName: emp.companyName,
+                            })
+                          }
+                          className="text-base font-bold text-slate-900 hover:underline line-clamp-1 text-left cursor-pointer"
+                        >
                           {emp.companyName}
-                        </h3>
+                        </button>
                         <p className="text-xs text-slate-500 font-medium">{emp.industry}</p>
                         
                         {isVerified ? (

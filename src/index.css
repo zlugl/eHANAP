@@ -239,6 +239,48 @@ input[type="range"].dt-slider::-moz-range-thumb {
   animation: fadeSlideIn 0.22s ease-out forwards;
 }
 
+/* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background-color: rgba(17, 17, 17, 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Secure In-App Document Viewer: Anti-Selection, Anti-Drag & Anti-Print Protection */
+.secure-doc-protected {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+.secure-doc-protected * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+
+@media print {
+  html.ehanap-protected-viewer-active body * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  html.ehanap-protected-viewer-active body::after {
+    content: "Protected document — printing is disabled.";
+    display: block !important;
+    visibility: visible !important;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    padding: 40px;
+    color: #111111;
+    text-align: center;
+  }
+}
+
 /* Reduced Motion Fallback */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
