@@ -23,9 +23,10 @@ import { toDateInputValue } from './wizardConstants';
 export interface WizardStepPersonalEducationProps {
   profilePicture: string;
   setProfilePicture: (val: string) => void;
+  onAvatarFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   photoSkippedForNow?: boolean;
   setPhotoSkippedForNow?: (val: boolean) => void;
-  onAvatarFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSkipPhoto?: () => void;
   firstName: string;
   setFirstName: (val: string) => void;
   middleName: string;
@@ -67,9 +68,10 @@ export interface WizardStepPersonalEducationProps {
 export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationProps> = ({
   profilePicture,
   setProfilePicture,
+  onAvatarFileUpload,
   photoSkippedForNow = false,
   setPhotoSkippedForNow,
-  onAvatarFileUpload,
+  onSkipPhoto,
   firstName,
   setFirstName,
   middleName,
@@ -109,9 +111,8 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
 }) => {
   const dateInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
-
-  const [newExpCompany, setNewExpCompany] = useState('');
   const [newExpPosition, setNewExpPosition] = useState('');
+  const [newExpCompany, setNewExpCompany] = useState('');
   const [newExpYears, setNewExpYears] = useState('1');
   const [newExpResponsibilities, setNewExpResponsibilities] = useState('');
 
@@ -126,7 +127,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)] border-b border-[var(--color-rule)] pb-2 font-display">
           <User className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-          <span>Personal &amp; Contact Information</span>
+          <span>Personal & Contact Information</span>
         </div>
 
         {/* Profile Picture Uploader (Custom Photo Only + Skip for now / Continue later + Blank Fallback) */}
@@ -150,7 +151,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
                 <span>Upload Your Profile Picture (Optional)</span>
               </h4>
               <p className="text-[11px] text-[var(--color-ink-muted)]">
-                Upload your own profile picture or 2x2 ID photo. If you don&apos;t have a photo ready, click &ldquo;Skip for now / Continue later&rdquo; — your profile picture space will remain completely blank until you upload one in Profile Settings.
+                Upload your own profile picture or 2x2 ID photo. If you don't have a photo ready, click "Skip for now / Continue later" — your profile picture space will remain completely blank until you upload one in Profile Settings.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start pt-1">
@@ -174,8 +175,12 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
                   <button
                     type="button"
                     onClick={() => {
-                      setProfilePicture('');
-                      setPhotoSkippedForNow?.(true);
+                      if (onSkipPhoto) {
+                        onSkipPhoto();
+                      } else {
+                        setProfilePicture('');
+                        setPhotoSkippedForNow?.(true);
+                      }
                     }}
                     className="btn btn--quiet px-3 py-1.5 rounded-xl font-medium text-xs border border-[var(--color-rule)] transition-colors cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                   >
@@ -397,7 +402,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
       <div className="space-y-4 pt-4 border-t border-[var(--color-rule)]">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)] border-b border-[var(--color-rule)] pb-2 font-display">
           <GraduationCap className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-          <span>Educational Attainment &amp; Degree</span>
+          <span>Educational Attainment & Degree</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -465,33 +470,35 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
         </div>
       </div>
 
-      {/* Section 3: Work Experience & Professional Summary */}
-      {setProfessionalSummary && setWorkExperience && (
+      {/* Section 3: Work Experience & Professional Summary (Auto-Filled from Resume) */}
+      {(setProfessionalSummary || setWorkExperience) && (
         <div className="space-y-4 pt-4 border-t border-[var(--color-rule)]">
           <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-2">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)] font-display">
               <Briefcase className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-              <span>Work Experience &amp; Professional Summary</span>
+              <span>Work Experience & Professional Summary</span>
             </div>
             <span className="text-[11px] font-medium text-[var(--color-ink-muted)]">
               Auto-extracted from resume • Review or edit below
             </span>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
-              Professional Summary / Bio
-            </label>
-            <textarea
-              rows={2}
-              value={professionalSummary}
-              onChange={e => setProfessionalSummary(e.target.value.toUpperCase())}
-              placeholder="BRIEF SUMMARY OF YOUR BACKGROUND, STRENGTHS, AND CAREER GOALS..."
-              className="w-full px-3 py-2 text-xs rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] uppercase focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)]"
-            />
-          </div>
+          {setProfessionalSummary && (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                Professional Summary / Bio
+              </label>
+              <textarea
+                rows={2}
+                value={professionalSummary}
+                onChange={e => setProfessionalSummary(e.target.value.toUpperCase())}
+                placeholder="BRIEF SUMMARY OF YOUR BACKGROUND, STRENGTHS, AND CAREER GOALS..."
+                className="w-full px-3 py-2 text-xs rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] uppercase focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)]"
+              />
+            </div>
+          )}
 
-          {workExperience.length > 0 && (
+          {setWorkExperience && workExperience.length > 0 && (
             <div className="space-y-2.5">
               {workExperience.map((exp, idx) => (
                 <div
@@ -558,60 +565,62 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
             </div>
           )}
 
-          <div className="p-3.5 rounded-xl border border-dashed border-[var(--color-rule)] bg-[var(--color-paper)] space-y-2.5">
-            <p className="text-xs font-semibold text-[var(--color-ink)]">Add Work Experience (Optional for Fresh Graduates)</p>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-              <input
-                type="text"
-                value={newExpPosition}
-                onChange={e => setNewExpPosition(e.target.value.toUpperCase())}
-                placeholder="JOB TITLE (E.G. CASHIER)"
-                className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] uppercase"
-              />
-              <input
-                type="text"
-                value={newExpCompany}
-                onChange={e => setNewExpCompany(e.target.value.toUpperCase())}
-                placeholder="COMPANY / EMPLOYER"
-                className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] uppercase"
-              />
-              <input
-                type="number"
-                min="0"
-                value={newExpYears}
-                onChange={e => setNewExpYears(e.target.value)}
-                placeholder="Years (e.g. 2)"
-                className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)]"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (!newExpPosition.trim() && !newExpCompany.trim()) return;
-                  setWorkExperience(prev => [
-                    ...prev,
-                    {
-                      id: `exp-${Date.now()}`,
-                      position: newExpPosition.trim() || 'STAFF',
-                      company: newExpCompany.trim() || 'PREVIOUS EMPLOYER',
-                      yearsOfExperience: Number(newExpYears) || 1,
-                      startDate: String(new Date().getFullYear() - (Number(newExpYears) || 1)),
-                      endDate: 'Present',
-                      isCurrent: false,
-                      responsibilities: newExpResponsibilities.trim() || 'RELEVANT PROFESSIONAL WORK EXPERIENCE.',
-                    },
-                  ]);
-                  setNewExpPosition('');
-                  setNewExpCompany('');
-                  setNewExpYears('1');
-                  setNewExpResponsibilities('');
-                }}
-                className="btn btn--quiet text-xs font-semibold py-1.5 px-3 rounded-lg border border-[var(--color-rule)] flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Experience</span>
-              </button>
+          {setWorkExperience && (
+            <div className="p-3.5 rounded-xl border border-dashed border-[var(--color-rule)] bg-[var(--color-paper)] space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--color-ink)]">Add Work Experience (Optional for Fresh Graduates)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                <input
+                  type="text"
+                  value={newExpPosition}
+                  onChange={e => setNewExpPosition(e.target.value.toUpperCase())}
+                  placeholder="JOB TITLE (E.G. CASHIER)"
+                  className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] uppercase"
+                />
+                <input
+                  type="text"
+                  value={newExpCompany}
+                  onChange={e => setNewExpCompany(e.target.value.toUpperCase())}
+                  placeholder="COMPANY / EMPLOYER"
+                  className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] uppercase"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={newExpYears}
+                  onChange={e => setNewExpYears(e.target.value)}
+                  placeholder="Years (e.g. 2)"
+                  className="px-3 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newExpPosition.trim() && !newExpCompany.trim()) return;
+                    setWorkExperience(prev => [
+                      ...prev,
+                      {
+                        id: `exp-${Date.now()}`,
+                        position: newExpPosition.trim() || 'STAFF',
+                        company: newExpCompany.trim() || 'PREVIOUS EMPLOYER',
+                        yearsOfExperience: Number(newExpYears) || 1,
+                        startDate: String(new Date().getFullYear() - (Number(newExpYears) || 1)),
+                        endDate: 'Present',
+                        isCurrent: false,
+                        responsibilities: newExpResponsibilities.trim() || 'RELEVANT PROFESSIONAL WORK EXPERIENCE.',
+                      },
+                    ]);
+                    setNewExpPosition('');
+                    setNewExpCompany('');
+                    setNewExpYears('1');
+                    setNewExpResponsibilities('');
+                  }}
+                  className="btn btn--quiet text-xs font-semibold py-1.5 px-3 rounded-lg border border-[var(--color-rule)] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Add Experience</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 

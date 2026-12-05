@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
+import React, { createContext, useContext, useCallback, useState } from 'react';
 import { ToastProvider, useToast, ToastInput } from './ToastContext';
-import { NotificationProvider, useNotification } from './NotificationContext';
+import { NotificationProvider, useNotification, NotificationContextFilter } from './NotificationContext';
 import { AuthProvider, useAuth } from './AuthContext';
-import { DirectoryProvider, useDirectory, normalizeEmployerProfileToUpperCase } from './DirectoryContext';
+import { DirectoryProvider, useDirectory } from './DirectoryContext';
 import { ChatSocialProvider, useChatSocial } from './ChatSocialContext';
 import { JobsProvider, useJobs, UpdateApplicationStatusOptions } from './JobsContext';
 import { PesoLraProvider, usePesoLra } from './PesoLraContext';
@@ -35,18 +35,22 @@ import {
   CandidateMatch,
   MatchResolverOptions,
 } from '../types';
-import { INITIAL_USERS, INITIAL_NOTIFICATIONS } from '../data/mockData';
 import { getOrCalculateMatch, invalidateMatchCache } from '../utils/matchResolver';
 import {
   COLLECTIONS,
-  seedDemoDataToSupabase,
   syncAllLocalStorageToSupabase,
   LocalToSupabaseSyncResult,
 } from '../services/supabaseService';
-import { isSupabaseConfigured } from '../lib/supabase';
-import { storageAdapter } from '../lib/storageAdapter';
 import { markProfileCompletedInStorage } from '../utils/routeGuards';
-import { saveDocument, saveDocuments } from './persistence';
+import { storageAdapter } from '../lib/storageAdapter';
+import {
+  saveDocument,
+  saveDocuments,
+  normalizeSeekerProfileToUpperCase,
+  normalizeEmployerProfileToUpperCase,
+} from './persistence';
+
+export { normalizeSeekerProfileToUpperCase, normalizeEmployerProfileToUpperCase } from './persistence';
 
 export interface AppContextType {
   currentUser: User | null;
@@ -70,17 +74,20 @@ export interface AppContextType {
   isSyncing: boolean;
   lastSupabaseSyncAt: string | null;
   syncLocalDataToSupabase: () => Promise<LocalToSupabaseSyncResult>;
+  isPasswordRecovery: boolean;
+  passwordRecoveryEmail: string;
+  clearPasswordRecovery: () => void;
 
   // Actions
   getMatch: (seeker: JobSeekerProfile | null | undefined, job: JobPost | null | undefined, options?: MatchResolverOptions) => MatchResult;
   switchUserRole: (userId: string | null) => void;
-  switchDemoRole: (target: 'job_seeker' | 'employer' | 'admin' | string) => { success: boolean; user?: User; role?: UserRole; error?: string };
-  loginAs: (email: string, password?: string) => { success: boolean; user?: User; isProfileCompleted?: boolean; seekerProfile?: JobSeekerProfile | null; employerProfile?: EmployerProfile | null; error?: string } | Promise<{ success: boolean; user?: User; isProfileCompleted?: boolean; seekerProfile?: JobSeekerProfile | null; employerProfile?: EmployerProfile | null; error?: string }>;
+  loginAs: (email: string, password?: string) => Promise<{ success: boolean; user?: User; isProfileCompleted?: boolean; seekerProfile?: JobSeekerProfile | null; employerProfile?: EmployerProfile | null; error?: string }>;
   continueWithGoogle: (intendedRole?: UserRole) => Promise<{ success: boolean; isNewUser?: boolean; user?: User; seekerProfile?: JobSeekerProfile; employerProfile?: EmployerProfile; error?: string }>;
   logout: () => void;
   sendOtp: (identifier: string) => { success: boolean; code?: string; error?: string };
   verifyOtp: (identifier: string, code: string) => { success: boolean; error?: string };
-  recoverPassword: (identifier: string, code: string, newPassword: string) => { success: boolean; error?: string };
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  recoverPassword: (identifier: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
   verifyEmployer: (employerId: string, status: EmployerStatus, notes?: string) => void;
   createJobPost: (jobData: Omit<JobPost, 'id' | 'postedDate' | 'status' | 'companyVerified'>) => JobPost | null;
   reviewJobVacancy: (jobId: string, status: 'active' | 'for_compliance' | 'rejected' | 'closed', remarks?: string) => void;
@@ -112,20 +119,12 @@ export interface AppContextType {
   removeCandidateFromLra: (lraId: string, seekerId: string) => void;
   updateLraCandidateStatus: (lraId: string, seekerId: string, status: LraCandidate['status'], notes?: string) => void;
 
-  addNotification: (notifData: {
-    recipientId: string;
-    recipientRole?: UserRole;
-    title: string;
-    message: string;
-    type?: 'info' | 'success' | 'warning' | 'action' | string;
-    link?: string;
-    actionUrl?: string;
-  }) => void;
+  addNotification: (notifData: { recipientId: string; recipientRole?: UserRole; title: string; message: string; type?: 'info' | 'success' | 'warning' | 'action' | string; link?: string; actionUrl?: string }) => void;
   markNotificationRead: (notificationId: string) => void;
-  markAllNotificationsRead: (recipientId: string) => void;
+  markAllNotificationsRead: (recipientId: string, contextFilter?: NotificationContextFilter) => void;
   deleteNotification: (notificationId: string) => void;
-  clearAllNotifications: (recipientId: string) => void;
-  registerUser: (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => { success: boolean; user?: User; error?: string };
+  clearAllNotifications: (recipientId: string, contextFilter?: NotificationContextFilter) => void;
+  registerUser: (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => { success: boolean; user?: User; seekerProfile?: JobSeekerProfile; employerProfile?: EmployerProfile; error?: string };
   resetToDemoData: () => Promise<void>;
 
   // Subscription & Toast Actions
@@ -158,59 +157,6 @@ export interface AppContextType {
   hasInvitedCandidate: (jobId: string, seekerId: string) => boolean;
 }
 
-const toUpperSafe = (val?: string): string | undefined => (typeof val === 'string' ? val.toUpperCase() : val);
-const toUpperArraySafe = (arr?: string[]): string[] | undefined => (Array.isArray(arr) ? arr.map(s => (typeof s === 'string' ? s.toUpperCase() : s)) : arr);
-
-export const normalizeSeekerProfileToUpperCase = (data: Partial<JobSeekerProfile>): Partial<JobSeekerProfile> => {
-  const next: Partial<JobSeekerProfile> = { ...data };
-  if (next.firstName !== undefined) next.firstName = toUpperSafe(next.firstName)!;
-  if (next.middleName !== undefined) next.middleName = toUpperSafe(next.middleName);
-  if (next.lastName !== undefined) next.lastName = toUpperSafe(next.lastName)!;
-  if (next.address !== undefined) next.address = toUpperSafe(next.address)!;
-  if (next.barangay !== undefined) next.barangay = toUpperSafe(next.barangay);
-  if (next.primaryDegree !== undefined) next.primaryDegree = toUpperSafe(next.primaryDegree);
-  if (next.professionalSummary !== undefined) next.professionalSummary = toUpperSafe(next.professionalSummary);
-  if (next.summary !== undefined) next.summary = toUpperSafe(next.summary);
-  if (next.bioDataDetails !== undefined) next.bioDataDetails = toUpperSafe(next.bioDataDetails);
-  if (next.walkInAssessmentNotes !== undefined) next.walkInAssessmentNotes = toUpperSafe(next.walkInAssessmentNotes);
-  if (next.technicalSkills !== undefined) next.technicalSkills = toUpperArraySafe(next.technicalSkills)!;
-  if (next.softSkills !== undefined) next.softSkills = toUpperArraySafe(next.softSkills)!;
-  if (next.tradeSkills !== undefined) next.tradeSkills = toUpperArraySafe(next.tradeSkills);
-  if (next.administrativeSkills !== undefined) next.administrativeSkills = toUpperArraySafe(next.administrativeSkills);
-  if (next.serviceHospitalitySkills !== undefined) next.serviceHospitalitySkills = toUpperArraySafe(next.serviceHospitalitySkills);
-  if (next.salesCustomerSkills !== undefined) next.salesCustomerSkills = toUpperArraySafe(next.salesCustomerSkills);
-  if (next.itCreativeSkills !== undefined) next.itCreativeSkills = toUpperArraySafe(next.itCreativeSkills);
-  if (next.practicalSkills !== undefined) next.practicalSkills = toUpperArraySafe(next.practicalSkills);
-  if (next.tradeCertifications !== undefined) next.tradeCertifications = toUpperArraySafe(next.tradeCertifications);
-
-  if (Array.isArray(next.education)) {
-    next.education = next.education.map(edu => ({
-      ...edu,
-      degreeCourse: toUpperSafe(edu.degreeCourse) || '',
-      school: toUpperSafe(edu.school) || '',
-      honors: toUpperSafe(edu.honors),
-    }));
-  }
-  if (Array.isArray(next.workExperience)) {
-    next.workExperience = next.workExperience.map(exp => ({
-      ...exp,
-      company: toUpperSafe(exp.company) || '',
-      position: toUpperSafe(exp.position) || '',
-      responsibilities: toUpperSafe(exp.responsibilities) || '',
-    }));
-  }
-  if (Array.isArray(next.certifications)) {
-    next.certifications = next.certifications.map(cert => ({
-      ...cert,
-      name: toUpperSafe(cert.name) || '',
-      issuingOrganization: toUpperSafe(cert.issuingOrganization) || '',
-    }));
-  }
-  return next;
-};
-
-export { normalizeEmployerProfileToUpperCase };
-
 const AppCoreContext = createContext<AppContextType | undefined>(undefined);
 
 const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -223,49 +169,26 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const chatSocial = useChatSocial();
 
   const {
-    currentUser,
-    setCurrentUser,
-    users,
-    setUsers,
-    switchUserRole,
-    switchDemoRole,
-    loginAs,
-    continueWithGoogle,
-    logout,
-    registerUser: authRegisterUser,
-    sendOtp,
-    verifyOtp,
-    recoverPassword,
+    currentUser, setCurrentUser, users, setUsers,
+    isPasswordRecovery, passwordRecoveryEmail, clearPasswordRecovery,
+    switchUserRole, loginAs, continueWithGoogle,
+    logout, registerUser: authRegisterUser, sendOtp, verifyOtp, requestPasswordReset, recoverPassword,
   } = auth;
 
   const {
-    notifications,
-    setNotifications,
-    addNotification,
-    markNotificationRead,
-    markAllNotificationsRead,
-    deleteNotification,
-    clearAllNotifications,
+    notifications, setNotifications, addNotification,
+    markNotificationRead, markAllNotificationsRead, deleteNotification, clearAllNotifications,
   } = notif;
 
   const { activeToast, showToast, dismissToast } = toast;
 
   const {
-    employers,
-    setEmployers,
-    jobSeekers,
-    setJobSeekers,
-    auditLogs,
-    announcements,
-    isSupabaseConnected,
-    isSyncing,
-    currentEmployerProfile,
-    currentSeekerProfile,
-    logAudit,
-    updateEmployerProfile,
-    resetDirectoryState,
+    employers, setEmployers, jobSeekers, setJobSeekers,
+    auditLogs, announcements, isSupabaseConnected, isSyncing,
+    currentEmployerProfile, currentSeekerProfile, logAudit, updateEmployerProfile, resetDirectoryState,
   } = directory;
 
+  // Wrap registerUser so newly registered seeker/employer profiles sync immediately in ALL CAPS
   const registerUser = useCallback(
     (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => {
       const normalizedUserData = {
@@ -297,83 +220,85 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
       }
       return res;
     },
-    [authRegisterUser, setJobSeekers, setEmployers]
+    [authRegisterUser, setEmployers, setJobSeekers]
   );
 
-  // Cross-domain: verifying an employer enforces document/profile check, updates employer profile, sends notification, and updates their job posts
+  // Verify Employer (Admin Action - Enforces Profile & Uploaded Document Completeness Gate)
   const verifyEmployer = (employerId: string, status: EmployerStatus, notes?: string) => {
     const emp = employers.find(e => e.id === employerId);
-    if (emp) {
-      const hasProfileDetails = Boolean(
-        emp.isProfileCompleted &&
-        emp.companyName?.trim() &&
-        emp.representativeName?.trim() &&
-        emp.contactNumber?.trim() &&
-        emp.address?.trim()
-      );
-      const hasUploadedDocs = Boolean(
-        (emp.documents && emp.documents.length > 0) ||
-        emp.dtiSecFile?.trim() ||
-        emp.mayorsPermitFile?.trim() ||
-        emp.businessPermitFile?.trim() ||
-        emp.barangayClearanceFile?.trim()
-      );
+    if (!emp) return;
 
-      if (status === 'verified' && (!hasProfileDetails || !hasUploadedDocs)) {
-        showToast({
-          title: 'Verification Blocked: Incomplete Requirements',
-          message: 'Cannot verify an employer whose profile is incomplete or who has zero uploaded verification documents.',
-          type: 'alert',
-        });
-        return;
-      }
+    const hasProfileDetails = Boolean(
+      emp.isProfileCompleted &&
+      emp.companyName?.trim() &&
+      emp.representativeName?.trim() &&
+      emp.contactNumber?.trim() &&
+      emp.address?.trim()
+    );
+    const hasUploadedDocs = Boolean(
+      (emp.documents && emp.documents.length > 0) ||
+      emp.dtiSecFile?.trim() ||
+      emp.mayorsPermitFile?.trim() ||
+      emp.businessPermitFile?.trim() ||
+      emp.barangayClearanceFile?.trim()
+    );
 
-      const updated: EmployerProfile = {
-        ...emp,
-        status,
-        verificationNotes: notes || emp.verificationNotes,
-        complianceRemarks: (status === 'for_compliance' || status === 'rejected') ? (notes || 'Additional requirements needed.') : emp.complianceRemarks,
-      };
-
-      setEmployers(prev => prev.map(e => e.id === employerId ? updated : e));
-      saveDocument(COLLECTIONS.EMPLOYERS, updated);
-
-      const notifItem: NotificationItem = {
-        id: `notif-${crypto.randomUUID()}`,
-        recipientId: emp.userId,
-        recipientRole: 'employer',
-        title: status === 'verified'
-          ? 'Employer Verification Approved!'
-          : status === 'for_compliance'
-          ? 'Employer Verification: Additional Compliance Required'
-          : status === 'rejected'
-          ? 'Employer Verification Not Approved — Action Required'
-          : `Employer Status Updated to ${status.replace(/_/g, ' ').toUpperCase()}`,
-        message: status === 'verified'
-          ? 'Your business requirements have been verified by PESO Oriental Mindoro. You may now create and publish job vacancies.'
-          : status === 'for_compliance' || status === 'rejected'
-          ? `PESO Oriental Mindoro reviewed your documents: ${notes || 'Please re-upload clear copies of your business verification documents in the Profile tab.'}`
-          : `Your employer account status was updated: ${notes || status}`,
-        type: status === 'verified' ? 'success' : 'warning',
-        read: false,
-        createdAt: new Date().toISOString(),
-        link: status === 'verified' ? 'employer-dashboard' : 'employer-profile',
-      };
-      setNotifications(n => [notifItem, ...n]);
-      saveDocument(COLLECTIONS.NOTIFICATIONS, notifItem);
-
-      const updatedJobs = jobs.jobPosts
-        .filter(j => j.employerId === employerId)
-        .map(job => ({ ...job, companyVerified: status === 'verified' }));
-      if (updatedJobs.length > 0) {
-        saveDocuments(COLLECTIONS.JOB_POSTS, updatedJobs);
-        jobs.setJobPosts(prev => prev.map(job =>
-          job.employerId === employerId ? { ...job, companyVerified: status === 'verified' } : job
-        ));
-      }
-
-      logAudit('EMPLOYER_STATUS_CHANGED', 'EmployerProfile', employerId, `Status updated to ${status}. Notes: ${notes || 'N/A'}`);
+    if (status === 'verified' && (!hasProfileDetails || !hasUploadedDocs)) {
+      showToast({
+        title: 'Verification Blocked: Incomplete Requirements',
+        message: 'Cannot verify an employer whose profile is incomplete or who has zero uploaded verification documents.',
+        type: 'alert',
+      });
+      return;
     }
+
+    const updated: EmployerProfile = {
+      ...emp,
+      status,
+      verificationNotes: notes || emp.verificationNotes,
+      complianceRemarks: (status === 'for_compliance' || status === 'rejected')
+        ? (notes || 'Additional requirements needed.')
+        : emp.complianceRemarks,
+    };
+
+    setEmployers(prev => prev.map(e => e.id === employerId ? updated : e));
+    saveDocument(COLLECTIONS.EMPLOYERS, updated);
+
+    const notifItem: NotificationItem = {
+      id: `notif-${crypto.randomUUID()}`,
+      recipientId: emp.userId,
+      recipientRole: 'employer',
+      title: status === 'verified'
+        ? 'Employer Verification Approved!'
+        : status === 'for_compliance'
+        ? 'Employer Verification: Additional Compliance Required'
+        : status === 'rejected'
+        ? 'Employer Verification Not Approved — Action Required'
+        : `Employer Status Updated to ${status.replace(/_/g, ' ').toUpperCase()}`,
+      message: status === 'verified'
+        ? 'Your business requirements have been verified by PESO Oriental Mindoro. You may now create and publish job vacancies.'
+        : status === 'for_compliance' || status === 'rejected'
+        ? `PESO Oriental Mindoro reviewed your documents: ${notes || 'Please re-upload clear copies of your business verification documents in the Profile tab.'}`
+        : `Your employer account status was updated: ${notes || status}`,
+      type: status === 'verified' ? 'success' : 'warning',
+      read: false,
+      createdAt: new Date().toISOString(),
+      link: status === 'verified' ? 'employer-dashboard' : 'employer-profile',
+    };
+    setNotifications(n => [notifItem, ...n]);
+    saveDocument(COLLECTIONS.NOTIFICATIONS, notifItem);
+
+    const updatedJobs = jobs.jobPosts
+      .filter(j => j.employerId === employerId)
+      .map(job => ({ ...job, companyVerified: status === 'verified' }));
+    if (updatedJobs.length > 0) {
+      saveDocuments(COLLECTIONS.JOB_POSTS, updatedJobs);
+      jobs.setJobPosts(prev => prev.map(job =>
+        job.employerId === employerId ? { ...job, companyVerified: status === 'verified' } : job
+      ));
+    }
+
+    logAudit('EMPLOYER_STATUS_CHANGED', 'EmployerProfile', employerId, `Status updated to ${status}. Notes: ${notes || 'N/A'}`);
   };
 
   // Cross-domain: updating a seeker profile enforces owner permission, normalizes to ALL CAPS, recalculates match scores, and syncs Auth user metadata
@@ -418,13 +343,13 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
       const newRecord: JobSeekerProfile = {
         id: seekerId || `seeker-${crypto.randomUUID()}`,
         userId: currentUser.id,
-        firstName: (currentUser.name.split(' ')[0] || 'USER').toUpperCase(),
-        lastName: (currentUser.name.split(' ').slice(1).join(' ') || '').toUpperCase(),
+        firstName: (currentUser.name.split(' ')[0] || '').toUpperCase(),
+        lastName: currentUser.name.split(' ').slice(1).join(' ').toUpperCase(),
         email: currentUser.email,
         contactNumber: currentUser.phone || '',
-        address: 'ROXAS, ORIENTAL MINDORO',
-        municipality: 'Roxas',
-        educationalAttainment: 'College Graduate',
+        address: '',
+        municipality: '',
+        educationalAttainment: '',
         primaryDegree: '',
         technicalSkills: [],
         softSkills: [],
@@ -445,7 +370,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
           ...s,
           ...profileData,
           isProfileCompleted: profileData.isProfileCompleted ?? true,
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
         };
         updatedById.set(s.id, updated);
         saveDocument(COLLECTIONS.JOB_SEEKERS, updated);
@@ -465,7 +390,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
               ...app,
               matchResult: recalculated,
               matchScore: recalculated.overallMatch,
-              decisionTreeOutcome: recalculated.outcome
+              decisionTreeOutcome: recalculated.outcome,
             };
             saveDocument(COLLECTIONS.APPLICATIONS, updatedApp);
             return updatedApp;
@@ -482,7 +407,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
       const parts = [
         profileData.firstName ?? currentSeekerProfile?.firstName,
         profileData.middleName ?? currentSeekerProfile?.middleName,
-        profileData.lastName ?? currentSeekerProfile?.lastName
+        profileData.lastName ?? currentSeekerProfile?.lastName,
       ].filter(Boolean).map(s => (s || '').trim()).filter(Boolean);
 
       const candidateProfileName = parts.length > 0 ? parts.join(' ') : '';
@@ -499,7 +424,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         ...prev,
         isProfileCompleted: true,
         ...(shouldUpdateName ? { name: resolvedName } : {}),
-        ...(profileData.profilePicture !== undefined ? { avatar: profileData.profilePicture } : {})
+        ...(profileData.profilePicture !== undefined ? { avatar: profileData.profilePicture } : {}),
       } as any) : null);
 
       setUsers(prev => prev.map(u => {
@@ -508,7 +433,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
             ...u,
             isProfileCompleted: true,
             ...(shouldUpdateName ? { name: resolvedName } : {}),
-            ...(profileData.profilePicture !== undefined ? { avatar: profileData.profilePicture } : {})
+            ...(profileData.profilePicture !== undefined ? { avatar: profileData.profilePicture } : {}),
           };
           saveDocument(COLLECTIONS.USERS, updatedUser);
           return updatedUser;
@@ -521,6 +446,19 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     logAudit('PROFILE_UPDATED', 'JobSeekerProfile', seekerId, 'Updated job seeker profile credentials.');
   };
 
+  // Cross-domain: encoding a walk-in seeker triggers automated matching against active job vacancies
+  const encodeWalkInJobSeeker = (
+    rawSeekerData: Partial<JobSeekerProfile> & { firstName: string; lastName: string; contactNumber: string }
+  ): JobSeekerProfile => {
+    const newSeeker = pesoLra.encodeWalkInJobSeeker(rawSeekerData);
+    jobs.jobPosts
+      .filter(j => j.status === 'active')
+      .forEach(activeJob => {
+        jobs.notifyAndCacheCandidateMatches(activeJob, [newSeeker]);
+      });
+    return newSeeker;
+  };
+
   const saveAssessmentResult = (seekerId: string, result: AssessmentResult) => {
     const seeker = jobSeekers.find(s => s.id === seekerId);
     if (!seeker) return;
@@ -531,11 +469,10 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
     const currentSkills = new Set([...seeker.technicalSkills, ...seeker.softSkills]);
     const newSkillsToAdd = result.verifiedSkills.filter(s => !currentSkills.has(s));
-    const updatedTechnicalSkills = [...seeker.technicalSkills, ...newSkillsToAdd];
 
     updateJobSeekerProfile(seekerId, {
       assessments: updatedAssessments,
-      technicalSkills: updatedTechnicalSkills
+      technicalSkills: [...seeker.technicalSkills, ...newSkillsToAdd],
     });
 
     if (result.passed) {
@@ -572,128 +509,6 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const updateNotificationPreferences = (seekerId: string, prefs: any) => {
     updateJobSeekerProfile(seekerId, { notificationPreferences: prefs });
   };
-
-  // Automatic Upcoming Interview Reminders (24h, 1h, and 15m before start)
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const parseInterviewTimestamp = (dateStr?: string, timeStr?: string): number | null => {
-      if (!dateStr || !timeStr) return null;
-      const [year, month, day] = dateStr.trim().split('-').map(Number);
-      if (!year || !month || !day) return null;
-
-      let hours = 9;
-      let minutes = 0;
-      const amPmMatch = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-      if (amPmMatch) {
-        hours = parseInt(amPmMatch[1], 10);
-        minutes = parseInt(amPmMatch[2], 10);
-        const mod = amPmMatch[3].toUpperCase();
-        if (mod === 'PM' && hours < 12) hours += 12;
-        if (mod === 'AM' && hours === 12) hours = 0;
-      } else {
-        const parts24 = timeStr.trim().split(':').map(Number);
-        if (!isNaN(parts24[0])) {
-          hours = parts24[0];
-          minutes = !isNaN(parts24[1]) ? parts24[1] : 0;
-        }
-      }
-      const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
-      return isNaN(d.getTime()) ? null : d.getTime();
-    };
-
-    const checkUpcomingReminders = () => {
-      const nowMs = Date.now();
-      let anyUpdated = false;
-      const newReminderNotifs: NotificationItem[] = [];
-
-      const nextInterviews = jobs.interviews.map(inv => {
-        if (inv.status !== 'scheduled' && inv.status !== 'rescheduled' && inv.status !== 'accepted') {
-          return inv;
-        }
-
-        const isMyEmployerInterview =
-          currentUser.role === 'employer' &&
-          (inv.employerId === currentEmployerProfile?.id || inv.employerId === currentUser.id);
-        const isMySeekerInterview =
-          currentUser.role === 'job_seeker' &&
-          (inv.jobSeekerId === currentSeekerProfile?.id ||
-            inv.seekerId === currentSeekerProfile?.id ||
-            inv.jobSeekerId === currentUser.id);
-
-        if (!isMyEmployerInterview && !isMySeekerInterview) return inv;
-
-        const targetMs = parseInterviewTimestamp(inv.date, inv.time);
-        if (!targetMs) return inv;
-
-        const diffMinutes = (targetMs - nowMs) / (1000 * 60);
-        if (diffMinutes < -30 || diffMinutes > 24 * 60) return inv;
-
-        const sent = { ...(inv.remindersSent || {}) };
-        const roleKey = currentUser.role === 'employer' ? 'emp' : 'skr';
-        const m15Key = `${roleKey}_m15`;
-        const h1Key = `${roleKey}_h1`;
-        const h24Key = `${roleKey}_h24`;
-
-        let thresholdTitle = '';
-        let thresholdMsg = '';
-
-        if (diffMinutes <= 15 && !sent.m15 && !(sent as any)[m15Key]) {
-          sent.m15 = true;
-          (sent as any)[m15Key] = true;
-          thresholdTitle = `⏰ Interview Starting Soon (In ${Math.max(1, Math.round(diffMinutes))} Mins)`;
-          thresholdMsg = isMyEmployerInterview
-            ? `Your interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" starts at ${inv.time} today.`
-            : `Your interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" starts at ${inv.time} today.`;
-        } else if (diffMinutes <= 60 && diffMinutes > 15 && !sent.h1 && !(sent as any)[h1Key]) {
-          sent.h1 = true;
-          (sent as any)[h1Key] = true;
-          thresholdTitle = `🔔 Upcoming Interview Within 1 Hour`;
-          thresholdMsg = isMyEmployerInterview
-            ? `Reminder: Interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" is today at ${inv.time}.`
-            : `Reminder: Your interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" is today at ${inv.time}.`;
-        } else if (diffMinutes <= 24 * 60 && diffMinutes > 60 && !sent.h24 && !(sent as any)[h24Key]) {
-          sent.h24 = true;
-          (sent as any)[h24Key] = true;
-          thresholdTitle = `📅 Upcoming Interview Reminder (Within 24 Hours)`;
-          thresholdMsg = isMyEmployerInterview
-            ? `You have an upcoming interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" on ${inv.date} at ${inv.time}.`
-            : `You have an upcoming interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" on ${inv.date} at ${inv.time}.`;
-        }
-
-        if (thresholdTitle) {
-          anyUpdated = true;
-          newReminderNotifs.push({
-            id: `notif-rem-${inv.id}-${roleKey}-${Date.now()}`,
-            recipientId: currentUser.id,
-            recipientRole: currentUser.role,
-            title: thresholdTitle,
-            message: thresholdMsg,
-            type: 'action',
-            read: false,
-            createdAt: new Date().toISOString(),
-            link: currentUser.role === 'employer' ? 'employer-interviews' : 'seeker-interviews',
-          });
-          const updatedInv = { ...inv, remindersSent: sent };
-          saveDocument(COLLECTIONS.INTERVIEWS, updatedInv);
-          return updatedInv;
-        }
-        return inv;
-      });
-
-      if (anyUpdated) {
-        jobs.setInterviews(nextInterviews);
-        if (newReminderNotifs.length > 0) {
-          setNotifications(prev => [...newReminderNotifs, ...prev]);
-          newReminderNotifs.forEach(n => saveDocument(COLLECTIONS.NOTIFICATIONS, n));
-        }
-      }
-    };
-
-    checkUpcomingReminders();
-    const timer = setInterval(checkUpcomingReminders, 60000);
-    return () => clearInterval(timer);
-  }, [currentUser, currentEmployerProfile?.id, currentSeekerProfile?.id, jobs.interviews]);
 
   const [lastSupabaseSyncAt, setLastSupabaseSyncAt] = useState<string | null>(() =>
     storageAdapter.getItem<string | null>('ehanap_last_supabase_sync_at', null)
@@ -780,15 +595,12 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     showToast,
   ]);
 
+  // Reset all domain stores to clean zero-data state
   const resetToDemoData = async () => {
-    if (isSupabaseConfigured()) {
-      await seedDemoDataToSupabase().catch((err) => {
-        console.warn('[Supabase] Warning during demo reset:', err);
-      });
-    }
-    setUsers(INITIAL_USERS);
+    storageAdapter.clearAllStoredData();
+    setUsers([]);
     setCurrentUser(null);
-    setNotifications(INITIAL_NOTIFICATIONS);
+    setNotifications([]);
     resetDirectoryState();
     jobs.resetJobsState();
     pesoLra.resetPesoLraState();
@@ -824,14 +636,17 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         isSyncing,
         lastSupabaseSyncAt,
         syncLocalDataToSupabase,
+        isPasswordRecovery,
+        passwordRecoveryEmail,
+        clearPasswordRecovery,
         getMatch: jobs.getMatch,
         switchUserRole,
-        switchDemoRole,
         loginAs,
         continueWithGoogle,
         logout,
         sendOtp,
         verifyOtp,
+        requestPasswordReset,
         recoverPassword,
         verifyEmployer,
         createJobPost: jobs.createJobPost,
@@ -853,7 +668,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         updateEmployerProfile,
         issueReferralSlip: pesoLra.issueReferralSlip,
         updateReferralSlipStatus: pesoLra.updateReferralSlipStatus,
-        encodeWalkInJobSeeker: pesoLra.encodeWalkInJobSeeker,
+        encodeWalkInJobSeeker,
         assessJobSeekerWalkIn: pesoLra.assessJobSeekerWalkIn,
         createLraEvent: pesoLra.createLraEvent,
         updateLraEvent: pesoLra.updateLraEvent,
@@ -922,7 +737,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 };
 
-export const useApp = (): AppContextType => {
+export const useApp = () => {
   const context = useContext(AppCoreContext);
   if (!context) {
     throw new Error('useApp must be used within an AppProvider');

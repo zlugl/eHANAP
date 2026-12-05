@@ -59,8 +59,8 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
   const [representativeName, setRepresentativeName] = useState(
     currentEmployerProfile?.representativeName || ''
   );
-  const [industry, setIndustry] = useState(currentEmployerProfile?.industry || JOB_CATEGORIES[0]);
-  const [municipality, setMunicipality] = useState(currentEmployerProfile?.municipality || 'Roxas');
+  const [industry, setIndustry] = useState(currentEmployerProfile?.industry || '');
+  const [municipality, setMunicipality] = useState(currentEmployerProfile?.municipality || '');
   const [address, setAddress] = useState(currentEmployerProfile?.address || '');
   const [contactNumber, setContactNumber] = useState(currentEmployerProfile?.contactNumber || '');
   const [email, setEmail] = useState(currentEmployerProfile?.email || '');
@@ -77,6 +77,8 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
   const [uploadedDocs, setUploadedDocs] = useState<EmployerVerificationDocument[]>(
     currentEmployerProfile?.documents || []
   );
+  const uploadedDocsRef = useRef<EmployerVerificationDocument[]>(uploadedDocs);
+  uploadedDocsRef.current = uploadedDocs;
   const [previewDoc, setPreviewDoc] = useState<EmployerVerificationDocument | null>(null);
 
   const [businessPermitNo, setBusinessPermitNo] = useState(
@@ -189,14 +191,13 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
         uploadedAt: new Date().toISOString(),
       };
 
-      setUploadedDocs((prev) => {
-        const next =
-          reqId === 'additional'
-            ? [...prev, newDoc]
-            : [...prev.filter((d) => d.requirementId !== reqId), newDoc];
-        updateEmployerProfile({ documents: next });
-        return next;
-      });
+      const next =
+        reqId === 'additional'
+          ? [...uploadedDocsRef.current, newDoc]
+          : [...uploadedDocsRef.current.filter((d) => d.requirementId !== reqId), newDoc];
+      uploadedDocsRef.current = next;
+      setUploadedDocs(next);
+      updateEmployerProfile({ documents: next });
 
       showToast({
         type: 'success',
@@ -210,15 +211,14 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
 
   const handleRemoveDocument = (docId: string) => {
     if (!isOwner) return;
-    setUploadedDocs((prev) => {
-      const next = prev.filter((d) => d.id !== docId);
-      const nextStatus =
-        next.length === 0 && currentEmployerProfile.status !== 'verified'
-          ? 'incomplete'
-          : currentEmployerProfile.status;
-      updateEmployerProfile({ documents: next, status: nextStatus });
-      return next;
-    });
+    const next = uploadedDocsRef.current.filter((d) => d.id !== docId);
+    const nextStatus =
+      next.length === 0 && currentEmployerProfile.status !== 'verified'
+        ? 'incomplete'
+        : currentEmployerProfile.status;
+    uploadedDocsRef.current = next;
+    setUploadedDocs(next);
+    updateEmployerProfile({ documents: next, status: nextStatus });
     showToast({
       type: 'info',
       title: 'Document Removed',
@@ -338,7 +338,7 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
     const payload = {
       ...buildProfilePayload('pending_verification'),
       accreditationSubmittedAt: new Date().toISOString(),
-      complianceRemarks: undefined,
+      complianceRemarks: '',
     };
     updateEmployerProfile(payload);
 

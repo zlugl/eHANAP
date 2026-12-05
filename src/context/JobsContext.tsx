@@ -52,11 +52,11 @@ export interface JobsContextType {
   applications: Application[];
   setApplications: React.Dispatch<React.SetStateAction<Application[]>>;
   interviews: Interview[];
-  setInterviews: React.Dispatch<React.SetStateAction<Interview[]>>;
   jobSubscriptions: JobAlertSubscription[];
   candidateMatches: CandidateMatch[];
   invitations: CandidateInvitation[];
   getMatch: (seeker: JobSeekerProfile | null | undefined, job: JobPost | null | undefined, options?: MatchResolverOptions) => MatchResult;
+  notifyAndCacheCandidateMatches: (job: JobPost, seekersToEvaluate?: JobSeekerProfile[]) => void;
   createJobPost: (jobData: Omit<JobPost, 'id' | 'postedDate' | 'status' | 'companyVerified'>) => JobPost | null;
   reviewJobVacancy: (jobId: string, status: 'active' | 'for_compliance' | 'rejected' | 'closed', remarks?: string) => void;
   updateJobVacancyStatus: (jobId: string, status: JobStatus) => void;
@@ -88,7 +88,15 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { currentUser, users } = useAuth();
   const { setNotifications } = useNotification();
   const { showToast } = useToast();
-  const { employers, jobSeekers, setJobSeekers, currentEmployerProfile, currentSeekerProfile, logAudit, isSupabaseConnected } = useDirectory();
+  const {
+    employers,
+    jobSeekers,
+    setJobSeekers,
+    currentEmployerProfile,
+    currentSeekerProfile,
+    logAudit,
+    isSupabaseConnected,
+  } = useDirectory();
 
   const [jobPosts, setJobPosts] = useState<JobPost[]>(() =>
     storageAdapter.getStoredJobPosts(INITIAL_JOB_POSTS)
@@ -108,10 +116,6 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    storageAdapter.setStoredInvitations(invitations);
-  }, [invitations]);
-
-  useEffect(() => {
     storageAdapter.setStoredJobPosts(jobPosts);
   }, [jobPosts]);
 
@@ -126,6 +130,10 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     storageAdapter.setStoredCandidateMatches(candidateMatches);
   }, [candidateMatches]);
+
+  useEffect(() => {
+    storageAdapter.setStoredInvitations(invitations);
+  }, [invitations]);
 
   // Subscribe to Jobs/Applications tables once Supabase connection is established
   useEffect(() => {
@@ -252,7 +260,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: `job-sim-${crypto.randomUUID()}`,
       employerId: 'emp-1',
       companyName: 'Mindoro Digital Solutions Inc.',
-      companyLogo: 'https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=150',
+      companyLogo: '',
       companyMunicipality: municipality,
       companyVerified: true,
       title: `Senior ${keyword} Specialist`,
@@ -329,6 +337,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setJobPosts(prev => [newJob, ...prev]);
     saveDocument(COLLECTIONS.JOB_POSTS, newJob);
 
+    // Notify Admin of the newly published verified job vacancy
     const adminUser = users.find(u => u.role === 'admin');
     if (adminUser) {
       const notif: NotificationItem = {
@@ -351,7 +360,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       notifyAndCacheCandidateMatches(newJob);
     }
 
-    logAudit('JOB_CREATED', 'JobPost', newJob.id, `Created job posting: "${newJob.title}" in ${newJob.municipality}`);
+    logAudit('JOB_CREATED', 'JobPost', newJob.id, `Created job posting: "${newJob.title}" in ${newJob.municipality} (Status: ${newJob.status})`);
     return newJob;
   };
 
@@ -404,13 +413,15 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Automatically evaluate and notify matching job seekers when a job vacancy is approved & published
-  const notifyAndCacheCandidateMatches = (job: JobPost) => {
+  // Automatically evaluate and notify matching job seekers AND LGU/PESO Admin (for walk-in applicants) when a job vacancy is published
+  const notifyAndCacheCandidateMatches = (job: JobPost, seekersToEvaluate: JobSeekerProfile[] = jobSeekers) => {
     const newMatches: CandidateMatch[] = [];
     const matchNotifications: NotificationItem[] = [];
+    const adminUser = users.find(u => u.role === 'admin');
 
-    jobSeekers.forEach(seeker => {
+    seekersToEvaluate.forEach(seeker => {
       const matchResult = getOrCalculateMatch(seeker, job, { cachedMatches: candidateMatches });
+      const overallPct = Math.round(matchResult.overallMatch);
 
       const candidateMatchRecord: CandidateMatch = {
         id: `match-${job.id}-${seeker.id}`,
@@ -431,13 +442,39 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       newMatches.push(candidateMatchRecord);
 
-      if (matchResult.overallMatch >= 70) {
+      // 1. If Walk-In Applicant matches the job (overallMatch >= 50%), automatically notify LGU/PESO Admin
+      const isWalkInApplicant = Boolean(seeker.isWalkIn || seeker.registrationType === 'walk_in');
+      if (isWalkInApplicant && overallPct >= 50) {
+        const seekerFullName = `${seeker.firstName} ${seeker.lastName}`.trim();
+        const contactSummary = [
+          seeker.contactNumber ? `Phone: ${seeker.contactNumber}` : null,
+          seeker.email ? `Email: ${seeker.email}` : null,
+          seeker.barangay ? `Brgy. ${seeker.barangay}, ${seeker.municipality || 'Roxas'}` : seeker.address,
+        ].filter(Boolean).join(' • ');
+
+        const breakdownSummary = `Skills: ${Math.round(matchResult.skillsMatchScore)}% | Education: ${Math.round(matchResult.educationMatchScore)}% | Degree: ${Math.round(matchResult.degreeAlignmentScore)}% | Experience: ${Math.round(matchResult.experienceMatchScore)}% | Certs: ${Math.round(matchResult.certificationsMatchScore)}%`;
+
+        matchNotifications.push({
+          id: `notif-walkin-match-${crypto.randomUUID()}`,
+          recipientId: adminUser?.id || 'admin',
+          recipientRole: 'admin',
+          title: `📞 Walk-In Match Outreach Required: ${seekerFullName} → ${job.title} (${overallPct}% Match)`,
+          message: `Walk-in applicant ${seekerFullName} (${contactSummary}) matched "${job.title}" at ${job.companyName} with ${overallPct}% compatibility (${matchResult.outcome}). Breakdown: [${breakdownSummary}]. Please contact the applicant to confirm if they want to proceed and update their hiring status.`,
+          type: 'action',
+          read: false,
+          createdAt: new Date().toISOString(),
+          link: 'admin-job-matching',
+        });
+      }
+
+      // 2. If qualification threshold >= 60%, dispatch real-time Match Alert notification to the Job Seeker
+      if (overallPct >= 60) {
         const matchNotif: NotificationItem = {
           id: `notif-match-${crypto.randomUUID()}`,
           recipientId: seeker.userId,
           recipientRole: 'job_seeker',
-          title: `Job Match Found: ${job.title} (${Math.round(matchResult.overallMatch)}%)`,
-          message: `${job.companyName} has published "${job.title}" in ${job.municipality}, which aligns with your qualifications (${Math.round(matchResult.overallMatch)}% Decision Tree compatibility)!`,
+          title: `Job Match Found: ${job.title} (${overallPct}%)`,
+          message: `${job.companyName} has published "${job.title}" in ${job.municipality}, which aligns with your profile (${overallPct}% Decision Tree compatibility)!`,
           type: 'success',
           read: false,
           createdAt: new Date().toISOString(),
@@ -448,7 +485,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (currentUser?.id === seeker.userId) {
           showToast({
             title: `High Match Vacancy Available!`,
-            message: `${job.companyName} posted "${job.title}" (${Math.round(matchResult.overallMatch)}% Match). Apply now!`,
+            message: `${job.companyName} posted "${job.title}" (${overallPct}% Match). Apply now!`,
             jobId: job.id,
             companyName: job.companyName,
             municipality: job.municipality,
@@ -474,8 +511,22 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Update Job Vacancy Status (Employer Action: Close / Reopen)
+  // Update Job Vacancy Status (Employer Action: Close / Archive; PESO Admin owns approval to Active)
   const updateJobVacancyStatus = (jobId: string, status: JobStatus) => {
+    const existing = jobPosts.find(j => j.id === jobId);
+    if (
+      status === 'active' &&
+      currentUser?.role !== 'admin' &&
+      existing &&
+      existing.status !== 'active'
+    ) {
+      showToast({
+        title: 'PESO Approval Required',
+        message: 'Only PESO/LGU Admin can approve or reactivate a vacancy to Active.',
+        type: 'alert',
+      });
+      return;
+    }
     updateJobPost(jobId, { status });
   };
 
@@ -591,7 +642,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setApplications(prev => [newApp, ...prev]);
     saveDocument(COLLECTIONS.APPLICATIONS, newApp);
 
-    // Mark any pending Scout / Invitation as accepted
+    // Check if there was a pending Scout / Invitation for this job & seeker and mark it accepted
     const pendingInvite = invitations.find(
       inv => (inv.jobId === jobId || inv.vacancyId === jobId) && (inv.jobSeekerId === seekerId || inv.seekerId === seekerId) && inv.status === 'pending'
     );
@@ -954,7 +1005,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     updateApplicationStatus(applicationId, 'withdrawn', notes);
   };
 
-  // Upsert Candidate Application Status
+  // Upsert Candidate Application Status (allows Employers & PESO Admin to update status directly from ranked match lists or walk-in outreach)
   const upsertCandidateApplicationStatus = (
     jobId: string,
     seekerId: string,
@@ -1016,7 +1067,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (seeker.userId) {
       const notifItem: NotificationItem = {
-        id: `notif-${crypto.randomUUID()}-seeker`,
+        id: `notif-${crypto.randomUUID()}`,
         recipientId: seeker.userId,
         recipientRole: 'job_seeker',
         title: status === 'hired'
@@ -1038,7 +1089,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const emp = employers.find(e => e.id === job.employerId);
       if (emp) {
         const empNotif: NotificationItem = {
-          id: `notif-${crypto.randomUUID()}-emp`,
+          id: `notif-${crypto.randomUUID()}`,
           recipientId: emp.userId,
           recipientRole: 'employer',
           title: `PESO Walk-In Applicant Confirmed: ${seeker.firstName} ${seeker.lastName}`,
@@ -1107,18 +1158,24 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         : interviewData.locationOrLink;
     const normalizedNotes = (interviewData.instructions || interviewData.notes || '').toUpperCase();
 
+    const {
+      vacancyId: _vacancyId,
+      seekerId: _seekerId,
+      format: _format,
+      notes: _notes,
+      ...canonicalInterviewData
+    } = interviewData;
+
     const newInterview: Interview = {
-      ...interviewData,
+      ...canonicalInterviewData,
       id: `int-${crypto.randomUUID()}`,
-      vacancyId: interviewData.jobId || interviewData.vacancyId,
-      seekerId: interviewData.jobSeekerId || interviewData.seekerId,
+      jobId: interviewData.jobId || interviewData.vacancyId || '',
+      jobSeekerId: interviewData.jobSeekerId || interviewData.seekerId || '',
       applicantName: (interviewData.applicantName || '').toUpperCase(),
       companyName: (interviewData.companyName || '').toUpperCase(),
       interviewType: normalizedFormat,
-      format: normalizedFormat,
       locationOrLink: normalizedLocation,
       instructions: normalizedNotes,
-      notes: normalizedNotes,
       status: 'scheduled',
       remindersSent: {},
       createdAt: new Date().toISOString(),
@@ -1161,7 +1218,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? 'On-Site / Office'
           : 'Phone';
       const notif: NotificationItem = {
-        id: `notif-int-${crypto.randomUUID()}`,
+        id: `notif-${crypto.randomUUID()}`,
         recipientId: seeker.userId || seeker.id,
         recipientRole: 'job_seeker',
         title: `📅 Interview Scheduled: ${interviewData.jobTitle}`,
@@ -1213,11 +1270,10 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       date: updates.date,
       time: updates.time,
       interviewType: nextFormat,
-      format: nextFormat,
       locationOrLink: nextLocation,
       instructions: nextNotes,
-      notes: nextNotes,
       status: 'rescheduled',
+      rescheduleNotes: `RESCHEDULED TO ${updates.date} AT ${updates.time}`.toUpperCase(),
       remindersSent: {},
       updatedAt: new Date().toISOString(),
     };
@@ -1254,7 +1310,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const seeker = jobSeekers.find(s => s.id === existing.jobSeekerId || s.id === existing.seekerId);
     if (seeker) {
       const notif: NotificationItem = {
-        id: `notif-resched-${crypto.randomUUID()}`,
+        id: `notif-${crypto.randomUUID()}`,
         recipientId: seeker.userId || seeker.id,
         recipientRole: 'job_seeker',
         title: `🔄 Interview Rescheduled: ${existing.jobTitle}`,
@@ -1290,7 +1346,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const seeker = jobSeekers.find(s => s.id === existing.jobSeekerId || s.id === existing.seekerId);
     if (seeker) {
       const notif: NotificationItem = {
-        id: `notif-cancel-${crypto.randomUUID()}`,
+        id: `notif-${crypto.randomUUID()}`,
         recipientId: seeker.userId || seeker.id,
         recipientRole: 'job_seeker',
         title: `❌ Interview Cancelled: ${existing.jobTitle}`,
@@ -1519,6 +1575,136 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   }, [invitations]);
 
+  // Automatic Upcoming Interview Reminders (24h, 1h, and 15m before start) for both Employer & Job Seeker
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const parseInterviewTimestamp = (dateStr?: string, timeStr?: string): number | null => {
+      if (!dateStr || !timeStr) return null;
+      const cleanDate = dateStr.trim();
+      const cleanTime = timeStr.trim();
+      const [year, month, day] = cleanDate.split('-').map(Number);
+      if (!year || !month || !day) return null;
+
+      let hours = 9;
+      let minutes = 0;
+      const amPmMatch = cleanTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (amPmMatch) {
+        hours = parseInt(amPmMatch[1], 10);
+        minutes = parseInt(amPmMatch[2], 10);
+        const mod = amPmMatch[3].toUpperCase();
+        if (mod === 'PM' && hours < 12) hours += 12;
+        if (mod === 'AM' && hours === 12) hours = 0;
+      } else {
+        const parts24 = cleanTime.split(':').map(Number);
+        if (!isNaN(parts24[0])) {
+          hours = parts24[0];
+          minutes = !isNaN(parts24[1]) ? parts24[1] : 0;
+        }
+      }
+      const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
+      return isNaN(d.getTime()) ? null : d.getTime();
+    };
+
+    const checkUpcomingReminders = () => {
+      const nowMs = Date.now();
+      let anyUpdated = false;
+      const newReminderNotifs: NotificationItem[] = [];
+
+      const nextInterviews = interviews.map(inv => {
+        if (inv.status !== 'scheduled' && inv.status !== 'rescheduled' && inv.status !== 'accepted') {
+          return inv;
+        }
+
+        const isMyEmployerInterview =
+          currentUser.role === 'employer' &&
+          (inv.employerId === currentEmployerProfile?.id || inv.employerId === currentUser.id);
+        const isMySeekerInterview =
+          currentUser.role === 'job_seeker' &&
+          (inv.jobSeekerId === currentSeekerProfile?.id ||
+            inv.seekerId === currentSeekerProfile?.id ||
+            inv.jobSeekerId === currentUser.id);
+
+        if (!isMyEmployerInterview && !isMySeekerInterview) {
+          return inv;
+        }
+
+        const targetMs = parseInterviewTimestamp(inv.date, inv.time);
+        if (!targetMs) return inv;
+
+        const diffMinutes = (targetMs - nowMs) / (1000 * 60);
+        if (diffMinutes < -30 || diffMinutes > 24 * 60) {
+          return inv;
+        }
+
+        const sent = { ...(inv.remindersSent || {}) };
+        const roleKey = currentUser.role === 'employer' ? 'emp' : 'skr';
+        const m15Key = `${roleKey}_m15` as keyof typeof sent;
+        const h1Key = `${roleKey}_h1` as keyof typeof sent;
+        const h24Key = `${roleKey}_h24` as keyof typeof sent;
+
+        let thresholdTitle = '';
+        let thresholdMsg = '';
+
+        if (diffMinutes <= 15 && !sent.m15 && !(sent as any)[m15Key]) {
+          sent.m15 = true;
+          (sent as any)[m15Key] = true;
+          thresholdTitle = `⏰ Interview Starting Soon (In ${Math.max(1, Math.round(diffMinutes))} Mins)`;
+          thresholdMsg = isMyEmployerInterview
+            ? `Your interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" starts at ${inv.time} today. Open your Calendar tab now.`
+            : `Your interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" starts at ${inv.time} today. Open your Calendar tab to join or review instructions.`;
+        } else if (diffMinutes <= 60 && diffMinutes > 15 && !sent.h1 && !(sent as any)[h1Key]) {
+          sent.h1 = true;
+          (sent as any)[h1Key] = true;
+          thresholdTitle = `🔔 Upcoming Interview Within 1 Hour`;
+          thresholdMsg = isMyEmployerInterview
+            ? `Reminder: Interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" is today at ${inv.time}.`
+            : `Reminder: Your interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" is today at ${inv.time}.`;
+        } else if (diffMinutes <= 24 * 60 && diffMinutes > 60 && !sent.h24 && !(sent as any)[h24Key]) {
+          sent.h24 = true;
+          (sent as any)[h24Key] = true;
+          thresholdTitle = `📅 Upcoming Interview Reminder (Within 24 Hours)`;
+          thresholdMsg = isMyEmployerInterview
+            ? `You have an upcoming interview with ${inv.applicantName.toUpperCase()} for "${inv.jobTitle}" on ${inv.date} at ${inv.time}.`
+            : `You have an upcoming interview with ${inv.companyName.toUpperCase()} for "${inv.jobTitle}" on ${inv.date} at ${inv.time}.`;
+        }
+
+        if (thresholdTitle) {
+          anyUpdated = true;
+          const notifItem: NotificationItem = {
+            id: `notif-rem-${inv.id}-${roleKey}-${crypto.randomUUID()}`,
+            recipientId: currentUser.id,
+            recipientRole: currentUser.role,
+            title: thresholdTitle,
+            message: thresholdMsg,
+            type: 'action',
+            read: false,
+            createdAt: new Date().toISOString(),
+            link: currentUser.role === 'employer' ? 'employer-interviews' : 'seeker-interviews',
+          };
+          newReminderNotifs.push(notifItem);
+          const updatedInv = { ...inv, remindersSent: sent };
+          saveDocument(COLLECTIONS.INTERVIEWS, updatedInv);
+          return updatedInv;
+        }
+
+        return inv;
+      });
+
+      if (anyUpdated) {
+        setInterviews(nextInterviews);
+        if (newReminderNotifs.length > 0) {
+          setNotifications(prev => [...newReminderNotifs, ...prev]);
+          newReminderNotifs.forEach(n => saveDocument(COLLECTIONS.NOTIFICATIONS, n));
+        }
+      }
+    };
+
+    checkUpcomingReminders();
+    const timer = setInterval(checkUpcomingReminders, 60000);
+    return () => clearInterval(timer);
+  }, [currentUser, currentEmployerProfile?.id, currentSeekerProfile?.id, interviews]);
+
   const getMatch = useCallback((
     seeker: JobSeekerProfile | null | undefined,
     job: JobPost | null | undefined,
@@ -1528,10 +1714,12 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [candidateMatches]);
 
   const resetJobsState = () => {
-    setJobPosts(INITIAL_JOB_POSTS);
-    setApplications(INITIAL_APPLICATIONS);
-    setInterviews(INITIAL_INTERVIEWS);
-    setJobSubscriptions(INITIAL_JOB_SUBSCRIPTIONS);
+    setJobPosts([]);
+    setApplications([]);
+    setInterviews([]);
+    setJobSubscriptions([]);
+    setCandidateMatches([]);
+    setInvitations([]);
   };
 
   return (
@@ -1542,11 +1730,11 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         applications,
         setApplications,
         interviews,
-        setInterviews,
         jobSubscriptions,
         candidateMatches,
         invitations,
         getMatch,
+        notifyAndCacheCandidateMatches,
         createJobPost,
         reviewJobVacancy,
         updateJobVacancyStatus,

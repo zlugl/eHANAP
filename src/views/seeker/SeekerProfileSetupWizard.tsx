@@ -12,14 +12,7 @@ import {
 } from '../../utils/resumeExtractorCore';
 import { parseResumeFile } from '../../utils/resumeParser';
 import { JobSeekerProfile } from '../../types';
-import {
-  Sparkles,
-  ArrowRight,
-  User,
-  PartyPopper,
-  Lock,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Sparkles, ArrowRight, Lock } from 'lucide-react';
 import {
   distributeExtractedSkills,
   WizardStepResumeUpload,
@@ -50,11 +43,10 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
   const [isProcessingFile, setIsProcessingFile] = useState<boolean>(false);
   const [extractionSuccess, setExtractionSuccess] = useState<boolean>(false);
   const [activeFileName, setActiveFileName] = useState<string>('');
-  const [isCelebrationOpen, setIsCelebrationOpen] = useState<boolean>(false);
+  const [photoSkippedForNow, setPhotoSkippedForNow] = useState<boolean>(false);
 
-  // Personal & Contact state (starts blank until user enters or auto-fills via resume)
+  // Personal & Contact state (blank defaults until user enters or auto-fills via resume)
   const [profilePicture, setProfilePicture] = useState(currentSeekerProfile?.profilePicture || currentUser?.avatar || '');
-  const [photoSkippedForNow, setPhotoSkippedForNow] = useState(false);
   const [firstName, setFirstName] = useState(currentSeekerProfile?.firstName || '');
   const [middleName, setMiddleName] = useState(currentSeekerProfile?.middleName || '');
   const [lastName, setLastName] = useState(currentSeekerProfile?.lastName || '');
@@ -89,7 +81,7 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
   const [itSkills, setItSkills] = useState<string[]>(currentSeekerProfile?.itCreativeSkills || currentSeekerProfile?.technicalSkills || []);
   const [softSkills, setSoftSkills] = useState<string[]>(currentSeekerProfile?.softSkills || []);
 
-  // Step 4: Job Preferences state
+  // Step 4: Job Preferences state (starts blank until user selects)
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     currentSeekerProfile?.jobPreferences?.categories || []
   );
@@ -119,24 +111,22 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      showToast({
-        type: 'alert',
-        title: 'Image File Too Large',
-        message: 'Please choose an image file under 5MB.',
-      });
+      showToast({ type: 'alert', title: 'Image File Too Large', message: 'Please choose an image file under 5MB.' });
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       setProfilePicture(reader.result as string);
       setPhotoSkippedForNow(false);
-      showToast({
-        type: 'success',
-        title: 'Profile Photo Uploaded! 📸',
-        message: 'Your custom profile picture preview has been updated.',
-      });
+      showToast({ type: 'success', title: 'Profile Photo Uploaded', message: 'Your custom profile picture preview has been updated.' });
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSkipPhoto = () => {
+    setProfilePicture('');
+    setPhotoSkippedForNow(true);
+    showToast({ type: 'info', title: 'Profile Picture Skipped for Now', message: 'Your profile picture area will remain blank. You can upload one anytime in Profile Settings.' });
   };
 
   const processUploadedFile = async (file: File) => {
@@ -146,9 +136,9 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
     try {
       const extractedData: ExtractedResumePayload = await parseResumeFile(file);
 
-      const cleanFirst = formatProperName(extractedData.firstName).toUpperCase();
-      const cleanMiddle = formatProperName(extractedData.middleName).toUpperCase();
-      const cleanLast = formatProperName(extractedData.lastName).toUpperCase();
+      const cleanFirst = formatProperName(extractedData.firstName);
+      const cleanMiddle = formatProperName(extractedData.middleName);
+      const cleanLast = formatProperName(extractedData.lastName);
       const normalizedCivil = normalizeCivilStatus(extractedData.civilStatus);
       const normalizedSexVal = normalizeSex(extractedData.sex);
       const normalizedBrgy = normalizeBarangay(extractedData.barangay, extractedData.address);
@@ -165,62 +155,55 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
 
       setDateOfBirth(extractedData.dateOfBirth ? extractedData.dateOfBirth.trim() : '');
       setAge(resolvedAge || '');
-      setCivilStatus(normalizedCivil || 'Single');
+      if (normalizedCivil) setCivilStatus(normalizedCivil);
       setSex(normalizedSexVal || '');
       if (extractedData.address) {
-        setAddress(extractedData.address.toUpperCase());
+        setAddress(extractedData.address);
       } else if (normalizedBrgy) {
-        setAddress(`BRGY. ${normalizedBrgy.toUpperCase()}, ROXAS, ORIENTAL MINDORO`);
+        setAddress(`Brgy. ${normalizedBrgy}, Roxas, Oriental Mindoro`);
       }
       if (normalizedBrgy) setBarangay(normalizedBrgy);
       if (extractedData.municipality) setMunicipality(extractedData.municipality);
 
-      setEducationalAttainment(normalizedAttainment);
-      if (extractedData.primaryDegree) setPrimaryDegree(extractedData.primaryDegree.toUpperCase());
-      if (extractedData.school) setSchool(extractedData.school.toUpperCase());
+      if (normalizedAttainment) setEducationalAttainment(normalizedAttainment);
+      if (extractedData.primaryDegree) setPrimaryDegree(extractedData.primaryDegree);
+      if (extractedData.school) setSchool(extractedData.school);
       if (extractedData.yearGraduated) setYearGraduated(String(extractedData.yearGraduated));
-      if (extractedData.professionalSummary) setProfessionalSummary(extractedData.professionalSummary.toUpperCase());
+      if (extractedData.professionalSummary) setProfessionalSummary(extractedData.professionalSummary);
 
       if (extractedData.workExperience && Array.isArray(extractedData.workExperience) && extractedData.workExperience.length > 0) {
         setWorkExperience(extractedData.workExperience);
       } else if (typeof extractedData.extractedExperienceYears === 'number' && extractedData.extractedExperienceYears > 0) {
-        setWorkExperience([
-          {
-            id: `exp-${Date.now()}`,
-            company: 'PREVIOUS EMPLOYER (EXTRACTED FROM RESUME)',
-            position: extractedData.primaryDegree ? `${extractedData.primaryDegree.toUpperCase()} SPECIALIST` : 'EXPERIENCED PROFESSIONAL',
-            startDate: String(new Date().getFullYear() - Math.max(1, Math.round(extractedData.extractedExperienceYears))),
-            endDate: 'Present',
-            isCurrent: false,
-            responsibilities: (extractedData.professionalSummary || 'Work experience extracted from uploaded resume.').toUpperCase(),
-            yearsOfExperience: extractedData.extractedExperienceYears,
-          },
-        ]);
+        setWorkExperience([{
+          id: `exp-${Date.now()}`,
+          company: 'Previous Employer (Extracted from Resume)',
+          position: extractedData.primaryDegree ? `${extractedData.primaryDegree} Specialist` : 'Experienced Professional',
+          startDate: String(new Date().getFullYear() - Math.max(1, Math.round(extractedData.extractedExperienceYears))),
+          endDate: 'Present',
+          isCurrent: false,
+          responsibilities: extractedData.professionalSummary || 'Work experience extracted from uploaded resume.',
+          yearsOfExperience: extractedData.extractedExperienceYears,
+        }]);
       }
 
       if (extractedData.certifications && Array.isArray(extractedData.certifications) && extractedData.certifications.length > 0) {
-        setExtractedCertifications(
-          extractedData.certifications.map((c: any, idx: number) =>
-            typeof c === 'string'
-              ? { id: `cert-${Date.now()}-${idx}`, name: c.toUpperCase(), issuingOrganization: 'VERIFIED CERTIFICATION', dateObtained: new Date().toISOString().split('T')[0] }
-              : c
-          )
-        );
+        setExtractedCertifications(extractedData.certifications.map((c: any, idx: number) =>
+          typeof c === 'string'
+            ? { id: `cert-${Date.now()}-${idx}`, name: c, issuingOrganization: 'Verified Certification', dateObtained: new Date().toISOString().split('T')[0] }
+            : c
+        ));
       }
 
       const skills = distributeExtractedSkills(extractedData);
-      setTradeSkills(skills.tradeSkills.map(s => s.toUpperCase()));
-      setAdminSkills(skills.adminSkills.map(s => s.toUpperCase()));
-      setServiceSkills(skills.serviceSkills.map(s => s.toUpperCase()));
-      setSalesSkills(skills.salesSkills.map(s => s.toUpperCase()));
-      setItSkills(skills.itSkills.map(s => s.toUpperCase()));
-      setSoftSkills(skills.softSkills.map(s => s.toUpperCase()));
+      setTradeSkills(skills.tradeSkills);
+      setAdminSkills(skills.adminSkills);
+      setServiceSkills(skills.serviceSkills);
+      setSalesSkills(skills.salesSkills);
+      setItSkills(skills.itSkills);
+      setSoftSkills(skills.softSkills);
 
-      const parsedCandidateName = [cleanFirst, cleanMiddle, cleanLast]
-        .filter(Boolean)
-        .map(s => (s || '').trim())
-        .filter(Boolean)
-        .join(' ');
+      const parsedCandidateName = [extractedData.firstName, extractedData.middleName, extractedData.lastName]
+        .filter(Boolean).map(s => (s || '').trim()).filter(Boolean).join(' ');
 
       setUploadedResumeObj({
         id: `resume-${Date.now()}`,
@@ -229,39 +212,22 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
         fileSize: file.size || 102400,
         uploadedAt: new Date().toISOString(),
         parsedDegree: extractedData.primaryDegree || 'Educational Attainment',
-        parsedSkills: Array.from(new Set([
-          ...skills.tradeSkills,
-          ...skills.adminSkills,
-          ...skills.serviceSkills,
-          ...skills.salesSkills,
-          ...skills.itSkills,
-          ...skills.softSkills,
-        ])),
+        parsedSkills: Array.from(new Set([...skills.tradeSkills, ...skills.adminSkills, ...skills.serviceSkills, ...skills.salesSkills, ...skills.itSkills, ...skills.softSkills])),
         parsedAttainment: normalizedAttainment,
         candidateName: parsedCandidateName || undefined,
-        firstName: cleanFirst || undefined,
-        middleName: cleanMiddle || undefined,
-        lastName: cleanLast || undefined,
+        firstName: extractedData.firstName || undefined,
+        middleName: extractedData.middleName || undefined,
+        lastName: extractedData.lastName || undefined,
         isPrimary: true,
       });
 
       setExtractionSuccess(true);
-      showToast({
-        title: 'Resume Extracted Successfully',
-        message: 'Personal details, education, skills, and work experience have been auto-filled into your profile.',
-        type: 'success',
-      });
+      showToast({ title: 'Resume Extracted Successfully', message: 'Personal details, education, skills, and work experience have been auto-filled into your profile.', type: 'success' });
 
-      setTimeout(() => {
-        setCurrentStep(2);
-      }, 700);
+      setTimeout(() => setCurrentStep(2), 700);
     } catch (err: any) {
       console.error('Error processing resume:', err);
-      showToast({
-        title: 'Resume Uploaded',
-        message: 'Please verify and complete your details in the review step.',
-        type: 'info',
-      });
+      showToast({ title: 'Resume Uploaded', message: 'Please verify and complete your details in the review step.', type: 'info' });
       setCurrentStep(2);
     } finally {
       setIsProcessingFile(false);
@@ -269,9 +235,9 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
   };
 
   const handleAddSkill = (category: SkillCategoryKey, skill: string) => {
-    const clean = skill.trim().toUpperCase();
-    if (!clean) return;
-    skillSetters[category](prev => Array.from(new Set([...prev, clean])));
+    const trimmed = skill.trim().toUpperCase();
+    if (!trimmed) return;
+    skillSetters[category](prev => Array.from(new Set([...prev, trimmed])));
   };
 
   const handleRemoveSkill = (category: SkillCategoryKey, skillToRemove: string) => {
@@ -297,7 +263,7 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
     hasName: Boolean(firstName.trim() && lastName.trim()),
     hasContact: Boolean(contactNumber.trim() && email.trim()),
     hasAddress: Boolean(address.trim() || municipality.trim()),
-    hasEducation: Boolean(educationalAttainment.trim() && primaryDegree.trim()),
+    hasEducation: Boolean(educationalAttainment.trim() || primaryDegree.trim()),
     hasSkills: true,
     hasPreferences: selectedCategories.length > 0 && selectedLocations.length > 0 && selectedEmpTypes.length > 0,
   };
@@ -318,19 +284,19 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
 
     const eduRecord = (primaryDegree.trim() || school.trim() || educationalAttainment.trim()) ? [{
       id: `edu-${Date.now()}`,
-      degreeCourse: primaryDegree.trim().toUpperCase(),
-      school: school.trim().toUpperCase(),
+      degreeCourse: primaryDegree.trim(),
+      school: school.trim(),
       yearGraduated: yearGraduated ? (parseInt(yearGraduated, 10) || undefined) : undefined,
       educationalAttainment,
     }] : [];
 
-    const userFullName = [firstName, middleName, lastName].filter(Boolean).map(s => s.trim().toUpperCase()).filter(Boolean).join(' ');
+    const userFullName = [firstName, middleName, lastName].filter(Boolean).map(s => s.trim()).filter(Boolean).join(' ');
     const activeResumeRecord = uploadedResumeObj ? {
       ...uploadedResumeObj,
       candidateName: userFullName || uploadedResumeObj.candidateName,
-      firstName: firstName.trim().toUpperCase() || uploadedResumeObj.firstName,
-      middleName: middleName.trim().toUpperCase() || uploadedResumeObj.middleName,
-      lastName: lastName.trim().toUpperCase() || uploadedResumeObj.lastName,
+      firstName: firstName.trim() || uploadedResumeObj.firstName,
+      middleName: middleName.trim() || uploadedResumeObj.middleName,
+      lastName: lastName.trim() || uploadedResumeObj.lastName,
     } : null;
 
     const existingResumes = currentSeekerProfile?.resumes || [];
@@ -341,21 +307,21 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
     const updatedProfile: Partial<JobSeekerProfile> = {
       userId,
       profilePicture: profilePicture || '',
-      firstName: firstName.trim().toUpperCase(),
-      middleName: middleName.trim().toUpperCase() || undefined,
-      lastName: lastName.trim().toUpperCase(),
+      firstName: firstName.trim(),
+      middleName: middleName.trim() || undefined,
+      lastName: lastName.trim(),
       dateOfBirth: dateOfBirth ? dateOfBirth.trim() : undefined,
       age: age ? parseInt(age, 10) : undefined,
       civilStatus: civilStatus || undefined,
       sex: sex || undefined,
       contactNumber: contactNumber.trim(),
       email: email.trim(),
-      address: address.trim().toUpperCase(),
+      address: address.trim(),
       barangay: barangay.trim() || undefined,
       municipality: municipality.trim() || 'Roxas',
       educationalAttainment,
-      primaryDegree: primaryDegree.trim().toUpperCase(),
-      professionalSummary: professionalSummary.trim().toUpperCase(),
+      primaryDegree: primaryDegree.trim(),
+      professionalSummary: professionalSummary.trim(),
       education: eduRecord as any,
       workExperience,
       certifications: extractedCertifications,
@@ -384,22 +350,10 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
     markProfileCompletedInStorage([currentUser?.id, currentUser?.email, email, seekerId], 'job_seeker');
 
     if (typeof addNotification === 'function') {
-      addNotification({
-        recipientId: userId,
-        recipientRole: 'job_seeker',
-        title: 'Profile Setup Completed & Saved! 🎉',
-        message: 'Your qualifications and resume have been saved to your profile. The Decision Tree has unlocked personalized job recommendations aligned with your profile.',
-        type: 'success',
-        actionUrl: 'seeker-dashboard',
-      });
+      addNotification({ recipientId: userId, recipientRole: 'job_seeker', title: 'Profile Setup Completed & Saved! 🎉', message: 'Your qualifications and resume have been saved to your profile. The Decision Tree has unlocked personalized job recommendations aligned with your profile.', type: 'success', actionUrl: 'seeker-dashboard' });
     }
-
     if (typeof showToast === 'function') {
-      showToast({
-        type: 'success',
-        title: 'Profile Saved & Setup Complete!',
-        message: 'Loading personalized job recommendations matching your profile...',
-      });
+      showToast({ type: 'success', title: 'Profile Saved & Setup Complete!', message: 'Loading personalized job recommendations matching your profile...' });
     }
 
     onComplete('seeker-dashboard');
@@ -488,9 +442,10 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
         <WizardStepPersonalEducation
           profilePicture={profilePicture}
           setProfilePicture={setProfilePicture}
+          onAvatarFileUpload={handleAvatarFileUpload}
           photoSkippedForNow={photoSkippedForNow}
           setPhotoSkippedForNow={setPhotoSkippedForNow}
-          onAvatarFileUpload={handleAvatarFileUpload}
+          onSkipPhoto={handleSkipPhoto}
           firstName={firstName}
           setFirstName={setFirstName}
           middleName={middleName}
@@ -597,59 +552,6 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
           onComplete={handleCompleteSetup}
         />
       )}
-
-      {/* Step 5 Completion Pop-up Modal */}
-      <AnimatePresence>
-        {isCelebrationOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-[var(--color-paper)] rounded-2xl border border-[var(--color-rule)] shadow-md p-6 sm:p-8 max-w-md w-full text-center space-y-5"
-            >
-              <div className="w-16 h-16 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-2xl flex items-center justify-center mx-auto">
-                <PartyPopper className="w-8 h-8" aria-hidden="true" />
-              </div>
-
-              <div>
-                <h3 className="text-xl font-bold text-[var(--color-ink)] font-display">
-                  Profile Setup Completed!
-                </h3>
-                <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">
-                  Your profile and qualifications have been saved. Your personalized Decision Tree recommendations matching your degree, skills, and preferences are now ready.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCelebrationOpen(false);
-                    onComplete('seeker-dashboard');
-                  }}
-                  className="btn btn--primary w-full py-3 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
-                >
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  <span>Show My Matched Job Recommendations</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCelebrationOpen(false);
-                    onComplete('seeker-profile');
-                  }}
-                  className="btn btn--quiet w-full py-2.5 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] rounded-xl border border-[var(--color-rule)] transition-colors flex items-center justify-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
-                >
-                  <User className="w-4 h-4" aria-hidden="true" />
-                  <span>View My Profile &amp; Settings</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

@@ -35,7 +35,7 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
     employers, 
     applications,
     candidateMatches,
-    referralSlips, 
+    referralSlips,
     updateReferralSlipStatus,
     upsertCandidateApplicationStatus,
     showToast 

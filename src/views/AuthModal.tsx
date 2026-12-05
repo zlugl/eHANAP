@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { isProfileComplete } from '../utils/routeGuards';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   X,
   Eye,
@@ -29,6 +30,7 @@ interface AuthModalProps {
   onSuccessRole?: (role: string, user?: any, isProfileCompleted?: boolean) => void;
 }
 
+// Google Icon
 const GoogleIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
     <path
@@ -63,9 +65,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     loginAs,
     registerUser,
     continueWithGoogle,
-    sendOtp,
     verifyOtp,
+    requestPasswordReset,
     recoverPassword,
+    isPasswordRecovery,
+    passwordRecoveryEmail,
+    clearPasswordRecovery,
     hasAdminAccount,
   } = useAuth();
   const { showToast } = useToast();
@@ -109,14 +114,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+
   useEffect(() => {
     if (isOpen) {
       setMode(initialRole === 'admin' && !hasAdminAccount ? 'register' : initialMode);
       setRole(initialRole);
-      setIsSplashScreen(initialShowSplash ?? false);
+      if (!isPasswordRecovery) {
+        setIsSplashScreen(initialShowSplash ?? false);
+        setShowForgotPassword(false);
+      }
       setErrorMessage('');
       setShowPassword(false);
-      setShowForgotPassword(false);
       setIsOtpStep(false);
       setIsLoading(false);
       setLoginEmail('');
@@ -128,6 +136,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setGeneratedOtpCode('');
     }
   }, [isOpen, initialMode, initialRole, initialShowSplash, hasAdminAccount]);
+
+  useEffect(() => {
+    if (isPasswordRecovery) {
+      setIsSplashScreen(false);
+      setShowForgotPassword(true);
+      setForgotStep('verify');
+      if (passwordRecoveryEmail) setForgotEmail(passwordRecoveryEmail);
+      setErrorMessage('');
+    }
+  }, [isPasswordRecovery, passwordRecoveryEmail]);
+
+  const handleCloseModal = () => {
+    if (isPasswordRecovery) clearPasswordRecovery();
+    onClose();
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -286,7 +309,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     else if (onSuccess) onSuccess();
   };
 
-  // 3. Verify OTP (if OTP flow used)
+  // 3. Verify OTP
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
@@ -306,7 +329,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     const loginRes = await loginAs(regEmail.trim().toLowerCase(), regPassword);
-
     onClose();
     if (onSuccessRole) onSuccessRole(role, loginRes?.user, role === 'admin');
     else if (onSuccess) onSuccess();
@@ -344,28 +366,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   // 5. Password Recovery
-  const handleRequestPasswordOtp = (e: React.FormEvent) => {
+  const handleRequestPasswordOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     if (!forgotEmail.trim() || !forgotEmail.includes('@')) {
       setErrorMessage('Please enter a valid registered email.');
       return;
     }
-    const res = sendOtp(forgotEmail.trim().toLowerCase(), 'email');
+    setIsLoading(true);
+    const res = await requestPasswordReset(forgotEmail.trim().toLowerCase());
+    setIsLoading(false);
     if (!res.success) {
       setErrorMessage(res.error || 'Failed to dispatch recovery code.');
       return;
     }
-    if (res.code) setGeneratedOtpCode(res.code);
+    const supabaseActive = isSupabaseConfigured();
+    if (!supabaseActive && res.code) setGeneratedOtpCode(res.code);
     setForgotStep('verify');
     showToast({
-      title: 'Recovery Code Dispatched',
-      message: `Verification code dispatched to ${forgotEmail.trim()}.`,
+      title: supabaseActive ? 'Recovery Email Dispatched' : 'Recovery Code Dispatched',
+      message: supabaseActive
+        ? `Check ${forgotEmail.trim()} for your password reset link or 6-digit recovery code.`
+        : `Verification code dispatched to ${forgotEmail.trim()}.`,
       type: 'status',
     });
   };
 
-  const handleResetPassword = (e: React.FormEvent) => {
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     if (newPassword.length < 6) {
@@ -376,11 +403,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage('Passwords do not match.');
       return;
     }
-    const res = recoverPassword(forgotEmail.trim().toLowerCase(), forgotOtp.trim(), newPassword);
+    setIsLoading(true);
+    const res = await recoverPassword(forgotEmail.trim().toLowerCase(), forgotOtp.trim(), newPassword);
+    setIsLoading(false);
     if (!res.success) {
-      setErrorMessage(res.error || 'Password reset failed. Please check your OTP code.');
+      setErrorMessage(res.error || 'Password reset failed. Please check your recovery details.');
       return;
     }
+    setForgotOtp('');
+    setNewPassword('');
+    setConfirmPassword('');
     setForgotStep('done');
     showToast({
       title: 'Password Updated',
@@ -413,7 +445,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseModal}
               className="w-10 h-10 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] flex items-center justify-center text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)] transition-colors cursor-pointer"
               title="Close"
               aria-label="Close"
@@ -557,6 +589,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (isPasswordRecovery) clearPasswordRecovery();
                     setShowForgotPassword(false);
                     setForgotStep('request');
                     setErrorMessage('');
@@ -573,7 +606,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {forgotStep === 'request' && (
                 <form onSubmit={handleRequestPasswordOtp} className="space-y-4">
                   <p className="text-xs text-[var(--color-ink-muted)]">
-                    Enter your registered email address to receive a password recovery code.
+                    {isSupabaseConfigured()
+                      ? 'Enter your registered email address to receive a password recovery link or code.'
+                      : 'Enter your registered email address to receive a password recovery code.'}
                   </p>
                   <div>
                     <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1">Email</label>
@@ -588,9 +623,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                   <button
                     type="submit"
+                    disabled={isLoading}
                     className="btn btn--primary w-full py-3.5 text-sm rounded-xl font-bold cursor-pointer"
                   >
-                    Send Recovery Code
+                    {isLoading
+                      ? 'Sending...'
+                      : isSupabaseConfigured()
+                      ? 'Send Recovery Email'
+                      : 'Send Recovery Code'}
                   </button>
                 </form>
               )}
@@ -598,25 +638,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {forgotStep === 'verify' && (
                 <form onSubmit={handleResetPassword} className="space-y-4">
                   <p className="text-xs text-[var(--color-ink-muted)]">
-                    Enter the 6-digit code sent to <strong className="text-[var(--color-ink)]">{forgotEmail}</strong> and your new password.
+                    {isPasswordRecovery ? (
+                      <>
+                        Enter your new password for{' '}
+                        <strong className="text-[var(--color-ink)]">{forgotEmail || 'your account'}</strong>.
+                      </>
+                    ) : isSupabaseConfigured() ? (
+                      <>
+                        Open the recovery link sent to{' '}
+                        <strong className="text-[var(--color-ink)]">{forgotEmail}</strong>, or enter the 6-digit recovery code from your email with your new password.
+                      </>
+                    ) : (
+                      <>
+                        Enter the 6-digit code sent to{' '}
+                        <strong className="text-[var(--color-ink)]">{forgotEmail}</strong> and your new password.
+                      </>
+                    )}
                   </p>
-                  {generatedOtpCode && (
+                  {!isSupabaseConfigured() && generatedOtpCode && (
                     <div className="p-2.5 bg-[var(--color-paper-warm)] border border-[var(--color-rule)] rounded-xl text-[11px] text-[var(--color-ink)]">
                       Verification Code: <strong className="font-mono tabular-nums">{generatedOtpCode}</strong>
                     </div>
                   )}
-                  <div>
-                    <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1">6-Digit Code</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={6}
-                      placeholder="123456"
-                      value={forgotOtp}
-                      onChange={(e) => setForgotOtp(e.target.value)}
-                      className="w-full bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-xl px-4 py-3 text-center text-base font-mono tabular-nums font-bold text-[var(--color-ink)]"
-                    />
-                  </div>
+                  {!isPasswordRecovery && (
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1">6-Digit Code</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={6}
+                        placeholder="123456"
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value)}
+                        className="w-full bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-xl px-4 py-3 text-center text-base font-mono tabular-nums font-bold text-[var(--color-ink)]"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1">New Password</label>
                     <input
@@ -641,9 +698,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                   <button
                     type="submit"
+                    disabled={isLoading}
                     className="btn btn--primary w-full py-3.5 text-sm rounded-xl font-bold cursor-pointer"
                   >
-                    Update Password
+                    {isLoading ? 'Updating Password...' : 'Update Password'}
                   </button>
                 </form>
               )}
@@ -658,8 +716,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      clearPasswordRecovery();
                       setShowForgotPassword(false);
                       setMode('login');
+                      setErrorMessage('');
                     }}
                     className="btn btn--primary w-full py-3.5 text-sm rounded-xl font-bold cursor-pointer"
                   >
@@ -1104,30 +1164,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </button>
                 </div>
               </form>
-
-              {role !== 'admin' && (
-                <>
-                  <div className="relative flex items-center justify-center my-4">
-                    <div className="border-t border-[var(--color-rule)] w-full" />
-                    <span className="bg-[var(--color-paper)] px-3 text-xs text-[var(--color-ink-muted)] font-normal absolute">
-                      Or register with
-                    </span>
-                  </div>
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={handleGoogleAuth}
-                      disabled={isLoading}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-warm)] flex items-center justify-center gap-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors cursor-pointer disabled:opacity-50"
-                      title="Sign up with Google"
-                    >
-                      <GoogleIcon />
-                      <span>Continue with Google</span>
-                    </button>
-                  </div>
-                </>
-              )}
 
               <p className="text-center text-xs sm:text-sm text-[var(--color-ink-muted)] font-normal pt-2">
                 Already have an account?{' '}

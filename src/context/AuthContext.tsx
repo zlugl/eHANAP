@@ -10,6 +10,8 @@ import {
   signInWithSupabase,
   signOutWithSupabase,
   signInWithSupabaseOAuth,
+  resetPasswordWithSupabase,
+  updatePasswordWithSupabase,
   onSupabaseAuthStateChange,
   subscribeToSupabaseTable,
   saveRecord,
@@ -31,26 +33,16 @@ export interface AuthContextType {
   users: User[];
   isSupabaseConnected: boolean;
   isSyncing: boolean;
+  isPasswordRecovery: boolean;
+  passwordRecoveryEmail: string;
+  clearPasswordRecovery: () => void;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   setUsers: React.Dispatch<React.SetStateAction<User[]>>;
   switchUserRole: (userId: string | null) => void;
-  switchDemoRole: (target: 'job_seeker' | 'employer' | 'admin' | string) => {
-    success: boolean;
-    user?: User;
-    role?: UserRole;
-    error?: string;
-  };
   loginAs: (
     email: string,
     password?: string
-  ) => {
-    success: boolean;
-    user?: User;
-    isProfileCompleted?: boolean;
-    seekerProfile?: JobSeekerProfile | null;
-    employerProfile?: EmployerProfile | null;
-    error?: string;
-  } | Promise<{
+  ) => Promise<{
     success: boolean;
     user?: User;
     isProfileCompleted?: boolean;
@@ -82,7 +74,8 @@ export interface AuthContextType {
   };
   sendOtp: (identifier: string, channel?: 'email' | 'mobile' | string) => { success: boolean; code?: string; error?: string };
   verifyOtp: (identifier: string, code: string) => { success: boolean; error?: string };
-  recoverPassword: (identifier: string, code: string, newPassword: string) => { success: boolean; error?: string };
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; code?: string; error?: string }>;
+  recoverPassword: (identifier: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -138,7 +131,7 @@ function buildOAuthUserAndProfile(
       createdAt: new Date().toISOString(),
     };
 
-    const existingEmployers = storageAdapter.getStoredEmployers(INITIAL_EMPLOYERS);
+    const existingEmployers = storageAdapter.getStoredEmployers([]);
     if (!existingEmployers.some((e) => e.userId === newUserId || e.email?.toLowerCase() === email)) {
       storageAdapter.setStoredEmployers([...existingEmployers, employerProfile]);
     }
@@ -175,7 +168,7 @@ function buildOAuthUserAndProfile(
     updatedAt: new Date().toISOString(),
   };
 
-  const existingSeekers = storageAdapter.getStoredJobSeekers(INITIAL_JOB_SEEKERS);
+  const existingSeekers = storageAdapter.getStoredJobSeekers([]);
   if (!existingSeekers.some((s) => s.userId === newUserId || s.email?.toLowerCase() === email)) {
     storageAdapter.setStoredJobSeekers([...existingSeekers, seekerProfile]);
   }
@@ -198,8 +191,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+  const [passwordRecoveryEmail, setPasswordRecoveryEmail] = useState<string>('');
   const usersRef = useRef<User[]>(users);
   usersRef.current = users;
+
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+    setPasswordRecoveryEmail('');
+  }, []);
 
   // Sync users state to storageAdapter
   useEffect(() => {
@@ -221,8 +221,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           const authSub = onSupabaseAuthStateChange(async (event, session) => {
             if (!isMounted) return;
+            if (event === 'PASSWORD_RECOVERY') {
+              setIsPasswordRecovery(true);
+              setPasswordRecoveryEmail(session?.user?.email?.toLowerCase().trim() || '');
+              return;
+            }
             if (event === 'SIGNED_OUT' || !session?.user?.email) {
-              if (event === 'SIGNED_OUT') setCurrentUser(null);
+              if (event === 'SIGNED_OUT') {
+                setCurrentUser(null);
+                setIsPasswordRecovery(false);
+                setPasswordRecoveryEmail('');
+              }
               return;
             }
 
@@ -371,9 +380,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      if (!found && supabaseConfigured) {
+      if (supabaseConfigured) {
         const authRes = await signInWithSupabase(cleanEmail, password);
-        if (authRes.success) {
+        if (!authRes.success) {
+          return { success: false, error: authRes.error || 'Incorrect email or password. Please try again.' };
+        }
+
+        if (!found) {
           const dbUser = await fetchUserByEmail(cleanEmail);
           if (dbUser) {
             found = dbUser;
@@ -389,7 +402,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               avatar: meta.avatar_url,
               isAccountVerified: true,
               createdAt: authRes.user.created_at || new Date().toISOString(),
-              password,
             };
           }
           if (found) {
@@ -402,17 +414,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             });
           }
         }
-      }
 
-      if (!found) {
-        return {
-          success: false,
-          error: 'No account found with this email address. Please create an account first.',
-        };
-      }
+        if (!found) {
+          return {
+            success: false,
+            error: 'No account found with this email address. Please register for an account.',
+          };
+        }
+      } else {
 
-      if (found.password && found.password !== password) {
-        return { success: false, error: 'Incorrect password. Please try again.' };
+        if (!found) {
+          return {
+            success: false,
+            error: 'No account found with this email address. Please register for an account.',
+          };
+        }
+
+        if (!found.password || found.password !== password) {
+          return { success: false, error: 'Incorrect password. Please try again.' };
+        }
       }
 
       const storedSeekers = storageAdapter.getStoredJobSeekers(INITIAL_JOB_SEEKERS);
@@ -442,7 +462,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ? isSeekerProfileCompleted
             : found.role === 'employer'
             ? isEmployerProfileCompleted
-            : true,
+            : found.role === 'admin'
+            ? true
+            : found.isProfileCompleted,
       };
 
       if (authenticatedUser.role === 'job_seeker' && isSeekerProfileCompleted) {
@@ -452,10 +474,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setCurrentUser(authenticatedUser);
-
-      if (supabaseConfigured) {
-        signInWithSupabase(cleanEmail, password).catch(() => {});
-      }
 
       return {
         success: true,
@@ -469,29 +487,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         seekerProfile: matchingSeeker,
         employerProfile: matchingEmployer,
       };
-    },
-    [users]
-  );
-
-  const switchDemoRole = useCallback(
-    (target: 'job_seeker' | 'employer' | 'admin' | string) => {
-      const cleanTarget = (target || '').trim().toLowerCase();
-      const roleMatch = users.find((u) => {
-        if (cleanTarget === 'job_seeker' || cleanTarget === 'seeker') return u.role === 'job_seeker';
-        if (cleanTarget === 'employer') return u.role === 'employer';
-        if (cleanTarget === 'admin') return u.role === 'admin';
-        return u.email.toLowerCase() === cleanTarget || u.id.toLowerCase() === cleanTarget;
-      });
-
-      if (!roleMatch) {
-        return {
-          success: false,
-          error: `No registered ${cleanTarget.replace('_', ' ')} account exists yet. Please register an account first.`,
-        };
-      }
-
-      setCurrentUser(roleMatch);
-      return { success: true, user: roleMatch, role: roleMatch.role };
     },
     [users]
   );
@@ -662,13 +657,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [users]
   );
 
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<{ success: boolean; code?: string; error?: string }> => {
+      const cleanEmail = (email || '').trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        return { success: false, error: 'Please enter a valid registered email.' };
+      }
+
+      if (isSupabaseConfigured()) {
+        return await resetPasswordWithSupabase(cleanEmail);
+      }
+
+      return sendOtp(cleanEmail, 'email');
+    },
+    [sendOtp]
+  );
+
   const recoverPassword = useCallback(
-    (identifier: string, code: string, newPassword: string) => {
+    async (identifier: string, code: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
       if (!newPassword || newPassword.length < 6) {
         return { success: false, error: 'Password must be at least 6 characters.' };
       }
 
       const cleanId = identifier.trim().toLowerCase();
+
+      if (isSupabaseConfigured()) {
+        const res = await updatePasswordWithSupabase(newPassword, {
+          email: cleanId || passwordRecoveryEmail || undefined,
+          token: code.trim() || undefined,
+        });
+        if (!res.success) {
+          return res;
+        }
+
+        setIsPasswordRecovery(false);
+        setPasswordRecoveryEmail('');
+        await signOutWithSupabase().catch(() => {});
+        setCurrentUser(null);
+        return { success: true };
+      }
+
       const user = users.find(
         (u) => u.email.toLowerCase() === cleanId || (u.phone && u.phone.includes(cleanId))
       );
@@ -688,14 +716,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } as User & { password?: string };
 
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
-      if (isSupabaseConfigured()) {
-        const { password: _pw, ...userForDb } = updatedUser;
-        saveRecord(SUPABASE_TABLES.USERS, userForDb).catch(() => {});
-      }
-
       return { success: true };
     },
-    [users, verifyOtp]
+    [users, verifyOtp, passwordRecoveryEmail]
   );
 
   const hasAdminAccount = useMemo(() => {
@@ -796,7 +819,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
 
         createdEmployer = newEmp;
-        const existingEmployers = storageAdapter.getStoredEmployers(INITIAL_EMPLOYERS);
+        const existingEmployers = storageAdapter.getStoredEmployers([]);
         storageAdapter.setStoredEmployers([...existingEmployers, newEmp]);
         profileToSave = newEmp;
         profileTable = SUPABASE_TABLES.EMPLOYERS;
@@ -847,16 +870,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         users,
         isSupabaseConnected,
         isSyncing,
+        isPasswordRecovery,
+        passwordRecoveryEmail,
+        clearPasswordRecovery,
         setCurrentUser,
         setUsers,
         switchUserRole,
-        switchDemoRole,
         loginAs,
         continueWithGoogle,
         logout,
         registerUser,
         sendOtp,
         verifyOtp,
+        requestPasswordReset,
         recoverPassword,
       }}
     >

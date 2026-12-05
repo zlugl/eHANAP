@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS employer_profiles (
     description TEXT,
     website TEXT,
     logo_url TEXT,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'for_compliance', 'rejected', 'suspended')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('incomplete', 'pending_verification', 'pending', 'verified', 'for_compliance', 'rejected', 'suspended')),
     is_profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
     profile_setup_completed_at TIMESTAMPTZ,
     establishment_type TEXT CHECK (establishment_type IN ('local_established', 'new_external')),
@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS employer_profiles (
     bir_2303_no TEXT,
     bir_2303_file TEXT,
     document_url TEXT,
+    documents JSONB DEFAULT '[]'::jsonb,
     submitted_requirements TEXT[] DEFAULT '{}',
     requirements_submitted BOOLEAN DEFAULT FALSE,
     compliance_remarks TEXT,
@@ -208,14 +209,23 @@ CREATE TABLE IF NOT EXISTS job_posts (
     company_verified BOOLEAN NOT NULL DEFAULT FALSE,
     title TEXT NOT NULL,
     category TEXT NOT NULL,
+    sub_category TEXT,
     industry TEXT,
     description TEXT NOT NULL,
     responsibilities TEXT[] DEFAULT '{}',
-    employment_type TEXT NOT NULL CHECK (employment_type IN ('Full-time', 'Part-time', 'Contract', 'Temporary', 'Internship')),
+    employment_type TEXT NOT NULL CHECK (employment_type IN ('Full-time', 'Part-time', 'Contract', 'Contractual / Project-Based', 'Probationary', 'Seasonal', 'Seasonal / Temporary', 'Temporary', 'Internship', 'Internship / OJT', 'Freelance')),
+    work_setup TEXT,
+    work_schedule TEXT,
     work_location TEXT NOT NULL,
     municipality TEXT NOT NULL DEFAULT 'Roxas',
+    barangay TEXT,
     vacancies_count INTEGER NOT NULL DEFAULT 1,
     salary_range TEXT,
+    min_salary NUMERIC(12,2),
+    max_salary NUMERIC(12,2),
+    pay_schedule TEXT,
+    is_salary_negotiable BOOLEAN DEFAULT FALSE,
+    is_urgent BOOLEAN DEFAULT FALSE,
     application_deadline TEXT,
     posted_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending_approval' CHECK (status IN ('active', 'closed', 'pending_approval', 'for_compliance', 'rejected', 'archived')),
@@ -225,15 +235,27 @@ CREATE TABLE IF NOT EXISTS job_posts (
     deployment_location_type TEXT CHECK (deployment_location_type IN ('local', 'out_of_town')),
     lra_event_id TEXT,
     min_educational_attainment TEXT NOT NULL,
+    required_education_level TEXT,
+    accepted_education_levels TEXT[] DEFAULT '{}',
     preferred_degree TEXT NOT NULL,
+    preferred_courses TEXT[] DEFAULT '{}',
+    preferred_tesda_qualifications TEXT[] DEFAULT '{}',
+    any_course_allowed BOOLEAN DEFAULT FALSE,
     degree_importance TEXT DEFAULT 'required' CHECK (degree_importance IN ('required', 'preferred', 'optional')),
+    career_level TEXT,
     required_skills TEXT[] DEFAULT '{}',
     preferred_skills TEXT[] DEFAULT '{}',
     min_experience_years INTEGER DEFAULT 0,
+    open_to_fresh_graduates BOOLEAN DEFAULT FALSE,
     experience_importance TEXT DEFAULT 'required' CHECK (experience_importance IN ('required', 'preferred', 'optional')),
+    required_licenses TEXT[] DEFAULT '{}',
     required_certifications TEXT[] DEFAULT '{}',
+    skills JSONB DEFAULT '[]'::jsonb,
+    evaluated_skills JSONB DEFAULT '[]'::jsonb,
     technical_skills TEXT[] DEFAULT '{}',
     soft_skills TEXT[] DEFAULT '{}',
+    match_weights JSONB,
+    benefits TEXT[] DEFAULT '{}',
     other_qualifications TEXT,
     requirements JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -343,9 +365,10 @@ CREATE TABLE IF NOT EXISTS interviews (
     instructions TEXT,
     contact_person TEXT NOT NULL,
     contact_phone TEXT,
-    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'accepted', 'reschedule_requested', 'declined', 'completed', 'cancelled')),
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'rescheduled', 'accepted', 'reschedule_requested', 'declined', 'completed', 'cancelled')),
     proposed_slots JSONB DEFAULT '[]'::jsonb,
     reschedule_notes TEXT,
+    reminders_sent JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -381,7 +404,7 @@ CREATE TABLE IF NOT EXISTS lra_events (
     total_vacancies INTEGER DEFAULT 0,
     target_applicant_types TEXT[] DEFAULT '{}',
     willingness_to_relocate_required BOOLEAN DEFAULT FALSE,
-    status TEXT NOT NULL DEFAULT 'pending_review' CHECK (status IN ('pending_review', 'scheduled', 'ongoing', 'completed', 'cancelled')),
+    status TEXT NOT NULL DEFAULT 'pending_review' CHECK (status IN ('pending_review', 'approved', 'scheduled', 'ongoing', 'completed', 'cancelled')),
     announcement_published BOOLEAN DEFAULT FALSE,
     registered_applicants_count INTEGER DEFAULT 0,
     hots_count INTEGER DEFAULT 0,
@@ -450,7 +473,7 @@ CREATE TABLE IF NOT EXISTS peso_referral_slips (
     interview_venue TEXT,
     issued_by_officer_name TEXT NOT NULL,
     issued_by_officer_position TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'issued' CHECK (status IN ('issued', 'interview_scheduled', 'hired', 'hired_on_the_spot', 'not_hired', 'expired')),
+    status TEXT NOT NULL DEFAULT 'issued' CHECK (status IN ('issued', 'presented_to_employer', 'interview_scheduled', 'interviewed', 'under_review', 'hired', 'hired_on_the_spot', 'not_hired', 'declined', 'expired')),
     remarks TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -532,6 +555,42 @@ CREATE TABLE IF NOT EXISTS job_alert_subscriptions (
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Idempotent column & constraint alignment for pre-existing deployments
+ALTER TABLE employer_profiles ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS sub_category TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS barangay TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS work_setup TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS work_schedule TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS min_salary NUMERIC(12,2);
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS max_salary NUMERIC(12,2);
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS pay_schedule TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS is_salary_negotiable BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS is_urgent BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS required_education_level TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS accepted_education_levels TEXT[] DEFAULT '{}';
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS preferred_courses TEXT[] DEFAULT '{}';
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS preferred_tesda_qualifications TEXT[] DEFAULT '{}';
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS any_course_allowed BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS career_level TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS open_to_fresh_graduates BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS required_licenses TEXT[] DEFAULT '{}';
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS skills JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS evaluated_skills JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS match_weights JSONB;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS benefits TEXT[] DEFAULT '{}';
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS reminders_sent JSONB DEFAULT '{}'::jsonb;
+
+ALTER TABLE employer_profiles DROP CONSTRAINT IF EXISTS employer_profiles_status_check;
+ALTER TABLE employer_profiles ADD CONSTRAINT employer_profiles_status_check CHECK (status IN ('incomplete', 'pending_verification', 'pending', 'verified', 'for_compliance', 'rejected', 'suspended'));
+ALTER TABLE job_posts DROP CONSTRAINT IF EXISTS job_posts_employment_type_check;
+ALTER TABLE job_posts ADD CONSTRAINT job_posts_employment_type_check CHECK (employment_type IN ('Full-time', 'Part-time', 'Contract', 'Contractual / Project-Based', 'Probationary', 'Seasonal', 'Seasonal / Temporary', 'Temporary', 'Internship', 'Internship / OJT', 'Freelance'));
+ALTER TABLE interviews DROP CONSTRAINT IF EXISTS interviews_status_check;
+ALTER TABLE interviews ADD CONSTRAINT interviews_status_check CHECK (status IN ('scheduled', 'rescheduled', 'accepted', 'reschedule_requested', 'declined', 'completed', 'cancelled'));
+ALTER TABLE lra_events DROP CONSTRAINT IF EXISTS lra_events_status_check;
+ALTER TABLE lra_events ADD CONSTRAINT lra_events_status_check CHECK (status IN ('pending_review', 'approved', 'scheduled', 'ongoing', 'completed', 'cancelled'));
+ALTER TABLE peso_referral_slips DROP CONSTRAINT IF EXISTS peso_referral_slips_status_check;
+ALTER TABLE peso_referral_slips ADD CONSTRAINT peso_referral_slips_status_check CHECK (status IN ('issued', 'presented_to_employer', 'interview_scheduled', 'interviewed', 'under_review', 'hired', 'hired_on_the_spot', 'not_hired', 'declined', 'expired'));
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) HELPERS & POLICIES
@@ -682,7 +741,7 @@ CREATE POLICY "Employers insert own pending or admin" ON employer_profiles
         OR (
             auth.uid() IS NOT NULL
             AND user_id = public.current_app_user_id()
-            AND status = 'pending'
+            AND status IN ('incomplete', 'pending_verification', 'pending')
         )
     );
 CREATE POLICY "Employers update own non-status or admin" ON employer_profiles
@@ -695,8 +754,11 @@ CREATE POLICY "Employers update own non-status or admin" ON employer_profiles
             auth.uid() IS NOT NULL
             AND user_id = public.current_app_user_id()
             AND (
-                status = COALESCE(public.get_employer_status(id), 'pending')
-                OR (public.get_employer_status(id) = 'for_compliance' AND status = 'pending')
+                status = COALESCE(public.get_employer_status(id), 'incomplete')
+                OR (
+                    COALESCE(public.get_employer_status(id), 'incomplete') IN ('incomplete', 'pending_verification', 'pending', 'for_compliance')
+                    AND status IN ('incomplete', 'pending_verification', 'pending')
+                )
             )
         )
     );
@@ -731,6 +793,7 @@ CREATE POLICY "Seekers delete admin only" ON seeker_profiles
 
 DROP POLICY IF EXISTS "Public read access to active job posts" ON job_posts;
 DROP POLICY IF EXISTS "Job posts insert employer pending or admin" ON job_posts;
+DROP POLICY IF EXISTS "Job posts insert verified employer or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts update employer non-approve or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts delete employer own or admin" ON job_posts;
 CREATE POLICY "Public read access to active job posts" ON job_posts
@@ -742,13 +805,19 @@ CREATE POLICY "Public read access to active job posts" ON job_posts
             AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
         )
     );
-CREATE POLICY "Job posts insert employer pending or admin" ON job_posts
+CREATE POLICY "Job posts insert verified employer or admin" ON job_posts
     FOR INSERT WITH CHECK (
         public.is_peso_admin()
         OR (
             auth.uid() IS NOT NULL
-            AND status = 'pending_approval'
             AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+            AND (
+                status = 'pending_approval'
+                OR (
+                    status = 'active'
+                    AND public.get_employer_status(employer_id) = 'verified'
+                )
+            )
         )
     );
 CREATE POLICY "Job posts update employer non-approve or admin" ON job_posts

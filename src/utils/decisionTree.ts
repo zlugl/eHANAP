@@ -39,13 +39,15 @@ function getEducationRank(label: string | undefined, fallback: number): number {
   const norm = normalize(label);
   const exactKey = Object.keys(EDUCATION_LEVELS).find(k => normalize(k) === norm);
   if (exactKey) return EDUCATION_LEVELS[exactKey];
+  if (norm.includes('no formal') || norm.includes('open to all')) return 0;
   if (norm.includes('doctor') || norm.includes('phd')) return 7;
   if (norm.includes('master') || norm.includes('mba')) return 6;
   if (norm.includes('postgraduate')) return 5;
   if (norm.includes('bachelor') || norm.includes('college graduate')) return 4;
-  if (norm.includes('associate') || norm.includes('undergrad') || norm.includes('college level')) return 3;
-  if (norm.includes('tvet') || norm.includes('vocational') || norm.includes('tesda')) return 2;
-  if (norm.includes('high school') || norm.includes('senior high') || norm.includes('out-of-school') || norm.includes('osy')) return 1;
+  if (norm.includes('associate') || norm.includes('undergrad') || norm.includes('college level')) return 3.5;
+  if (norm.includes('tvet') || norm.includes('vocational') || norm.includes('tesda')) return 3;
+  if (norm.includes('senior high')) return 2;
+  if (norm.includes('high school') || norm.includes('junior high') || norm.includes('out-of-school') || norm.includes('osy')) return 1;
   return fallback;
 }
 
@@ -61,10 +63,10 @@ function containsDegreeToken(text: string, token: string): boolean {
  * Common Philippine Course & Degree Abbreviation Synonym Groups
  */
 const COURSE_SYNONYM_GROUPS: string[][] = [
-  ['bscs', 'bs computer science', 'bachelor of science in computer science', 'computer science', 'comsci'],
-  ['bsit', 'bs information technology', 'bachelor of science in information technology', 'information technology'],
-  ['bscpe', 'bs computer engineering', 'bachelor of science in computer engineering', 'computer engineering', 'cpe'],
-  ['bsis', 'bs information systems', 'bachelor of science in information systems', 'information systems'],
+  ['bscs', 'bs cs', 'bs computer science', 'bachelor of science in computer science', 'computer science', 'comsci'],
+  ['bsit', 'bs it', 'bs information technology', 'bachelor of science in information technology', 'information technology'],
+  ['bscpe', 'bs cpe', 'bs computer engineering', 'bachelor of science in computer engineering', 'computer engineering', 'cpe'],
+  ['bsis', 'bs is', 'bs information systems', 'bachelor of science in information systems', 'information systems'],
   ['bshm', 'bs hospitality management', 'bachelor of science in hospitality management', 'hospitality management', 'bshrm', 'hotel and restaurant management', 'hrm'],
   ['bstm', 'bs tourism management', 'bachelor of science in tourism management', 'tourism management', 'bs tourism', 'tourism'],
   ['bsa', 'bs accountancy', 'bachelor of science in accountancy', 'accountancy', 'accounting', 'bsais', 'accounting information system'],
@@ -86,7 +88,7 @@ const COURSE_SYNONYM_GROUPS: string[][] = [
  * Broad Related Field Clusters
  */
 const RELATED_FIELD_CLUSTERS: string[][] = [
-  ['computer science', 'information technology', 'software engineering', 'computer engineering', 'information systems', 'computer systems', 'bscs', 'bsit', 'bscpe', 'bsis'],
+  ['computer science', 'information technology', 'software engineering', 'computer engineering', 'information systems', 'computer systems', 'bscs', 'bs cs', 'bsit', 'bs it', 'bscpe', 'bs cpe', 'bsis', 'bs is'],
   ['accountancy', 'business administration', 'finance', 'management', 'marketing', 'entrepreneurship', 'economics', 'bookkeeping', 'office administration', 'bsa', 'bsba'],
   ['tourism', 'hospitality management', 'hotel and restaurant management', 'hrm', 'cookery', 'food and beverage', 'culinary', 'bshm', 'bstm'],
   ['agriculture', 'agribusiness', 'agronomy', 'crop science', 'agricultural engineering', 'forestry', 'fisheries'],
@@ -202,8 +204,8 @@ function evaluateMultiCourseAlignment(
     const normTarget = normalize(targetCourse);
     const isRelated = RELATED_FIELD_CLUSTERS.some(
       cluster =>
-        cluster.some(kw => combinedCandidateText.includes(kw)) &&
-        cluster.some(kw => normTarget.includes(kw))
+        cluster.some(kw => containsDegreeToken(combinedCandidateText, kw)) &&
+        cluster.some(kw => containsDegreeToken(normTarget, kw))
     );
     if (isRelated) {
       return {
