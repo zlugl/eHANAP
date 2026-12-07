@@ -305,7 +305,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                           src={seeker.profilePicture}
                           alt={seeker.firstName}
                           className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                        />
+                        loading="lazy" decoding="async"/>
                       ) : (
                         <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                       )}
@@ -449,7 +449,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                           src={emp.logoUrl}
                           alt={emp.companyName}
                           className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                        />
+                        loading="lazy" decoding="async"/>
                       ) : (
                         <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                       )}

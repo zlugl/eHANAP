@@ -870,7 +870,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             src={emp.logoUrl}
                             alt={emp.companyName}
                             className="w-10 h-10 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                          />
+                          loading="lazy" decoding="async"/>
                         ) : (
                           <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                         )}

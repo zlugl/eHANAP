@@ -6,14 +6,18 @@ import { JobMatchToastContainer } from './components/JobMatchToastContainer';
 import { JobSubscriptionModal } from './components/JobSubscriptionModal';
 import { RouteLoadingFallback } from './components/RouteLoadingFallback';
 
-// Public Views (Eagerly Loaded for Immediate Guest LCP)
+// Public Views (LandingPage eagerly loaded for immediate LCP; secondary views code-split)
 import { LandingPage } from './views/LandingPage';
-import { JobSearchPage } from './views/JobSearchPage';
-import { JobDetailPage } from './views/JobDetailPage';
-import { EmployerSearchPage } from './views/EmployerSearchPage';
-import { AuthModal } from './views/AuthModal';
+
+const JobSearchPage = lazy(() => import('./views/JobSearchPage').then(m => ({ default: m.JobSearchPage })));
+const JobDetailPage = lazy(() => import('./views/JobDetailPage').then(m => ({ default: m.JobDetailPage })));
+const EmployerSearchPage = lazy(() => import('./views/EmployerSearchPage').then(m => ({ default: m.EmployerSearchPage })));
+const AuthModal = lazy(() => import('./views/AuthModal').then(m => ({ default: m.AuthModal })));
 
 const PublicProfilePage = lazy(() => import('./views/PublicProfilePage').then(m => ({ default: m.PublicProfilePage })));
+const PrivacyPolicyPage = lazy(() => import('./views/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
+const TermsOfUsePage = lazy(() => import('./views/TermsOfUsePage').then(m => ({ default: m.TermsOfUsePage })));
+const NotFoundPage = lazy(() => import('./views/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 // Seeker Views (Code-Split / Lazy Loaded)
 const SeekerDashboard = lazy(() => import('./views/seeker/SeekerDashboard').then(m => ({ default: m.SeekerDashboard })));
@@ -56,24 +60,149 @@ import { motion, AnimatePresence } from 'motion/react';
 // Color UI Design System Modals & Device Frame
 import { MobileDeviceShell } from './components/MobileDeviceShell';
 import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
+import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
+
+const KNOWN_VIEWS = new Set([
+  'landing',
+  'jobs',
+  'job-detail',
+  'employers',
+  'public-profile',
+  'privacy-policy',
+  'terms-of-use',
+  'not-found',
+  'seeker-dashboard',
+  'seeker-applications',
+  'seeker-interviews',
+  'seeker-profile-setup',
+  'seeker-profile',
+  'employer-dashboard',
+  'employer-jobs',
+  'employer-applicants',
+  'employer-interviews',
+  'employer-analytics',
+  'employer-profile-setup',
+  'employer-profile',
+  'admin-dashboard',
+  'admin-jobs',
+  'admin-users',
+  'admin-verifications',
+  'admin-reports',
+  'admin-audit-logs',
+  'admin-job-matching',
+  'admin-lra',
+]);
+
+const ROUTE_META: Record<string, { title: string; description: string }> = {
+  landing: {
+    title: 'eHANAP — Roxas PESO Local Employment System',
+    description: 'Municipal employment matched by verified credentials for job seekers and accredited employers in Roxas, Oriental Mindoro.',
+  },
+  jobs: {
+    title: 'Local Job Vacancies | eHANAP PESO Roxas',
+    description: 'Browse PESO-verified local job vacancies across all 20 barangays of Roxas, Oriental Mindoro.',
+  },
+  'job-detail': {
+    title: 'Job Vacancy Details | eHANAP PESO Roxas',
+    description: 'Review job requirements, salary details, and Decision Tree compatibility on eHANAP.',
+  },
+  employers: {
+    title: 'Accredited Employers | eHANAP PESO Roxas',
+    description: 'Explore PESO-accredited local and regional employers hiring in Roxas, Oriental Mindoro.',
+  },
+  'public-profile': {
+    title: 'Public Profile | eHANAP PESO Roxas',
+    description: 'View verified job seeker or accredited employer public profile on eHANAP.',
+  },
+  'privacy-policy': {
+    title: 'Privacy Policy (RA 10173) | eHANAP PESO Roxas',
+    description: 'Learn how PESO Roxas collects, protects, and manages personal data under the Philippine Data Privacy Act of 2012.',
+  },
+  'terms-of-use': {
+    title: 'Terms of Use | eHANAP PESO Roxas',
+    description: 'Terms and conditions governing the free municipal public employment matching platform operated by PESO Roxas.',
+  },
+  'not-found': {
+    title: '404 Page Not Found | eHANAP PESO Roxas',
+    description: 'The requested page could not be found on eHANAP.',
+  },
+  'seeker-dashboard': {
+    title: 'Job Seeker Dashboard | eHANAP PESO Roxas',
+    description: 'View matched vacancies, active applications, and upcoming interviews on eHANAP.',
+  },
+  'seeker-applications': {
+    title: 'Application Status Tracker | eHANAP PESO Roxas',
+    description: 'Track your job applications stage by stage with live employer updates.',
+  },
+  'seeker-interviews': {
+    title: 'My Interviews | eHANAP PESO Roxas',
+    description: 'Manage your upcoming interview schedules and responses on eHANAP.',
+  },
+  'seeker-profile': {
+    title: 'Seeker Profile Hub | eHANAP PESO Roxas',
+    description: 'Manage your job seeker profile, resumes, skills, and cloud sync settings.',
+  },
+  'employer-dashboard': {
+    title: 'Employer Portal | eHANAP PESO Roxas',
+    description: 'Manage vacancies, ranked candidates, and interviews on eHANAP.',
+  },
+  'employer-jobs': {
+    title: 'Manage Job Postings | eHANAP PESO Roxas',
+    description: 'Create and monitor your PESO-verified job postings in Roxas.',
+  },
+  'employer-applicants': {
+    title: 'Applicant Pipeline | eHANAP PESO Roxas',
+    description: 'Review ranked applicants, update application stages, and schedule interviews.',
+  },
+  'employer-interviews': {
+    title: 'Employer Interviews | eHANAP PESO Roxas',
+    description: 'Coordinate scheduled candidate interviews on eHANAP.',
+  },
+  'employer-profile': {
+    title: 'Employer Profile Hub | eHANAP PESO Roxas',
+    description: 'Manage company details, PESO verification documents, and cloud sync.',
+  },
+  'admin-dashboard': {
+    title: 'PESO Admin Oversight | eHANAP PESO Roxas',
+    description: 'Municipal labor market monitoring, employer accreditation, and referral slip facilitation.',
+  },
+};
+
+function resolveInitialRouteFromPath(pathname: string): { view: string; params: Record<string, any> } {
+  const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (normalized === '/' || normalized === '/index.html') return { view: 'landing', params: {} };
+  if (normalized === '/jobs') return { view: 'jobs', params: {} };
+  if (normalized === '/employers') return { view: 'employers', params: {} };
+  if (normalized === '/privacy' || normalized === '/privacy-policy') return { view: 'privacy-policy', params: {} };
+  if (normalized === '/terms' || normalized === '/terms-of-use') return { view: 'terms-of-use', params: {} };
+  const profileMatch = normalized.match(/^\/profile\/([^/]+)$/i);
+  if (profileMatch?.[1]) {
+    return { view: 'public-profile', params: { userId: decodeURIComponent(profileMatch[1]) } };
+  }
+  return { view: 'not-found', params: { attemptedPath: normalized } };
+}
+
+function getPathForView(view: string, params?: any): string | null {
+  if (view === 'landing') return '/';
+  if (view === 'jobs') return '/jobs';
+  if (view === 'employers') return '/employers';
+  if (view === 'privacy-policy') return '/privacy-policy';
+  if (view === 'terms-of-use') return '/terms-of-use';
+  if (view === 'public-profile') {
+    const slugId = params?.userId || params?.seekerId || params?.employerId || '';
+    return slugId ? `/profile/${encodeURIComponent(slugId)}` : null;
+  }
+  return null;
+}
 
 function AppContent() {
   const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, isPasswordRecovery, showToast } = useApp();
-  const [currentView, setCurrentView] = useState<string>(() => {
-    if (typeof window !== 'undefined' && /^\/profile\/[^/]+/i.test(window.location.pathname)) {
-      return 'public-profile';
-    }
-    return 'landing';
-  });
-  const [viewParams, setViewParams] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      const m = window.location.pathname.match(/^\/profile\/([^/]+)/i);
-      if (m && m[1]) {
-        return { userId: decodeURIComponent(m[1]) };
-      }
-    }
-    return {};
-  });
+  const initialRoute = React.useMemo(
+    () => (typeof window !== 'undefined' ? resolveInitialRouteFromPath(window.location.pathname) : { view: 'landing', params: {} }),
+    []
+  );
+  const [currentView, setCurrentView] = useState<string>(initialRoute.view);
+  const [viewParams, setViewParams] = useState<any>(initialRoute.params);
   const [navHistory, setNavHistory] = useState<Array<{ view: string; params?: any }>>([]);
   
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -93,6 +222,29 @@ function AppContent() {
       setAuthModalOpen(true);
     }
   }, [isPasswordRecovery]);
+
+  // Dynamic page <title> and <meta name="description"> per active view
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const meta = ROUTE_META[currentView] || ROUTE_META.landing;
+    document.title = meta.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute('content', meta.description);
+    }
+  }, [currentView]);
+
+  // Handle browser back/forward navigation across URL-synced routes
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const resolved = resolveInitialRouteFromPath(window.location.pathname);
+      setCurrentView(resolved.view);
+      setViewParams(resolved.params);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const handleNavigate = (view: string, params?: any) => {
     let cleanView = (view || '').trim().replace(/^\/+|\/+$/g, '').replace(/\//g, '-');
@@ -122,7 +274,9 @@ function AppContent() {
       'reports': currentUser?.role === 'employer' ? 'employer-analytics' : 'admin-reports',
       'audit-logs': 'admin-audit-logs',
       'job-matching': 'admin-job-matching',
-      'lra': 'admin-lra'
+      'lra': 'admin-lra',
+      'privacy': 'privacy-policy',
+      'terms': 'terms-of-use',
     };
     if (cleanView.startsWith('profile-')) {
       const extractedId = cleanView.slice('profile-'.length);
@@ -194,12 +348,10 @@ function AppContent() {
     setCurrentView(nextView);
     setViewParams(params || {});
     if (typeof window !== 'undefined') {
-      if (nextView === 'public-profile') {
-        const slugId = params?.userId || params?.seekerId || params?.employerId || '';
-        if (slugId) {
-          window.history.pushState({ view: nextView, params }, '', `/profile/${encodeURIComponent(slugId)}`);
-        }
-      } else if (window.location.pathname.startsWith('/profile/')) {
+      const nextPath = getPathForView(nextView, params);
+      if (nextPath && window.location.pathname !== nextPath) {
+        window.history.pushState({ view: nextView, params }, '', nextPath);
+      } else if (!nextPath && window.location.pathname !== '/') {
         window.history.pushState({ view: nextView, params }, '', '/');
       }
     }
@@ -416,6 +568,22 @@ function AppContent() {
                 />
               )}
 
+              {currentView === 'privacy-policy' && (
+                <PrivacyPolicyPage onNavigate={handleNavigate} onGoBack={handleGoBack} />
+              )}
+
+              {currentView === 'terms-of-use' && (
+                <TermsOfUsePage onNavigate={handleNavigate} onGoBack={handleGoBack} />
+              )}
+
+              {(currentView === 'not-found' || !KNOWN_VIEWS.has(currentView)) && (
+                <NotFoundPage
+                  attemptedPath={viewParams?.attemptedPath}
+                  onNavigate={handleNavigate}
+                  onGoBack={navHistory.length > 0 ? handleGoBack : undefined}
+                />
+              )}
+
               {/* Seeker Views */}
               {currentView === 'seeker-dashboard' && (
                 <SeekerDashboard 
@@ -541,54 +709,62 @@ function AppContent() {
         </Suspense>
       )}
 
-      <AuthModal
-        isOpen={authModalOpen}
-        initialMode={authMode}
-        initialRole={authRole}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccessRole={(role, loggedInUser, isCompletedArg) => {
-          if (role === 'job_seeker') {
-            const userEmail = loggedInUser?.email?.toLowerCase() || '';
-            const userId = loggedInUser?.id || '';
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            initialMode={authMode}
+            initialRole={authRole}
+            onClose={() => setAuthModalOpen(false)}
+            onNavigate={(view, params) => {
+              setAuthModalOpen(false);
+              handleNavigate(view, params);
+            }}
+            onSuccessRole={(role, loggedInUser, isCompletedArg) => {
+              if (role === 'job_seeker') {
+                const userEmail = loggedInUser?.email?.toLowerCase() || '';
+                const userId = loggedInUser?.id || '';
 
-            const matchingSeeker = jobSeekers.find(s =>
-              (userId && s.userId === userId) ||
-              (userId && s.id === userId) ||
-              (userEmail && s.email && s.email.toLowerCase() === userEmail)
-            );
+                const matchingSeeker = jobSeekers.find(s =>
+                  (userId && s.userId === userId) ||
+                  (userId && s.id === userId) ||
+                  (userEmail && s.email && s.email.toLowerCase() === userEmail)
+                );
 
-            const isCompleted = isCompletedArg === false ? false : Boolean(
-              isCompletedArg === true || isSeekerProfileComplete(loggedInUser, matchingSeeker)
-            );
+                const isCompleted = isCompletedArg === false ? false : Boolean(
+                  isCompletedArg === true || isSeekerProfileComplete(loggedInUser, matchingSeeker)
+                );
 
-            if (isCompleted) {
-              handleNavigate('seeker-dashboard');
-            } else {
-              handleNavigate('seeker-profile-setup');
-            }
-          } else if (role === 'employer') {
-            const userEmail = loggedInUser?.email?.toLowerCase() || '';
-            const userId = loggedInUser?.id || '';
-            const matchingEmployer = employers.find(e =>
-              (userId && e.userId === userId) ||
-              (userId && e.id === userId) ||
-              (userEmail && e.email && e.email.toLowerCase() === userEmail)
-            );
-            const isCompleted = isCompletedArg === false ? false : Boolean(
-              isCompletedArg === true || isEmployerProfileComplete(loggedInUser, matchingEmployer)
-            );
-            if (isCompleted) {
-              handleNavigate('employer-dashboard');
-            } else {
-              handleNavigate('employer-profile-setup');
-            }
-          } else if (role === 'admin') {
-            handleNavigate('admin-dashboard');
-          } else {
-            handleNavigate('landing');
-          }
-        }}
-      />
+                if (isCompleted) {
+                  handleNavigate('seeker-dashboard');
+                } else {
+                  handleNavigate('seeker-profile-setup');
+                }
+              } else if (role === 'employer') {
+                const userEmail = loggedInUser?.email?.toLowerCase() || '';
+                const userId = loggedInUser?.id || '';
+                const matchingEmployer = employers.find(e =>
+                  (userId && e.userId === userId) ||
+                  (userId && e.id === userId) ||
+                  (userEmail && e.email && e.email.toLowerCase() === userEmail)
+                );
+                const isCompleted = isCompletedArg === false ? false : Boolean(
+                  isCompletedArg === true || isEmployerProfileComplete(loggedInUser, matchingEmployer)
+                );
+                if (isCompleted) {
+                  handleNavigate('employer-dashboard');
+                } else {
+                  handleNavigate('employer-profile-setup');
+                }
+              } else if (role === 'admin') {
+                handleNavigate('admin-dashboard');
+              } else {
+                handleNavigate('landing');
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
       <JobSubscriptionModal
         isOpen={isSubscriptionModalOpen}
@@ -598,6 +774,9 @@ function AppContent() {
 
       {/* Toast Notification Container */}
       <JobMatchToastContainer onNavigate={handleNavigate} />
+
+      {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
+      <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
 
       {/* Footer */}
       <Footer onNavigate={handleNavigate} />

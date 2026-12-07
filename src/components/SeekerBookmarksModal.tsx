@@ -89,7 +89,7 @@ export const SeekerBookmarksModal: React.FC<SeekerBookmarksModalProps> = ({
                       <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0">
                           {job.companyLogo ? (
-                            <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" />
+                            <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                           ) : null}
                         </div>
                         <div>
@@ -169,7 +169,7 @@ export const SeekerBookmarksModal: React.FC<SeekerBookmarksModalProps> = ({
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-left flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0">
                   {jobToRemove.companyLogo ? (
-                    <img src={jobToRemove.companyLogo} alt={jobToRemove.companyName} className="w-full h-full object-cover" />
+                    <img src={jobToRemove.companyLogo} alt={jobToRemove.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                   ) : null}
                 </div>
                 <div className="min-w-0">

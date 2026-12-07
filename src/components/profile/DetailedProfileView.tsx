@@ -187,7 +187,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                       src={photoUrl}
                       alt={fullName || 'Profile Photo'}
                       className="w-full h-full object-cover"
-                    />
+                    loading="lazy" decoding="async"/>
                   ) : null}
                 </div>
 
@@ -239,7 +239,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                       {summary}
                     </p>
                   ) : (
-                    <p className="text-xs text-[#9CA3AF]">
+                    <p className="text-xs text-[#525866]">
                       {isOwner
                         ? 'No professional summary added yet. Tap Edit Info to add one.'
                         : 'No professional summary provided.'}
@@ -264,7 +264,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#9CA3AF]">
+                    <p className="text-xs text-[#525866]">
                       {isOwner
                         ? 'No skills added yet. Tap Edit Info to list your skills.'
                         : 'No skills listed.'}
@@ -527,7 +527,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                     src={logoUrl}
                     alt={companyName || 'Company Logo'}
                     className="w-full h-full object-cover"
-                  />
+                  loading="lazy" decoding="async"/>
                 ) : null}
               </div>
 
@@ -584,7 +584,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                     {overview}
                   </p>
                 ) : (
-                  <p className="text-xs text-[#9CA3AF]">
+                  <p className="text-xs text-[#525866]">
                     {isOwner
                       ? 'No company overview added yet. Tap Edit Info to describe your organization.'
                       : 'No company overview provided.'}
@@ -672,7 +672,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                       </p>
                     )}
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#111111] shrink-0 transition-colors" />
+                  <ChevronRight className="w-4 h-4 text-[#525866] group-hover:text-[#111111] shrink-0 transition-colors" />
                 </button>
               ))}
             </div>

@@ -238,7 +238,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                     alt="Municipality of Roxas Municipal Hall, Oriental Mindoro"
                     className="w-full h-48 object-cover"
                     loading="lazy"
-                  />
+                   decoding="async"/>
                 </div>
                 <figcaption className="p-3 text-xs text-[var(--color-muted)] border-t border-[var(--color-rule)] flex items-center justify-between">
                   <span>Roxas Municipal Hall</span>

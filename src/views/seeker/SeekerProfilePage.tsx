@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, FileText, Eye, Sparkles } from 'lucide-react';
+import { User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { isSeekerProfileComplete } from '../../utils/routeGuards';
 import { evaluateResumeForAts } from '../../utils/atsEngine';
@@ -214,6 +214,15 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
           photoUrl={photoUrl}
           onOpenDetailedProfile={() => setProfileView('detail')}
           onNavigateInterviews={() => onNavigate?.('seeker-interviews')}
+          onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
+          onOpenPreviewResume={() => setIsPDFModalOpen(true)}
+          onOpenAtsCheck={() =>
+            currentSeekerProfile.resumes?.length
+              ? handleOpenAtsAudit(currentSeekerProfile.resumes[0])
+              : setIsUploadModalOpen(true)
+          }
+          onNavigateTerms={() => onNavigate?.('terms-of-use')}
+          onNavigatePrivacy={() => onNavigate?.('privacy-policy')}
           onLogout={() => {
             logout();
             onNavigate?.('landing');
@@ -241,43 +250,6 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
           }}
           onUploadResume={() => setIsUploadModalOpen(true)}
           onViewResume={handleOpenAtsAudit}
-          extraOwnerSections={
-            <section className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-5 sm:p-6 space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                Resume Tools
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsResumeBuilderOpen(true)}
-                  className="px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <FileText className="w-4 h-4 text-[#6B7280]" />
-                  <span>Resume Builder</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsPDFModalOpen(true)}
-                  className="px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Eye className="w-4 h-4 text-[#6B7280]" />
-                  <span>Preview Resume</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    currentSeekerProfile.resumes?.length
-                      ? handleOpenAtsAudit(currentSeekerProfile.resumes[0])
-                      : setIsUploadModalOpen(true)
-                  }
-                  className="px-4 py-3 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4 text-[#6B7280]" />
-                  <span>ATS Resume Check</span>
-                </button>
-              </div>
-            </section>
-          }
         />
       )}
 

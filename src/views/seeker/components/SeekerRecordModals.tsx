@@ -503,7 +503,7 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                   src={imageUrl}
                   alt="Certificate Proof"
                   className="w-16 h-16 object-cover rounded-xl border border-amber-300 shrink-0"
-                />
+                loading="lazy" decoding="async"/>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">{imageFileName || 'Certificate Attached'}</p>
                   <button

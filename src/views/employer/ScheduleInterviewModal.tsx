@@ -271,7 +271,7 @@ export const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({
                     src={seeker.profilePicture}
                     alt={seekerDisplayName}
                     className="w-8 h-8 rounded-xl object-cover"
-                  />
+                  loading="lazy" decoding="async"/>
                 ) : (
                   <div className="w-8 h-8 rounded-xl bg-white border border-indigo-200 shrink-0" />
                 )}

@@ -300,7 +300,7 @@ Available upon request from PESO Oriental Mindoro.
                 src={seeker.profilePicture}
                 alt={seeker.firstName}
                 className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-slate-200 shadow-xs"
-              />
+              loading="lazy" decoding="async"/>
             ) : (
               <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300" />
             )}
@@ -490,7 +490,7 @@ Available upon request from PESO Oriental Mindoro.
                 src={seeker.profilePicture}
                 alt={seeker.firstName}
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover"
-              />
+              loading="lazy" decoding="async"/>
             ) : (
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-slate-900 border border-slate-700" />
             )}
@@ -692,7 +692,7 @@ Available upon request from PESO Oriental Mindoro.
                 src={seeker.profilePicture}
                 alt={seeker.firstName}
                 className="w-24 h-24 border-2 border-slate-900 object-cover"
-              />
+              loading="lazy" decoding="async"/>
             ) : (
               <div className="w-24 h-24 border-2 border-dashed border-slate-400 flex flex-col items-center justify-center p-1 text-center bg-slate-50">
                 <span className="text-[9px] font-sans font-bold uppercase text-slate-500">2x2 ID Photo</span>
@@ -721,35 +721,37 @@ Available upon request from PESO Oriental Mindoro.
         <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
           II. EDUCATIONAL BACKGROUND
         </div>
-        <table className="w-full border-collapse border border-slate-900 text-[10px]">
-          <thead>
-            <tr className="bg-slate-50 font-sans font-bold">
-              <th className="border border-slate-900 p-1 text-left">Level</th>
-              <th className="border border-slate-900 p-1 text-left">Name of School / Institution</th>
-              <th className="border border-slate-900 p-1 text-left">Degree / Course Earned</th>
-              <th className="border border-slate-900 p-1 text-center w-20">Year Graduated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(seeker.education && seeker.education.length > 0) ? (
-              seeker.education.map((edu, idx) => (
-                <tr key={edu.id || idx}>
-                  <td className="border border-slate-900 p-1 font-semibold">{idx === 0 ? 'Tertiary' : 'Vocational'}</td>
-                  <td className="border border-slate-900 p-1">{edu.school}</td>
-                  <td className="border border-slate-900 p-1 font-bold">{edu.degreeCourse} {edu.honors ? `(${edu.honors})` : ''}</td>
-                  <td className="border border-slate-900 p-1 text-center">{edu.yearGraduated}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="border border-slate-900 p-1 font-semibold">College</td>
-                <td className="border border-slate-900 p-1">Provincial University / College</td>
-                <td className="border border-slate-900 p-1 font-bold">{seeker.primaryDegree}</td>
-                <td className="border border-slate-900 p-1 text-center">Completed</td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-50 font-sans font-bold">
+                <th className="border border-slate-900 p-1 text-left">Level</th>
+                <th className="border border-slate-900 p-1 text-left">Name of School / Institution</th>
+                <th className="border border-slate-900 p-1 text-left">Degree / Course Earned</th>
+                <th className="border border-slate-900 p-1 text-center w-20">Year Graduated</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(seeker.education && seeker.education.length > 0) ? (
+                seeker.education.map((edu, idx) => (
+                  <tr key={edu.id || idx}>
+                    <td className="border border-slate-900 p-1 font-semibold">{idx === 0 ? 'Tertiary' : 'Vocational'}</td>
+                    <td className="border border-slate-900 p-1">{edu.school}</td>
+                    <td className="border border-slate-900 p-1 font-bold">{edu.degreeCourse} {edu.honors ? `(${edu.honors})` : ''}</td>
+                    <td className="border border-slate-900 p-1 text-center">{edu.yearGraduated}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="border border-slate-900 p-1 font-semibold">College</td>
+                  <td className="border border-slate-900 p-1">Provincial University / College</td>
+                  <td className="border border-slate-900 p-1 font-bold">{seeker.primaryDegree}</td>
+                  <td className="border border-slate-900 p-1 text-center">Completed</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* III. Work Experience Table */}
@@ -757,34 +759,36 @@ Available upon request from PESO Oriental Mindoro.
         <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
           III. RECORD OF EMPLOYMENT & WORK EXPERIENCE
         </div>
-        <table className="w-full border-collapse border border-slate-900 text-[10px]">
-          <thead>
-            <tr className="bg-slate-50 font-sans font-bold">
-              <th className="border border-slate-900 p-1 text-left w-28">Inclusive Dates</th>
-              <th className="border border-slate-900 p-1 text-left">Position Title</th>
-              <th className="border border-slate-900 p-1 text-left">Department / Agency / Office</th>
-              <th className="border border-slate-900 p-1 text-left">Status of Appointment</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(seeker.workExperience && seeker.workExperience.length > 0) ? (
-              seeker.workExperience.map((exp, idx) => (
-                <tr key={exp.id || idx}>
-                  <td className="border border-slate-900 p-1 font-sans">{exp.startDate} – {exp.isCurrent ? 'Present' : exp.endDate}</td>
-                  <td className="border border-slate-900 p-1 font-bold">{exp.position}</td>
-                  <td className="border border-slate-900 p-1">{exp.company}</td>
-                  <td className="border border-slate-900 p-1 font-sans">{exp.isCurrent ? 'Active Employee' : 'Permanent / Regular'}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="border border-slate-900 p-1 text-center font-sans italic" colSpan={4}>
-                  No prior formal employment history recorded. Candidate registered for PESO job matching.
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse border border-slate-900 text-[10px]">
+            <thead>
+              <tr className="bg-slate-50 font-sans font-bold">
+                <th className="border border-slate-900 p-1 text-left w-28">Inclusive Dates</th>
+                <th className="border border-slate-900 p-1 text-left">Position Title</th>
+                <th className="border border-slate-900 p-1 text-left">Department / Agency / Office</th>
+                <th className="border border-slate-900 p-1 text-left">Status of Appointment</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(seeker.workExperience && seeker.workExperience.length > 0) ? (
+                seeker.workExperience.map((exp, idx) => (
+                  <tr key={exp.id || idx}>
+                    <td className="border border-slate-900 p-1 font-sans">{exp.startDate} – {exp.isCurrent ? 'Present' : exp.endDate}</td>
+                    <td className="border border-slate-900 p-1 font-bold">{exp.position}</td>
+                    <td className="border border-slate-900 p-1">{exp.company}</td>
+                    <td className="border border-slate-900 p-1 font-sans">{exp.isCurrent ? 'Active Employee' : 'Permanent / Regular'}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="border border-slate-900 p-1 text-center font-sans italic" colSpan={4}>
+                    No prior formal employment history recorded. Candidate registered for PESO job matching.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* IV. Skills & Certifications */}
@@ -876,7 +880,7 @@ Available upon request from PESO Oriental Mindoro.
               src={seeker.profilePicture}
               alt={seeker.firstName}
               className="w-20 h-20 rounded-2xl object-cover ring-2 ring-slate-200 mb-2"
-            />
+            loading="lazy" decoding="async"/>
           ) : (
             <div className="w-16 h-16 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 mb-2" />
           )}

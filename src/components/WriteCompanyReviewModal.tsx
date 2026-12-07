@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { motion } from 'motion/react';
 import { X, Star, Camera, Upload, Check } from 'lucide-react';
+import {
+  checkSubmissionCooldown,
+  recordSubmissionTimestamp,
+  isHoneypotTriggered,
+} from '../utils/spamProtection';
 
 interface WriteCompanyReviewModalProps {
   isOpen: boolean;
@@ -21,15 +26,31 @@ export const WriteCompanyReviewModal: React.FC<WriteCompanyReviewModalProps> = (
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [spamTrap, setSpamTrap] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comment.trim()) {
-      alert("Please provide review feedback text.");
+    setErrorMsg('');
+
+    if (isHoneypotTriggered(spamTrap)) {
+      setErrorMsg('Unable to publish review. Please refresh and try again.');
       return;
     }
+    const cd = checkSubmissionCooldown(`company_review_${employerId}`, 15000);
+    if (!cd.allowed) {
+      setErrorMsg(`Please wait ${cd.remainingSeconds}s before submitting another review.`);
+      return;
+    }
+
+    if (!comment.trim() || comment.trim().length < 10) {
+      setErrorMsg('Please enter at least 10 characters of review feedback.');
+      return;
+    }
+
+    recordSubmissionTimestamp(`company_review_${employerId}`);
 
     addCompanyReview({
       employerId,
@@ -74,6 +95,22 @@ export const WriteCompanyReviewModal: React.FC<WriteCompanyReviewModalProps> = (
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="review-website-trap">Leave this field empty</label>
+            <input
+              id="review-website-trap"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={spamTrap}
+              onChange={(e) => setSpamTrap(e.target.value)}
+            />
+          </div>
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              {errorMsg}
+            </div>
+          )}
           {/* Star Rating Selection matching design */}
           <div className="text-center space-y-2">
             <label className="text-xs font-bold text-slate-700 tracking-wide uppercase">

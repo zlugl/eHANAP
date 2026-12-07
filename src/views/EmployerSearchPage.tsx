@@ -253,7 +253,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
                             src={emp.logoUrl}
                             alt={emp.companyName}
                             className="w-full h-full object-cover"
-                          />
+                          loading="lazy" decoding="async"/>
                         ) : null}
                       </button>
                       <div>
@@ -332,7 +332,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
                     src={selectedEmployerModal.logoUrl}
                     alt={selectedEmployerModal.companyName}
                     className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-indigo-400/40 shrink-0"
-                  />
+                  loading="lazy" decoding="async"/>
                 ) : (
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/20 shrink-0" />
                 )}

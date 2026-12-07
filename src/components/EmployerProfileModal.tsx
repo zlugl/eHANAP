@@ -80,7 +80,7 @@ export const EmployerProfileModal: React.FC<EmployerProfileModalProps> = ({
                 src={displayProfile.logoUrl}
                 alt={displayProfile.companyName}
                 className="w-16 h-16 rounded-2xl object-cover ring-2 ring-blue-400/40 bg-white shadow-md shrink-0"
-              />
+              loading="lazy" decoding="async"/>
             ) : (
               <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 shrink-0" />
             )}

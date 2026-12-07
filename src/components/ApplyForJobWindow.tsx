@@ -1,6 +1,11 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { parseResumeFile } from '../utils/resumeParser';
+import {
+  checkSubmissionCooldown,
+  recordSubmissionTimestamp,
+  isHoneypotTriggered,
+} from '../utils/spamProtection';
 import { 
   ArrowLeft, 
   FileUp, 
@@ -72,6 +77,7 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCongratulations, setShowCongratulations] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [spamTrap, setSpamTrap] = useState('');
 
   // Quick chip templates to insert into cover note (ALL CAPS)
   const quickChips = [
@@ -191,6 +197,16 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (isHoneypotTriggered(spamTrap)) {
+      setErrorMsg('Unable to submit application. Please refresh and try again.');
+      return;
+    }
+    const cd = checkSubmissionCooldown(`apply_job_${job.id}`, 8000);
+    if (!cd.allowed) {
+      setErrorMsg(`Please wait ${cd.remainingSeconds}s before submitting again.`);
+      return;
+    }
+
     if (!fullName.trim()) {
       setErrorMsg('Please enter your full name.');
       return;
@@ -209,6 +225,7 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
       return;
     }
 
+    recordSubmissionTimestamp(`apply_job_${job.id}`);
     setIsSubmitting(true);
     setErrorMsg('');
 
@@ -272,6 +289,17 @@ export const ApplyForJobWindow: React.FC<ApplyForJobWindowProps> = ({
 
         {/* FORM FIELDS (Matches image.png structure) */}
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="apply-job-website-trap">Leave this field empty</label>
+            <input
+              id="apply-job-website-trap"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={spamTrap}
+              onChange={(e) => setSpamTrap(e.target.value)}
+            />
+          </div>
           
           {/* Field 1: Full Name (ALL CAPS) */}
           <div className="space-y-1.5">

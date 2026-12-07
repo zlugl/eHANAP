@@ -1224,26 +1224,28 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
                 <h3 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
                   1. Priority Skills Demand Summary
                 </h3>
-                <table className="w-full text-left text-xs border border-slate-200">
-                  <thead className="bg-slate-100 font-bold">
-                    <tr>
-                      <th className="p-2 border">Competency</th>
-                      <th className="p-2 border text-center">Demand</th>
-                      <th className="p-2 border text-center">Supply</th>
-                      <th className="p-2 border">Assessment</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {skillsAnalysis.slice(0, 5).map(s => (
-                      <tr key={s.skill}>
-                        <td className="p-2 border font-medium">{s.skill}</td>
-                        <td className="p-2 border text-center">{s.demanded}</td>
-                        <td className="p-2 border text-center">{s.supplied}</td>
-                        <td className="p-2 border">{s.status}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border border-slate-200">
+                    <thead className="bg-slate-100 font-bold">
+                      <tr>
+                        <th className="p-2 border">Competency</th>
+                        <th className="p-2 border text-center">Demand</th>
+                        <th className="p-2 border text-center">Supply</th>
+                        <th className="p-2 border">Assessment</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {skillsAnalysis.slice(0, 5).map(s => (
+                        <tr key={s.skill}>
+                          <td className="p-2 border font-medium">{s.skill}</td>
+                          <td className="p-2 border text-center">{s.demanded}</td>
+                          <td className="p-2 border text-center">{s.supplied}</td>
+                          <td className="p-2 border">{s.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Signatures */}

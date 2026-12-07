@@ -230,7 +230,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
               src={currentEmployerProfile.logoUrl}
               alt={currentEmployerProfile.companyName}
               className="w-16 h-16 rounded-2xl object-cover ring-1 ring-white/20 shrink-0"
-            />
+            loading="lazy" decoding="async"/>
           ) : (
             <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 shrink-0" />
           )}
@@ -449,7 +449,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
                             src={seeker.profilePicture}
                             alt={app.applicantName}
                             className="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                          />
+                          loading="lazy" decoding="async"/>
                         ) : (
                           <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                         )}

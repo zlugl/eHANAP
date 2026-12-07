@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeExternalUrl } from '../../../utils/spamProtection';
 import {
   X,
   User,
@@ -65,7 +66,7 @@ export const SeekerFullProfileOverviewModal: React.FC<SeekerFullProfileOverviewM
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
               {profilePicture ? (
-                <img src={profilePicture} alt="Profile" className="w-full h-full object-cover" />
+                <img src={profilePicture} alt="Profile" className="w-full h-full object-cover" loading="lazy" decoding="async"/>
               ) : null}
             </div>
             <div>
@@ -114,14 +115,14 @@ export const SeekerFullProfileOverviewModal: React.FC<SeekerFullProfileOverviewM
                   {seekerProfile.address || `${seekerProfile.municipality || 'Roxas'}, Oriental Mindoro`}
                 </span>
               </div>
-              {seekerProfile.website && (
+              {seekerProfile.website && normalizeExternalUrl(seekerProfile.website) && (
                 <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <Globe className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
                   <a
-                    href={seekerProfile.website}
+                    href={normalizeExternalUrl(seekerProfile.website)}
                     target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-600 hover:underline truncate"
+                    rel="noopener noreferrer"
+                    className="text-blue-700 hover:underline truncate"
                   >
                     {seekerProfile.website}
                   </a>
@@ -268,12 +269,12 @@ export const SeekerFullProfileOverviewModal: React.FC<SeekerFullProfileOverviewM
                   <div key={proj.id} className="p-3 bg-white rounded-xl border border-slate-200">
                     <div className="flex items-center justify-between">
                       <p className="font-bold text-slate-900">{proj.name}</p>
-                      {proj.projectUrl && (
+                      {proj.projectUrl && normalizeExternalUrl(proj.projectUrl) && (
                         <a
-                          href={proj.projectUrl}
+                          href={normalizeExternalUrl(proj.projectUrl)}
                           target="_blank"
-                          rel="noreferrer"
-                          className="text-blue-600 text-[10px] font-bold hover:underline"
+                          rel="noopener noreferrer"
+                          className="text-blue-700 text-[10px] font-bold hover:underline"
                         >
                           Visit
                         </a>

@@ -861,7 +861,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                             className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 hover:border-[#111111] transition-colors cursor-pointer"
                           >
                             {job.companyLogo ? (
-                              <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" />
+                              <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                             ) : null}
                           </button>
 

@@ -241,7 +241,7 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
                               src={seeker.profilePicture}
                               alt={inv.applicantName}
                               className="w-full h-full object-cover"
-                            />
+                            loading="lazy" decoding="async"/>
                           ) : null}
                         </button>
                         <div>

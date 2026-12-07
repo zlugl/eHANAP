@@ -78,6 +78,24 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                   PESO administration
                 </button>
               </li>
+              <li>
+                <button 
+                  type="button"
+                  onClick={() => onNavigate?.('privacy-policy')} 
+                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
+                >
+                  Privacy Policy
+                </button>
+              </li>
+              <li>
+                <button 
+                  type="button"
+                  onClick={() => onNavigate?.('terms-of-use')} 
+                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
+                >
+                  Terms of Use
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -126,7 +144,23 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
               BSCS research project by M. F. Lomboy, L. J. Escalona, and R. M. Sacapaño · Advised by Dr. John Edgar S. Anthony.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate?.('privacy-policy')}
+              className="hover:text-[var(--color-ink)] underline underline-offset-2 transition-colors cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('terms-of-use')}
+              className="hover:text-[var(--color-ink)] underline underline-offset-2 transition-colors cursor-pointer"
+            >
+              Terms of Use
+            </button>
+            <span>·</span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-[var(--color-muted)]" aria-hidden="true" />
               <span>Roxas, Oriental Mindoro</span>

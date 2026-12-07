@@ -383,14 +383,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (supabaseConfigured) {
         const authRes = await signInWithSupabase(cleanEmail, password);
         if (!authRes.success) {
-          return { success: false, error: authRes.error || 'Incorrect email or password. Please try again.' };
+          // If the account exists locally with a verified matching password (e.g. created in localStorage
+          // before Supabase was connected, offline, or awaiting Supabase email confirmation), allow login
+          // and quietly sync/provision the account into Supabase Auth when possible.
+          const hasMatchingLocalPassword = Boolean(found?.password && found.password === password);
+          if (hasMatchingLocalPassword && found) {
+            const errMsg = (authRes.error || '').toLowerCase();
+            if (errMsg.includes('invalid login credentials')) {
+              signUpWithSupabase(cleanEmail, password, {
+                name: found.name,
+                role: found.role,
+              }).catch(() => {});
+            }
+          } else {
+            const rawErr = authRes.error || 'Incorrect email or password. Please try again.';
+            const friendlyErr = /email not confirmed/i.test(rawErr)
+              ? 'Your email address has not been confirmed yet in Supabase. Check your inbox for the confirmation link, or disable "Confirm email" in Supabase Authentication → Providers → Email.'
+              : rawErr;
+            return { success: false, error: friendlyErr };
+          }
         }
 
         if (!found) {
           const dbUser = await fetchUserByEmail(cleanEmail);
           if (dbUser) {
             found = dbUser;
-          } else if (authRes.user) {
+          } else if (authRes.success && authRes.user) {
             const meta = authRes.user.user_metadata || {};
             const resolvedRole: UserRole =
               meta.role === 'employer' || meta.role === 'admin' ? meta.role : 'job_seeker';

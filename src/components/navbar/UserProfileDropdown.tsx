@@ -72,7 +72,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
             src={currentUser.avatar}
             alt={userDisplayName || currentUser.name}
             className="w-7 h-7 rounded-sm object-cover"
-          />
+          loading="lazy" decoding="async"/>
         ) : (
           <div className="w-7 h-7 rounded-sm bg-[var(--color-paper-3)] border border-[var(--color-rule)] shrink-0" />
         )}

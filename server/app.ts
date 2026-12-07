@@ -112,6 +112,7 @@ function createAuthMiddleware(verifyToken: (token: string) => Promise<boolean>):
  */
 export function createApp(options?: AppOptions): express.Express {
   const app = express();
+  app.set('trust proxy', 1);
   const limit = options?.jsonLimit || '15mb';
   const rateLimitMiddleware = createIpRateLimiter(
     options?.rateLimitMax ?? 20,
@@ -119,11 +120,64 @@ export function createApp(options?: AppOptions): express.Express {
   );
   const authMiddleware = createAuthMiddleware(options?.verifyToken ?? verifySupabaseToken);
 
+  // Enforce HTTPS redirect & HSTS in production when behind a TLS-terminating proxy
+  app.use((req, res, next) => {
+    const isProd = process.env.NODE_ENV === 'production';
+    const host = (req.headers.host || '').toLowerCase();
+    const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    const forwardedProto = req.headers['x-forwarded-proto'];
+
+    if (isProd && !isLocalHost) {
+      res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+      if (forwardedProto === 'http') {
+        return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+      }
+    }
+    next();
+  });
+
   app.use(express.json({ limit }));
+
+  // Payload validation middleware for resume parsing endpoints
+  const validateResumeParsePayload: express.RequestHandler = (req, res, next) => {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid request body: expected a JSON object.',
+      });
+    }
+    const candidateFields = [
+      body.fileBase64,
+      body.fileData,
+      body.base64Data,
+      body.fileText,
+      body.fileContent,
+      body.text,
+      body.rawText,
+    ];
+    const hasStringContent = candidateFields.some(
+      (v) => typeof v === 'string' && v.trim().length > 0
+    );
+    if (!hasStringContent) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing resume content: provide fileBase64, fileData, fileText, or fileContent.',
+      });
+    }
+    if (body.fileName !== undefined && (typeof body.fileName !== 'string' || body.fileName.length > 260)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid fileName field.',
+      });
+    }
+    return next();
+  };
 
   // Enforce inline document headers (never Content-Disposition: attachment) on all API & file routes
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (
       req.path.startsWith('/api/files') ||
       req.path.startsWith('/api/documents') ||
@@ -137,11 +191,36 @@ export function createApp(options?: AppOptions): express.Express {
 
   // API Routes
   app.get('/api/health', handleHealthCheck);
-  app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, handleResumeParsing);
-  app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, handleResumeParsing);
+  app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
+  app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
 
-  // Strict owner-only profile update endpoint (enforces authUser.id === :userId)
+  // Strict owner-only profile update endpoint (enforces authUser.id === :userId + payload validation)
   app.put('/api/profile/:userId', rateLimitMiddleware, async (req, res) => {
+    const targetUserId = (req.params.userId || '').trim();
+    if (!targetUserId || targetUserId.length > 128) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid userId parameter.',
+      });
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid profile update payload: expected a JSON object.',
+      });
+    }
+
+    const forbiddenKeys = ['role', 'isAdmin', 'is_admin', 'id', 'userId', 'user_id'];
+    for (const key of forbiddenKeys) {
+      if (Object.prototype.hasOwnProperty.call(req.body, key)) {
+        return res.status(400).json({
+          success: false,
+          error: `Field "${key}" cannot be modified via profile update.`,
+        });
+      }
+    }
+
     const authHeader = req.headers.authorization;
     const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
     const token = match?.[1]?.trim() || '';
@@ -160,7 +239,7 @@ export function createApp(options?: AppOptions): express.Express {
       });
     }
 
-    if (authenticatedUserId !== req.params.userId) {
+    if (authenticatedUserId !== targetUserId) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: only the authenticated profile owner can update this profile.',

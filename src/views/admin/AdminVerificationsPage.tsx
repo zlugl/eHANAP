@@ -154,7 +154,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({ 
                           src={emp.logoUrl}
                           alt={emp.companyName}
                           className="w-10 h-10 rounded-lg object-cover ring-1 ring-slate-200 shrink-0"
-                        />
+                        loading="lazy" decoding="async"/>
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 shrink-0" />
                       )}
@@ -193,7 +193,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({ 
                       src={selectedEmployer.logoUrl}
                       alt={selectedEmployer.companyName}
                       className="w-14 h-14 rounded-xl object-cover ring-2 ring-indigo-500/20"
-                    />
+                    loading="lazy" decoding="async"/>
                   ) : (
                     <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                   )}

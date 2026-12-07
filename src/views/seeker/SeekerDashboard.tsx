@@ -938,7 +938,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                             className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] hover:border-[#111111] flex items-center justify-center shadow-xs shrink-0 overflow-hidden cursor-pointer transition-colors"
                           >
                             {job.logoUrl ? (
-                              <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" />
+                              <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                             ) : null}
                           </button>
                           <div>
@@ -1140,7 +1140,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                           className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] hover:border-[#111111] flex items-center justify-center shadow-xs shrink-0 overflow-hidden cursor-pointer transition-colors"
                         >
                           {job.logoUrl ? (
-                            <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" />
+                            <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                           ) : null}
                         </button>
                         <div>

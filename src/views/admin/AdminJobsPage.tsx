@@ -188,7 +188,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                           src={job.companyLogo || employer?.logoUrl}
                           alt={job.companyName}
                           className="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                        />
+                        loading="lazy" decoding="async"/>
                       ) : (
                         <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
                       )}

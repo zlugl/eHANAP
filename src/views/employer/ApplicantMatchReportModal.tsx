@@ -182,7 +182,7 @@ export const ApplicantMatchReportModal: React.FC<ApplicantMatchReportModalProps>
                   src={seeker.profilePicture || seeker.avatarUrl}
                   alt={`${seeker.firstName} ${seeker.lastName}`}
                   className="w-14 h-14 rounded-2xl object-cover ring-2 ring-indigo-500/20 shrink-0"
-                />
+                loading="lazy" decoding="async"/>
               ) : (
                 <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 shrink-0" />
               )}

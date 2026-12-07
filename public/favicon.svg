@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#111111"/>
+  <rect x="3" y="3" width="58" height="58" rx="11" stroke="#2D2D2D" stroke-width="1.5"/>
+  <text x="32" y="40" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="700" font-size="26" letter-spacing="-1" fill="#FFFFFF">eH</text>
+  <rect x="18" y="48" width="28" height="3.5" rx="1.75" fill="#E06D3B"/>
+</svg>

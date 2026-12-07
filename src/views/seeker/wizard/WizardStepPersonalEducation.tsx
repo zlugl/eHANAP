@@ -140,7 +140,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
                 title="Click to upload your profile picture"
               >
                 {profilePicture ? (
-                  <img src={profilePicture} alt="Profile Preview" className="w-full h-full object-cover" />
+                  <img src={profilePicture} alt="Profile Preview" className="w-full h-full object-cover" loading="lazy" decoding="async"/>
                 ) : null}
               </div>
             </div>

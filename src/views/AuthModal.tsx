@@ -4,6 +4,11 @@ import { useToast } from '../context/ToastContext';
 import { isProfileComplete } from '../utils/routeGuards';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
+  checkSubmissionCooldown,
+  recordSubmissionTimestamp,
+  isHoneypotTriggered,
+} from '../utils/spamProtection';
+import {
   X,
   Eye,
   EyeOff,
@@ -26,6 +31,7 @@ interface AuthModalProps {
   initialRole?: 'job_seeker' | 'employer' | 'admin';
   initialShowSplash?: boolean;
   onClose: () => void;
+  onNavigate?: (view: string, params?: any) => void;
   onSuccess?: () => void;
   onSuccessRole?: (role: string, user?: any, isProfileCompleted?: boolean) => void;
 }
@@ -58,6 +64,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialRole = 'job_seeker',
   initialShowSplash = false,
   onClose,
+  onNavigate,
   onSuccess,
   onSuccessRole,
 }) => {
@@ -92,6 +99,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(true);
+  const [spamTrap, setSpamTrap] = useState('');
 
   // OTP Verification State
   const [isOtpStep, setIsOtpStep] = useState(false);
@@ -135,7 +143,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setOtpCode('');
       setGeneratedOtpCode('');
     }
-  }, [isOpen, initialMode, initialRole, initialShowSplash, hasAdminAccount]);
+    // Intentionally exclude hasAdminAccount so background Supabase hydration never wipes typed credentials
+  }, [isOpen, initialMode, initialRole, initialShowSplash]);
 
   useEffect(() => {
     if (isPasswordRecovery) {
@@ -196,6 +205,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+
+    if (isHoneypotTriggered(spamTrap)) {
+      setErrorMessage('Unable to complete registration. Please refresh and try again.');
+      return;
+    }
+    const cd = checkSubmissionCooldown('auth_register', 8000);
+    if (!cd.allowed) {
+      setErrorMessage(`Please wait ${cd.remainingSeconds}s before submitting again.`);
+      return;
+    }
 
     if (!name.trim()) {
       setErrorMessage(
@@ -273,6 +292,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             password: regPassword,
           };
 
+    recordSubmissionTimestamp('auth_register');
     const result = registerUser(userData, extraProfile);
     setIsLoading(false);
 
@@ -369,10 +389,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleRequestPasswordOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    if (isHoneypotTriggered(spamTrap)) {
+      setErrorMessage('Unable to process password reset request.');
+      return;
+    }
+    const cd = checkSubmissionCooldown('auth_password_reset', 15000);
+    if (!cd.allowed) {
+      setErrorMessage(`Please wait ${cd.remainingSeconds}s before requesting another recovery email.`);
+      return;
+    }
     if (!forgotEmail.trim() || !forgotEmail.includes('@')) {
       setErrorMessage('Please enter a valid registered email.');
       return;
     }
+    recordSubmissionTimestamp('auth_password_reset');
     setIsLoading(true);
     const res = await requestPasswordReset(forgotEmail.trim().toLowerCase());
     setIsLoading(false);
@@ -605,6 +635,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               {forgotStep === 'request' && (
                 <form onSubmit={handleRequestPasswordOtp} className="space-y-4">
+                  <div className="sr-only" aria-hidden="true">
+                    <label htmlFor="auth-reset-website">Leave this field empty</label>
+                    <input
+                      id="auth-reset-website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={spamTrap}
+                      onChange={(e) => setSpamTrap(e.target.value)}
+                    />
+                  </div>
                   <p className="text-xs text-[var(--color-ink-muted)]">
                     {isSupabaseConfigured()
                       ? 'Enter your registered email address to receive a password recovery link or code.'
@@ -1059,6 +1100,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
 
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="auth-register-company-url">Leave this field empty</label>
+                  <input
+                    id="auth-register-company-url"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={spamTrap}
+                    onChange={(e) => setSpamTrap(e.target.value)}
+                  />
+                </div>
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-semibold text-[var(--color-ink)] block">
                     {role === 'employer'
@@ -1133,18 +1185,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => setAgreeTerms(!agreeTerms)}
                     className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                       agreeTerms
-                        ? 'bg-[var(--color-accent)] text-[var(--color-paper-contrast)]'
+                        ? 'bg-[#111111] text-white'
                         : 'border border-[var(--color-rule)] bg-[var(--color-paper)]'
                     }`}
                     aria-label="Agree with Terms & Conditions"
                   >
                     {agreeTerms && <Check className="w-3.5 h-3.5 text-white stroke-[3]" aria-hidden="true" />}
                   </button>
-                  <span className="text-xs sm:text-sm text-[var(--color-ink-muted)]">
+                  <span className="text-xs sm:text-sm text-[var(--color-muted)]">
                     Agree with{' '}
-                    <span className="text-[var(--color-accent)] font-medium underline">
-                      Terms & Conditions
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onNavigate) onNavigate('terms-of-use');
+                        else onClose();
+                      }}
+                      className="text-[var(--color-ink)] font-semibold underline underline-offset-2 hover:opacity-75 cursor-pointer"
+                    >
+                      Terms &amp; Conditions
+                    </button>
+                    {' '}and{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onNavigate) onNavigate('privacy-policy');
+                        else onClose();
+                      }}
+                      className="text-[var(--color-ink)] font-semibold underline underline-offset-2 hover:opacity-75 cursor-pointer"
+                    >
+                      Privacy Policy
+                    </button>
                   </span>
                 </div>
 

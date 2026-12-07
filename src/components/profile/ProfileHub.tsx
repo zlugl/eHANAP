@@ -6,17 +6,23 @@ import {
   Globe,
   Info,
   Sun,
+  Moon,
   Calendar,
   HelpCircle,
   LogOut,
   ChevronRight,
   X,
   Check,
-  Cloud,
-  RefreshCw,
+  FileText,
+  Eye,
+  Sparkles,
+  Scale,
+  Lock,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { LocalToSupabaseSyncResult, TableSyncSummary } from '../../services/supabaseService';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { storageAdapter } from '../../lib/storageAdapter';
+import { AppTheme, getStoredTheme, applyTheme } from '../../utils/theme';
 
 export interface ProfileHubProps {
   role: 'job_seeker' | 'employer';
@@ -26,10 +32,15 @@ export interface ProfileHubProps {
   subtitleBadge?: React.ReactNode;
   onOpenDetailedProfile: () => void;
   onNavigateInterviews: () => void;
+  onOpenResumeBuilder?: () => void;
+  onOpenPreviewResume?: () => void;
+  onOpenAtsCheck?: () => void;
+  onNavigateTerms?: () => void;
+  onNavigatePrivacy?: () => void;
   onLogout: () => void;
 }
 
-type HubModalKey = 'security' | 'notifications' | 'language' | 'about' | 'theme' | 'help' | 'cloud_sync' | null;
+type HubModalKey = 'security' | 'notifications' | 'language' | 'about' | 'theme' | 'help' | null;
 
 const MinimalHubDialog: React.FC<{
   isOpen: boolean;
@@ -112,30 +123,20 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
   subtitleBadge,
   onOpenDetailedProfile,
   onNavigateInterviews,
+  onOpenResumeBuilder,
+  onOpenPreviewResume,
+  onOpenAtsCheck,
+  onNavigateTerms,
+  onNavigatePrivacy,
   onLogout,
 }) => {
   const {
     currentSeekerProfile,
     updateNotificationPreferences,
     showToast,
-    isSupabaseConnected,
-    lastSupabaseSyncAt,
-    syncLocalDataToSupabase,
   } = useApp();
 
   const [activeModal, setActiveModal] = useState<HubModalKey>(null);
-  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
-  const [syncResult, setSyncResult] = useState<LocalToSupabaseSyncResult | null>(null);
-
-  const handleSyncToSupabase = async () => {
-    setIsSyncingCloud(true);
-    try {
-      const res = await syncLocalDataToSupabase();
-      setSyncResult(res);
-    } finally {
-      setIsSyncingCloud(false);
-    }
-  };
   const [language, setLanguage] = useState<string>(() => {
     try {
       return localStorage.getItem('ehanap_language') || 'English';
@@ -143,18 +144,18 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
       return 'English';
     }
   });
-  const [theme, setTheme] = useState<'Light' | 'System'>(() => {
-    try {
-      return (localStorage.getItem('ehanap_theme') as 'Light' | 'System') || 'Light';
-    } catch {
-      return 'Light';
-    }
-  });
+  const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
 
-  // Password form state (in-app feedback)
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  // Password form state (persisted via Supabase Auth / local auth store)
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   // Notification toggles
   const [notifGeneral, setNotifGeneral] = useState(
@@ -182,48 +183,91 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
     setActiveModal(null);
   };
 
-  const handleSelectTheme = (val: 'Light' | 'System') => {
-    setTheme(val);
-    try {
-      localStorage.setItem('ehanap_theme', val);
-    } catch {
-      // Ignore storage errors
-    }
+  const handleSelectTheme = (val: AppTheme) => {
+    const applied = applyTheme(val);
+    setTheme(applied);
     showToast({
-      title: 'Theme Preference Saved',
-      message: `Appearance set to ${val}.`,
+      title: 'Theme Updated',
+      message: `Switched appearance to ${applied === 'dark' ? 'Dark' : 'Light'} mode.`,
       type: 'info',
     });
     setActiveModal(null);
   };
 
-  const handleSavePassword = (e: React.FormEvent) => {
+  const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPasswordError('');
+
     if (!newPassword || newPassword.length < 6) {
-      showToast({
-        title: 'Password Too Short',
-        message: 'Please enter at least 6 characters for your new password.',
-        type: 'alert',
-      });
+      setPasswordError('Please enter at least 6 characters for your new password.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      showToast({
-        title: 'Passwords Do Not Match',
-        message: 'Confirm password must match your new password.',
-        type: 'alert',
-      });
+      setPasswordError('Confirm password must match your new password.');
       return;
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setActiveModal(null);
-    showToast({
-      title: 'Security Settings Updated',
-      message: 'Your password update request has been saved.',
-      type: 'success',
-    });
+    if (currentPassword && currentPassword === newPassword) {
+      setPasswordError('Your new password must be different from your current password.');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      if (isSupabaseConfigured()) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session) {
+          // Optionally verify current password if provided and email is available
+          if (currentPassword && email) {
+            const { error: reauthErr } = await supabase.auth.signInWithPassword({
+              email,
+              password: currentPassword,
+            });
+            if (reauthErr) {
+              setPasswordError('Current password is incorrect. Please check and try again.');
+              return;
+            }
+          }
+
+          const { error: updateErr } = await supabase.auth.updateUser({
+            password: newPassword,
+          });
+          if (updateErr) {
+            setPasswordError(updateErr.message || 'Failed to update password in Supabase Auth.');
+            return;
+          }
+        } else {
+          setPasswordError(
+            'Your Supabase session is not active. Please sign out and sign in again (or use Forgot Password) to update your cloud password.'
+          );
+          return;
+        }
+      }
+
+      // Keep local fallback user store synchronized for offline login continuity
+      if (email) {
+        const cleanEmail = email.trim().toLowerCase();
+        const storedUsers = storageAdapter.getStoredUsers([]);
+        const updatedUsers = storedUsers.map((u: any) =>
+          u.email?.toLowerCase() === cleanEmail ? { ...u, password: newPassword } : u
+        );
+        storageAdapter.setStoredUsers(updatedUsers);
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordError('');
+      setActiveModal(null);
+      showToast({
+        title: 'Password Updated',
+        message: 'Your account password has been updated securely.',
+        type: 'success',
+      });
+    } catch (err: any) {
+      setPasswordError(err?.message || 'An unexpected error occurred while updating your password.');
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
   const handleSaveNotifications = () => {
@@ -268,7 +312,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {value && <span className="text-xs text-[#6B7280] font-normal">{value}</span>}
-        <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
+        <ChevronRight className="w-4 h-4 text-[#525866]" />
       </div>
     </button>
   );
@@ -295,7 +339,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
                   src={photoUrl}
                   alt={displayName || 'Profile Photo'}
                   className="w-full h-full object-cover"
-                />
+                loading="lazy" decoding="async"/>
               ) : null}
             </div>
 
@@ -308,7 +352,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
             </div>
           </div>
 
-          <ChevronRight className="w-5 h-5 text-[#9CA3AF] group-hover:text-[#111111] shrink-0 transition-colors" />
+          <ChevronRight className="w-5 h-5 text-[#525866] group-hover:text-[#111111] shrink-0 transition-colors" />
         </button>
 
         {/* Section 1: Account */}
@@ -341,21 +385,45 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
           </div>
         </section>
 
-        {/* Section 2: Preferences */}
+        {/* Section 2: Resume Tools (Job Seekers Only) */}
+        {role === 'job_seeker' && (onOpenResumeBuilder || onOpenPreviewResume || onOpenAtsCheck) && (
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider px-2">
+              Resume Tools
+            </h2>
+            <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] overflow-hidden divide-y divide-[#EAEAEA]">
+              {onOpenResumeBuilder &&
+                renderMenuRow({
+                  icon: <FileText className="w-4 h-4" />,
+                  label: 'Resume Builder',
+                  onClick: onOpenResumeBuilder,
+                })}
+              {onOpenPreviewResume &&
+                renderMenuRow({
+                  icon: <Eye className="w-4 h-4" />,
+                  label: 'Preview Resume',
+                  onClick: onOpenPreviewResume,
+                })}
+              {onOpenAtsCheck &&
+                renderMenuRow({
+                  icon: <Sparkles className="w-4 h-4" />,
+                  label: 'ATS Resume Check',
+                  onClick: onOpenAtsCheck,
+                })}
+            </div>
+          </section>
+        )}
+
+        {/* Section 3: Preferences */}
         <section className="space-y-2">
           <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider px-2">
             Preferences
           </h2>
           <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] overflow-hidden divide-y divide-[#EAEAEA]">
             {renderMenuRow({
-              icon: <Info className="w-4 h-4" />,
-              label: 'About Us',
-              onClick: () => setActiveModal('about'),
-            })}
-            {renderMenuRow({
-              icon: <Sun className="w-4 h-4" />,
+              icon: theme === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />,
               label: 'Theme',
-              value: theme,
+              value: theme === 'dark' ? 'Dark' : 'Light',
               onClick: () => setActiveModal('theme'),
             })}
             {renderMenuRow({
@@ -363,25 +431,34 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
               label: 'Interviews',
               onClick: onNavigateInterviews,
             })}
-            {renderMenuRow({
-              icon: <Cloud className="w-4 h-4" />,
-              label: 'Cloud Sync (Supabase)',
-              value: isSupabaseConnected ? 'Connected' : 'Offline',
-              onClick: () => setActiveModal('cloud_sync'),
-            })}
           </div>
         </section>
 
-        {/* Section 3: Support */}
+        {/* Section 4: Support & Legal */}
         <section className="space-y-2">
           <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider px-2">
-            Support
+            Support &amp; Legal
           </h2>
-          <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] overflow-hidden">
+          <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] overflow-hidden divide-y divide-[#EAEAEA]">
             {renderMenuRow({
               icon: <HelpCircle className="w-4 h-4" />,
               label: 'Help Center',
               onClick: () => setActiveModal('help'),
+            })}
+            {renderMenuRow({
+              icon: <Info className="w-4 h-4" />,
+              label: 'About Us',
+              onClick: () => setActiveModal('about'),
+            })}
+            {renderMenuRow({
+              icon: <Scale className="w-4 h-4" />,
+              label: 'Terms of Use',
+              onClick: () => onNavigateTerms?.(),
+            })}
+            {renderMenuRow({
+              icon: <Lock className="w-4 h-4" />,
+              label: 'Privacy Policy',
+              onClick: () => onNavigatePrivacy?.(),
             })}
           </div>
         </section>
@@ -406,43 +483,54 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
         onClose={() => setActiveModal(null)}
       >
         <form onSubmit={handleSavePassword} className="space-y-4">
+          {passwordError && (
+            <div className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium leading-relaxed">
+              {passwordError}
+            </div>
+          )}
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[#6B7280]">Current Password</label>
+            <label className="block text-xs font-medium text-[#525866]">Current Password</label>
             <input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter current password"
+              autoComplete="current-password"
               className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAEAEA] bg-[#F7F7F8] text-xs text-[#111111] focus:bg-[#FFFFFF] focus:border-[#111111] focus:outline-none"
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[#6B7280]">New Password</label>
+            <label className="block text-xs font-medium text-[#525866]">New Password</label>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Minimum 6 characters"
+              autoComplete="new-password"
+              minLength={6}
               required
               className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAEAEA] bg-[#F7F7F8] text-xs text-[#111111] focus:bg-[#FFFFFF] focus:border-[#111111] focus:outline-none"
             />
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[#6B7280]">Confirm New Password</label>
+            <label className="block text-xs font-medium text-[#525866]">Confirm New Password</label>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
+              autoComplete="new-password"
+              minLength={6}
               required
               className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAEAEA] bg-[#F7F7F8] text-xs text-[#111111] focus:bg-[#FFFFFF] focus:border-[#111111] focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="w-full py-3 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+            disabled={isUpdatingPassword}
+            className="w-full py-3 rounded-full bg-[#111111] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
-            Update Password
+            {isUpdatingPassword ? 'Updating Password...' : 'Update Password'}
           </button>
         </form>
       </MinimalHubDialog>
@@ -530,28 +618,41 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
         </div>
       </MinimalHubDialog>
 
-      {/* Theme Modal */}
+      {/* Theme Modal (Light & Dark Only) */}
       <MinimalHubDialog
         isOpen={activeModal === 'theme'}
         title="Theme"
         onClose={() => setActiveModal(null)}
       >
         <div className="space-y-2">
-          {(['Light', 'System'] as const).map((t) => {
-            const active = theme === t;
+          {(
+            [
+              { value: 'light' as AppTheme, label: 'Light', desc: 'Clean bright surfaces', icon: <Sun className="w-4 h-4" /> },
+              { value: 'dark' as AppTheme, label: 'Dark', desc: 'Low-glare charcoal theme', icon: <Moon className="w-4 h-4" /> },
+            ]
+          ).map((option) => {
+            const active = theme === option.value;
             return (
               <button
-                key={t}
+                key={option.value}
                 type="button"
-                onClick={() => handleSelectTheme(t)}
-                className={`w-full px-4 py-3 rounded-[12px] border text-left text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
+                onClick={() => handleSelectTheme(option.value)}
+                className={`w-full px-4 py-3 rounded-[12px] border text-left text-xs font-semibold flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                   active
                     ? 'border-[#111111] bg-[#F7F7F8] text-[#111111]'
                     : 'border-[#EAEAEA] bg-[#FFFFFF] text-[#111111] hover:bg-[#F7F7F8]'
                 }`}
               >
-                <span>{t}</span>
-                {active && <Check className="w-4 h-4 text-[#111111]" />}
+                <div className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-[10px] bg-[#F7F7F8] border border-[#EAEAEA] text-[#111111] flex items-center justify-center shrink-0">
+                    {option.icon}
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold text-[#111111]">{option.label}</p>
+                    <p className="text-[11px] font-normal text-[#6B7280]">{option.desc}</p>
+                  </div>
+                </div>
+                {active && <Check className="w-4 h-4 text-[#111111] shrink-0" />}
               </button>
             );
           })}
@@ -583,95 +684,6 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
               Act) &amp; Data Privacy Act of 2012
             </p>
           </div>
-        </div>
-      </MinimalHubDialog>
-
-      {/* Cloud Sync (Supabase) Modal */}
-      <MinimalHubDialog
-        isOpen={activeModal === 'cloud_sync'}
-        title="Cloud Sync (Supabase)"
-        onClose={() => setActiveModal(null)}
-      >
-        <div className="space-y-4 text-xs">
-          <div className="p-3.5 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-[#6B7280]">Database Status</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#111111]">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isSupabaseConnected ? 'bg-emerald-600' : 'bg-[#D1D5DB]'
-                  }`}
-                />
-                {isSupabaseConnected ? 'Connected to Supabase' : 'Local Storage Mode'}
-              </span>
-            </div>
-            {lastSupabaseSyncAt && (
-              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
-                <span>Last synced</span>
-                <span className="tabular-nums">{new Date(lastSupabaseSyncAt).toLocaleString()}</span>
-              </div>
-            )}
-          </div>
-
-          <p className="text-[#6B7280] leading-relaxed">
-            Push all records saved in this browser&apos;s <code className="text-[#111111]">localStorage</code> (profiles, job posts, applications, interviews, bookmarks, invitations, and notifications) directly into your Supabase PostgreSQL database.
-          </p>
-
-          <button
-            type="button"
-            disabled={isSyncingCloud}
-            onClick={handleSyncToSupabase}
-            className="w-full py-3 rounded-full bg-[#111111] hover:bg-[#262626] disabled:opacity-60 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
-            <span>{isSyncingCloud ? 'Syncing Local Data...' : 'Sync Local Data to Supabase'}</span>
-          </button>
-
-          {syncResult && (
-            <div className="p-3.5 rounded-[12px] bg-[#FFFFFF] border border-[#EAEAEA] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#111111]">
-                  {syncResult.success ? 'Sync Complete' : 'Sync Summary'}
-                </span>
-                <span className="text-[11px] font-medium text-[#6B7280] tabular-nums">
-                  {syncResult.totalSynced} / {syncResult.totalLocal} saved
-                </span>
-              </div>
-
-              {Object.values<TableSyncSummary>(syncResult.perTable).some((t) => t.localCount > 0) && (
-                <div className="divide-y divide-[#EAEAEA] border-t border-[#EAEAEA] pt-1">
-                  {Object.values<TableSyncSummary>(syncResult.perTable)
-                    .filter((t) => t.localCount > 0)
-                    .map((t) => (
-                      <div key={t.table} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                        <span className="text-[#111111] font-medium truncate">{t.table}</span>
-                        <span className={t.error ? 'text-amber-700 font-medium tabular-nums' : 'text-[#6B7280] tabular-nums'}>
-                          {t.syncedCount}/{t.localCount}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              {syncResult.requiresMigrationHint && (
-                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[10px] p-2.5 leading-relaxed">
-                  Some new columns/tables need the latest SQL migration (<code className="font-mono">20261205000001_sync_all_ehanap_fields.sql</code>) applied in your Supabase SQL Editor.
-                </p>
-              )}
-
-              {syncResult.requiresAuthHint && (
-                <p className="text-[11px] text-[#6B7280] bg-[#F7F7F8] border border-[#EAEAEA] rounded-[10px] p-2.5 leading-relaxed">
-                  Row Level Security (RLS) restricts syncing other users&apos; rows unless signed in via Supabase Auth (or an Admin account).
-                </p>
-              )}
-
-              {syncResult.errors.length > 0 && !syncResult.connected && (
-                <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-[10px] p-2.5">
-                  {syncResult.errors[0]}
-                </p>
-              )}
-            </div>
-          )}
         </div>
       </MinimalHubDialog>
 

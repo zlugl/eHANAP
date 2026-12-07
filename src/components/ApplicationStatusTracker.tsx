@@ -135,7 +135,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                   src={avatarSrc}
                   alt={isEmployer ? displayApplicant : displayCompany}
                   className="w-full h-full object-cover"
-                />
+                loading="lazy" decoding="async"/>
               ) : null}
             </button>
           ) : (
@@ -145,7 +145,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                   src={avatarSrc}
                   alt={isEmployer ? displayApplicant : displayCompany}
                   className="w-full h-full object-cover"
-                />
+                loading="lazy" decoding="async"/>
               ) : null}
             </div>
           )}
@@ -325,7 +325,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                     <span
                       className={`text-[13px] leading-snug ${
                         stage.state === 'upcoming'
-                          ? 'font-normal text-[#9CA3AF]'
+                          ? 'font-normal text-[#525866]'
                           : stage.state === 'terminal_red'
                           ? 'font-semibold text-rose-700'
                           : stage.state === 'terminal_green'
@@ -586,7 +586,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                     </div>
                     {item.notes && <p className="text-[#6B7280] mt-0.5">{item.notes}</p>}
                     {(item.updatedBy || item.changedBy) && (
-                      <p className="text-[10px] text-[#9CA3AF] mt-0.5">
+                      <p className="text-[10px] text-[#525866] mt-0.5">
                         By {item.updatedBy || item.changedBy}
                       </p>
                     )}

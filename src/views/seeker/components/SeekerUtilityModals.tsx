@@ -219,7 +219,11 @@ export const SeekerInviteModal: React.FC<SeekerInviteModalProps> = ({ isOpen, on
   if (!isOpen) return null;
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText('https://ehanap.orientalmindoro.gov.ph?ref=seeker');
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://ehanap-zlugls-projects.vercel.app';
+    navigator.clipboard?.writeText(`${origin}/?ref=seeker`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

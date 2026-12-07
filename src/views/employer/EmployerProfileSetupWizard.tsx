@@ -542,7 +542,7 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
                         src={logoUrl}
                         alt="Company Logo Preview"
                         className="w-full h-full object-cover"
-                      />
+                      loading="lazy" decoding="async"/>
                     ) : null}
                   </div>
 
@@ -884,7 +884,7 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
                       src={logoUrl}
                       alt={companyName}
                       className="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
-                    />
+                    loading="lazy" decoding="async"/>
                   ) : (
                     <div className="w-12 h-12 rounded-xl bg-white border-2 border-dashed border-slate-300 shrink-0" />
                   )}

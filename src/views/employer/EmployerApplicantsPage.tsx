@@ -555,7 +555,7 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
                               src={seeker.profilePicture || seeker.avatarUrl}
                               alt={`${seeker.firstName} ${seeker.lastName}`}
                               className="w-full h-full object-cover"
-                            />
+                            loading="lazy" decoding="async"/>
                           ) : null}
                         </button>
 
@@ -975,7 +975,7 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
                                 src={seeker.profilePicture || seeker.avatarUrl}
                                 alt={displayName}
                                 className="w-full h-full object-cover"
-                              />
+                              loading="lazy" decoding="async"/>
                             ) : null}
                           </button>
 

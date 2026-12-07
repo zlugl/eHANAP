@@ -402,6 +402,8 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
           subtitleBadge={statusBadge}
           onOpenDetailedProfile={() => setProfileView('detail')}
           onNavigateInterviews={() => onNavigate?.('employer-interviews')}
+          onNavigateTerms={() => onNavigate?.('terms-of-use')}
+          onNavigatePrivacy={() => onNavigate?.('privacy-policy')}
           onLogout={() => {
             logout();
             onNavigate?.('landing');

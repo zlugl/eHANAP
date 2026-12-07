@@ -288,6 +288,8 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                     src={employerLogo}
                     alt={job.companyName}
                     className="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
@@ -825,6 +827,8 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                           src={employerLogo}
                           alt={job.companyName}
                           className="w-full h-full object-cover rounded-2xl"
+                          loading="lazy"
+                          decoding="async"
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
                           }}
@@ -871,7 +875,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                               src={employerLogo}
                               alt={employer?.representativeName || job.companyName}
                               className="w-full h-full object-cover"
-                            />
+                            loading="lazy" decoding="async"/>
                           ) : null}
                         </div>
                         <div>
@@ -983,7 +987,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                               alt={rev.reviewerName}
                               className="w-10 h-10 rounded-full object-cover shadow-xs border border-slate-200"
                               referrerPolicy="no-referrer"
-                            />
+                            loading="lazy" decoding="async"/>
                           ) : (
                             <div className="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 shrink-0" />
                           )}
@@ -1014,7 +1018,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                             alt="Review attachment"
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"
-                          />
+                          loading="lazy" decoding="async"/>
                         </div>
                       )}
                     </div>
