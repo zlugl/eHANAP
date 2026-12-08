@@ -15,6 +15,7 @@ import {
 import {
   SUPABASE_TABLES,
   COLLECTIONS,
+  fetchAll,
   subscribeToSupabaseTable,
   ensureDemoAccountsExistInSupabase,
   testSupabaseConnection,
@@ -187,13 +188,97 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
-  // Re-sync localStorage records after a user authenticates so RLS-scoped rows persist
+  // Re-hydrate RLS-protected Supabase tables and sync localStorage after a user authenticates
   useEffect(() => {
     if (!isSupabaseConnected || !currentUser?.id) return;
-    syncAllLocalStorageToSupabase().catch((err) => {
-      console.warn('[Supabase] Post-login localStorage sync notice:', err);
-    });
-  }, [isSupabaseConnected, currentUser?.id]);
+    let cancelled = false;
+
+    async function hydrateAfterLogin() {
+      try {
+        await syncAllLocalStorageToSupabase();
+      } catch (err) {
+        console.warn('[Supabase] Post-login localStorage sync notice:', err);
+      }
+
+      try {
+        const [remoteUsers, remoteEmployers, remoteSeekers, remoteLogs, remoteAnnouncements] =
+          await Promise.all([
+            fetchAll<any>(SUPABASE_TABLES.USERS),
+            fetchAll<EmployerProfile>(SUPABASE_TABLES.EMPLOYERS),
+            fetchAll<JobSeekerProfile>(SUPABASE_TABLES.JOB_SEEKERS),
+            fetchAll<AuditLog>(SUPABASE_TABLES.AUDIT_LOGS),
+            fetchAll<SystemAnnouncement>(SUPABASE_TABLES.ANNOUNCEMENTS),
+          ]);
+
+        if (cancelled) return;
+
+        if (remoteUsers.length > 0) {
+          setUsers((prev) => {
+            const map = new Map<string, any>();
+            prev.forEach((u) => map.set(u.id, u));
+            remoteUsers.forEach((u) => map.set(u.id, { ...map.get(u.id), ...u }));
+            return Array.from(map.values());
+          });
+        }
+
+        if (remoteEmployers.length > 0) {
+          setEmployers((prev) => {
+            const map = new Map<string, EmployerProfile>();
+            prev.forEach((e) => map.set(e.id, e));
+            remoteEmployers.forEach((e) => map.set(e.id, e));
+            return Array.from(map.values());
+          });
+        }
+
+        if (remoteSeekers.length > 0) {
+          setJobSeekers((prev) => {
+            const map = new Map<string, JobSeekerProfile>();
+            prev.forEach((s) => map.set(s.id, s));
+            remoteSeekers.forEach((s) => {
+              const existing = map.get(s.id);
+              const isCompleted = Boolean(
+                s.isProfileCompleted ||
+                  existing?.isProfileCompleted ||
+                  storageAdapter.isProfileCompletedInStorage(s.id) ||
+                  (s.userId && storageAdapter.isProfileCompletedInStorage(s.userId)) ||
+                  (s.email && storageAdapter.isProfileCompletedInStorage(s.email))
+              );
+              map.set(s.id, { ...s, isProfileCompleted: isCompleted });
+            });
+            return Array.from(map.values());
+          });
+        }
+
+        if (remoteLogs.length > 0) {
+          setAuditLogs((prev) => {
+            const map = new Map<string, AuditLog>();
+            prev.forEach((a) => map.set(a.id, a));
+            remoteLogs.forEach((a) => map.set(a.id, a));
+            return Array.from(map.values()).sort(
+              (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+            );
+          });
+        }
+
+        if (remoteAnnouncements.length > 0) {
+          setAnnouncements((prev) => {
+            const map = new Map<string, SystemAnnouncement>();
+            prev.forEach((a) => map.set(a.id, a));
+            remoteAnnouncements.forEach((a) => map.set(a.id, a));
+            return Array.from(map.values());
+          });
+        }
+      } catch (err) {
+        console.warn('[Supabase] Post-login hydration notice:', err);
+      }
+    }
+
+    hydrateAfterLogin();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupabaseConnected, currentUser?.id, setUsers]);
 
   // Derived current profiles for logged-in user
   const currentEmployerProfile = currentUser?.role === 'employer'
