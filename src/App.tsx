@@ -62,6 +62,7 @@ import { MobileDeviceShell } from './components/MobileDeviceShell';
 import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
 import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
 import { GoogleRolePromptModal } from './components/GoogleRolePromptModal';
+import { LoginSuccessToast } from './components/LoginSuccessToast';
 
 const KNOWN_VIEWS = new Set([
   'landing',
@@ -197,7 +198,7 @@ function getPathForView(view: string, params?: any): string | null {
 }
 
 function AppContent() {
-  const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, isPasswordRecovery, showToast } = useApp();
+  const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, isPasswordRecovery, showToast, dismissToast } = useApp();
   const initialRoute = React.useMemo(
     () => (typeof window !== 'undefined' ? resolveInitialRouteFromPath(window.location.pathname) : { view: 'landing', params: {} }),
     []
@@ -216,7 +217,16 @@ function AppContent() {
   // Color UI Interactive Modals State
   const [isMobileDeviceMode, setIsMobileDeviceMode] = useState(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
+  const [loginSuccessToastKey, setLoginSuccessToastKey] = useState<number>(0);
   const prevAuthUserIdRef = React.useRef<string | null>(null);
+
+  const showLoginSuccessToast = React.useCallback(() => {
+    setLoginSuccessToastKey((prev) => prev + 1);
+  }, []);
+
+  const dismissLoginSuccessToast = React.useCallback(() => {
+    setLoginSuccessToastKey(0);
+  }, []);
 
   React.useEffect(() => {
     if (isPasswordRecovery) {
@@ -225,25 +235,30 @@ function AppContent() {
     }
   }, [isPasswordRecovery]);
 
-  // Auto-route newly authenticated OAuth/session users landing on home straight to their portal
+  // Show app-level login confirmation pop-up & auto-route newly authenticated users (email/password or Google OAuth)
   React.useEffect(() => {
     const prevId = prevAuthUserIdRef.current;
     const nextId = currentUser?.id || null;
     prevAuthUserIdRef.current = nextId;
 
-    if (!prevId && nextId && currentUser && currentView === 'landing') {
-      setAuthModalOpen(false);
-      if (currentUser.role === 'admin') {
-        setCurrentView('admin-dashboard');
-      } else if (currentUser.role === 'employer') {
-        const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
-        setCurrentView(done ? 'employer-dashboard' : 'employer-profile-setup');
-      } else if (currentUser.role === 'job_seeker') {
-        const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
-        setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
+    if (!prevId && nextId && currentUser) {
+      dismissToast();
+      showLoginSuccessToast();
+
+      if (currentView === 'landing') {
+        setAuthModalOpen(false);
+        if (currentUser.role === 'admin') {
+          setCurrentView('admin-dashboard');
+        } else if (currentUser.role === 'employer') {
+          const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
+          setCurrentView(done ? 'employer-dashboard' : 'employer-profile-setup');
+        } else if (currentUser.role === 'job_seeker') {
+          const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
+          setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
+        }
       }
     }
-  }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView]);
+  }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView, dismissToast, showLoginSuccessToast]);
 
   // Dynamic page <title> and <meta name="description"> per active view
   React.useEffect(() => {
@@ -268,7 +283,13 @@ function AppContent() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const handleNavigate = (view: string, params?: any) => {
+  const handleNavigate = (
+    view: string,
+    params?: any,
+    overrideUser?: any,
+    overrideProfileCompleted?: boolean
+  ) => {
+    const effectiveUser = overrideUser || currentUser;
     let cleanView = (view || '').trim().replace(/^\/+|\/+$/g, '').replace(/\//g, '-');
     if (cleanView === 'bookmarks' || cleanView === 'saved') {
       setIsBookmarksOpen(true);
@@ -284,16 +305,16 @@ function AppContent() {
       'employer-schedule': 'employer-interviews',
       'employer-reports': 'employer-analytics',
       'admin': 'admin-dashboard',
-      'vacancies': currentUser?.role === 'employer' ? 'employer-jobs' : 'jobs',
-      'applications': currentUser?.role === 'employer' ? 'employer-applicants' : 'seeker-applications',
+      'vacancies': effectiveUser?.role === 'employer' ? 'employer-jobs' : 'jobs',
+      'applications': effectiveUser?.role === 'employer' ? 'employer-applicants' : 'seeker-applications',
       'applicants': 'employer-applicants',
-      'interviews': currentUser?.role === 'employer' ? 'employer-interviews' : 'seeker-interviews',
+      'interviews': effectiveUser?.role === 'employer' ? 'employer-interviews' : 'seeker-interviews',
       'analytics': 'employer-analytics',
-      'profile': currentUser?.role === 'employer' ? 'employer-profile' : 'seeker-profile',
+      'profile': effectiveUser?.role === 'employer' ? 'employer-profile' : 'seeker-profile',
       'job': 'jobs',
       'job-details': 'job-detail',
       'verifications': 'admin-verifications',
-      'reports': currentUser?.role === 'employer' ? 'employer-analytics' : 'admin-reports',
+      'reports': effectiveUser?.role === 'employer' ? 'employer-analytics' : 'admin-reports',
       'audit-logs': 'admin-audit-logs',
       'job-matching': 'admin-job-matching',
       'lra': 'admin-lra',
@@ -309,8 +330,8 @@ function AppContent() {
     }
 
     // MANDATORY ROLE GATEKEEPING & ROUTE PROTECTION:
-    if (!isRouteAllowedForRole(cleanView, currentUser?.role)) {
-      if (!currentUser) {
+    if (!isRouteAllowedForRole(cleanView, effectiveUser?.role)) {
+      if (!effectiveUser) {
         // Unauthenticated guest attempted to access a protected portal
         const requiredRole = getRequiredRoleForRoute(cleanView);
         setAuthRole(requiredRole || 'job_seeker');
@@ -318,7 +339,7 @@ function AppContent() {
         setAuthModalOpen(true);
         showToast({
           title: 'Sign In Required',
-          message: `Please sign in or select a demo account to access the ${requiredRole ? requiredRole.replace('_', ' ') : 'protected'} portal.`,
+          message: `Please sign in to access the ${requiredRole ? requiredRole.replace('_', ' ') : 'protected'} portal.`,
           type: 'info',
         });
         return;
@@ -327,10 +348,10 @@ function AppContent() {
       // Authenticated user attempted cross-role portal access
       showToast({
         title: 'Access Restricted',
-        message: `Your account role (${currentUser.role}) does not have permission to access "${cleanView}". Redirecting to your dashboard.`,
+        message: `Your account role (${effectiveUser.role}) does not have permission to access "${cleanView}". Redirecting to your dashboard.`,
         type: 'error',
       });
-      const homeView = getRoleDefaultView(currentUser.role);
+      const homeView = getRoleDefaultView(effectiveUser.role);
       setCurrentView(homeView);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -338,10 +359,13 @@ function AppContent() {
     // MANDATORY PROFILE SETUP GATE:
     // If a job seeker hasn't completed their profile setup, they must complete it
     // before they can access the dashboard, apply for jobs, or browse features
-    const isSeekerCompleted = isSeekerProfileComplete(currentUser, currentSeekerProfile);
+    const isSeekerCompleted =
+      overrideProfileCompleted !== undefined
+        ? overrideProfileCompleted
+        : isSeekerProfileComplete(effectiveUser, currentSeekerProfile);
 
     if (
-      currentUser?.role === 'job_seeker' &&
+      effectiveUser?.role === 'job_seeker' &&
       !isSeekerCompleted &&
       cleanView !== 'seeker-profile-setup'
     ) {
@@ -351,10 +375,13 @@ function AppContent() {
     }
 
     // MANDATORY EMPLOYER PROFILE SETUP GATE:
-    const isEmployerCompleted = isEmployerProfileComplete(currentUser, currentEmployerProfile);
+    const isEmployerCompleted =
+      overrideProfileCompleted !== undefined
+        ? overrideProfileCompleted
+        : isEmployerProfileComplete(effectiveUser, currentEmployerProfile);
 
     if (
-      currentUser?.role === 'employer' &&
+      effectiveUser?.role === 'employer' &&
       !isEmployerCompleted &&
       cleanView !== 'employer-profile-setup'
     ) {
@@ -758,9 +785,9 @@ function AppContent() {
                 );
 
                 if (isCompleted) {
-                  handleNavigate('seeker-dashboard');
+                  handleNavigate('seeker-dashboard', undefined, loggedInUser, true);
                 } else {
-                  handleNavigate('seeker-profile-setup');
+                  handleNavigate('seeker-profile-setup', undefined, loggedInUser, false);
                 }
               } else if (role === 'employer') {
                 const userEmail = loggedInUser?.email?.toLowerCase() || '';
@@ -774,12 +801,12 @@ function AppContent() {
                   isCompletedArg === true || isEmployerProfileComplete(loggedInUser, matchingEmployer)
                 );
                 if (isCompleted) {
-                  handleNavigate('employer-dashboard');
+                  handleNavigate('employer-dashboard', undefined, loggedInUser, true);
                 } else {
-                  handleNavigate('employer-profile-setup');
+                  handleNavigate('employer-profile-setup', undefined, loggedInUser, false);
                 }
               } else if (role === 'admin') {
-                handleNavigate('admin-dashboard');
+                handleNavigate('admin-dashboard', undefined, loggedInUser, true);
               } else {
                 handleNavigate('landing');
               }
@@ -796,12 +823,24 @@ function AppContent() {
 
       {/* First-Time Google Login Role Selection Prompt (Job Seeker vs Employer) */}
       <GoogleRolePromptModal
-        onRoleSelected={(selectedRole) => {
+        onRoleSelected={(selectedRole, createdUser) => {
           setAuthModalOpen(false);
           handleNavigate(
-            selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup'
+            selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup',
+            undefined,
+            createdUser,
+            false
           );
         }}
+      />
+
+      {/* App-Level Login / Sign-In Confirmation Pop-Up (1.5s auto-dismiss, click-anywhere, × close) */}
+      <LoginSuccessToast
+        key={loginSuccessToastKey}
+        isOpen={loginSuccessToastKey > 0}
+        onDismiss={dismissLoginSuccessToast}
+        message="Successfully logged in!"
+        durationMs={1500}
       />
 
       {/* Toast Notification Container */}

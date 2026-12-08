@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import { Briefcase, Building2, ArrowRight, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
+import { User } from '../types';
+
 interface GoogleRolePromptModalProps {
-  onRoleSelected: (role: 'job_seeker' | 'employer') => void;
+  onRoleSelected: (role: 'job_seeker' | 'employer', user?: User) => void;
 }
 
 export const GoogleRolePromptModal: React.FC<GoogleRolePromptModalProps> = ({
   onRoleSelected,
 }) => {
-  const { pendingGoogleUser, completeGoogleRoleSelection, cancelGoogleRoleSelection, showToast } =
+  const { pendingGoogleUser, completeGoogleRoleSelection, cancelGoogleRoleSelection } =
     useApp();
   const [submittingRole, setSubmittingRole] = useState<'job_seeker' | 'employer' | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -28,15 +30,7 @@ export const GoogleRolePromptModal: React.FC<GoogleRolePromptModalProps> = ({
       return;
     }
 
-    showToast({
-      title: 'Google Account Connected',
-      message:
-        selectedRole === 'employer'
-          ? 'Please complete your establishment profile and upload verification documents.'
-          : 'Please complete your job seeker profile to start matching with local vacancies.',
-      type: 'success',
-    });
-    onRoleSelected(selectedRole);
+    onRoleSelected(selectedRole, res.user);
   };
 
   return (
