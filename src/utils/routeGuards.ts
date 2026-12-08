@@ -1,4 +1,4 @@
-import { UserRole, User, JobSeekerProfile, EmployerProfile } from '../types';
+import { UserRole, User, JobSeekerProfile, EmployerProfile, JobPost } from '../types';
 import { storageAdapter } from '../lib/storageAdapter';
 
 export const PUBLIC_ROUTES = [
@@ -217,6 +217,39 @@ export function isEmployerVerifiedToPostJobs(
   );
   const isVerifiedStatus = profile.status === 'verified';
   return isDetailsComplete && hasUploadedDocs && isVerifiedStatus;
+}
+
+/**
+ * Returns true strictly when the owning employer of a job vacancy is officially
+ * verified by LGU/PESO. When an employers list is provided and contains the
+ * owning employer record, its live `status === 'verified'` is authoritative;
+ * otherwise falls back to `job.companyVerified === true`.
+ */
+export function isJobFromVerifiedEmployer(
+  job?: Partial<JobPost> | null,
+  employers?: Partial<EmployerProfile>[] | null
+): boolean {
+  if (!job) return false;
+  if (Array.isArray(employers) && employers.length > 0 && job.employerId) {
+    const owner = employers.find((e) => e.id === job.employerId);
+    if (owner) {
+      return owner.status === 'verified';
+    }
+  }
+  return Boolean(job.companyVerified);
+}
+
+/**
+ * Returns true strictly when a job vacancy is eligible for public listings,
+ * the Job Seeker feed, and the Decision Tree job-matching engine:
+ * status must be 'active' AND the owning employer must be LGU/PESO-verified.
+ */
+export function isJobVisibleToSeekers(
+  job?: Partial<JobPost> | null,
+  employers?: Partial<EmployerProfile>[] | null
+): boolean {
+  if (!job) return false;
+  return job.status === 'active' && isJobFromVerifiedEmployer(job, employers);
 }
 
 

@@ -16,6 +16,7 @@ import {
   X
 } from 'lucide-react';
 import { EmployerProfile, JobPost } from '../types';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 
 interface EmployerSearchPageProps {
   onNavigate: (view: string, params?: any) => void;
@@ -53,7 +54,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
   }, [employers, searchQuery, selectedMunicipality, selectedIndustry, verifiedOnly]);
 
   const getActiveJobsForEmployer = (employerId: string): JobPost[] => {
-    return jobPosts.filter(j => j.employerId === employerId && j.status === 'active');
+    return jobPosts.filter(j => j.employerId === employerId && isJobVisibleToSeekers(j, employers));
   };
 
   return (
@@ -82,7 +83,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
             <p className="text-[11px] text-slate-300 font-medium">Accredited</p>
           </div>
           <div className="p-3 bg-white/10 rounded-2xl border border-white/10 text-center">
-            <p className="text-xl font-black text-indigo-300 tabular-nums">{jobPosts.filter(j => j.status === 'active').length}</p>
+            <p className="text-xl font-black text-indigo-300 tabular-nums">{jobPosts.filter(j => isJobVisibleToSeekers(j, employers)).length}</p>
             <p className="text-[11px] text-slate-300 font-medium">Open vacancies</p>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { JobPost } from '../types';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, 
@@ -24,12 +25,14 @@ export const SeekerBookmarksModal: React.FC<SeekerBookmarksModalProps> = ({
   onClose,
   onSelectJob,
 }) => {
-  const { jobPosts, bookmarkedJobIds, toggleBookmarkJob } = useApp();
+  const { jobPosts, employers, bookmarkedJobIds, toggleBookmarkJob } = useApp();
   const [jobToRemove, setJobToRemove] = useState<JobPost | null>(null);
 
   if (!isOpen) return null;
 
-  const bookmarkedJobs = jobPosts.filter(j => bookmarkedJobIds.includes(j.id));
+  const bookmarkedJobs = jobPosts.filter(
+    j => bookmarkedJobIds.includes(j.id) && isJobVisibleToSeekers(j, employers)
+  );
 
   const handleConfirmRemove = () => {
     if (jobToRemove) {

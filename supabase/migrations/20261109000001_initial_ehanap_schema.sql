@@ -792,13 +792,17 @@ CREATE POLICY "Seekers delete admin only" ON seeker_profiles
     FOR DELETE USING (public.is_peso_admin());
 
 DROP POLICY IF EXISTS "Public read access to active job posts" ON job_posts;
+DROP POLICY IF EXISTS "Public read access to active job posts from verified employers" ON job_posts;
 DROP POLICY IF EXISTS "Job posts insert employer pending or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts insert verified employer or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts update employer non-approve or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts delete employer own or admin" ON job_posts;
-CREATE POLICY "Public read access to active job posts" ON job_posts
+CREATE POLICY "Public read access to active job posts from verified employers" ON job_posts
     FOR SELECT USING (
-        status = 'active'
+        (
+            status = 'active'
+            AND public.get_employer_status(employer_id) = 'verified'
+        )
         OR public.is_peso_admin()
         OR (
             auth.uid() IS NOT NULL
@@ -811,13 +815,7 @@ CREATE POLICY "Job posts insert verified employer or admin" ON job_posts
         OR (
             auth.uid() IS NOT NULL
             AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
-            AND (
-                status = 'pending_approval'
-                OR (
-                    status = 'active'
-                    AND public.get_employer_status(employer_id) = 'verified'
-                )
-            )
+            AND public.get_employer_status(employer_id) = 'verified'
         )
     );
 CREATE POLICY "Job posts update employer non-approve or admin" ON job_posts

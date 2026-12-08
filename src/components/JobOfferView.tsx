@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getOrCalculateMatch } from '../utils/matchResolver';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { ApplyForJobWindow } from './ApplyForJobWindow';
 import { WriteCompanyReviewModal } from './WriteCompanyReviewModal';
 import { JobCardAppliedStatusBar } from './JobCardAppliedStatusBar';
@@ -114,11 +115,11 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
   // Real employer profile logo
   const employerLogo = job.logoUrl || employer?.logoUrl || fullJobPost?.companyLogo;
 
-  // Other vacancies by this employer
+  // Other active vacancies from verified employers
   const otherJobs = jobPosts.filter(j => 
     (j.employerId === fullJobPost?.employerId || j.companyName.toLowerCase() === job.companyName.toLowerCase()) && 
     j.id !== job.id && 
-    j.status === 'active'
+    isJobVisibleToSeekers(j, employers)
   );
 
   const handleApply = (e?: React.MouseEvent) => {

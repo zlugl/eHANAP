@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { JobOfferView } from '../components/JobOfferView';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 
 interface JobDetailPageProps {
   jobId: string;
@@ -14,6 +15,7 @@ export const JobDetailPage: React.FC<JobDetailPageProps> = ({ jobId, onNavigate,
     employers, 
     applications, 
     currentUser, 
+    currentEmployerProfile,
     showToast,
     bookmarkedJobIds,
     toggleBookmarkJob,
@@ -30,7 +32,16 @@ export const JobDetailPage: React.FC<JobDetailPageProps> = ({ jobId, onNavigate,
     });
   };
 
-  const job = jobPosts.find(j => j.id === jobId);
+  const rawJob = jobPosts.find(j => j.id === jobId);
+  const canViewUnverifiedJob = Boolean(
+    rawJob &&
+      (currentUser?.role === 'admin' ||
+        (currentEmployerProfile && currentEmployerProfile.id === rawJob.employerId))
+  );
+  const job =
+    rawJob && (canViewUnverifiedJob || isJobVisibleToSeekers(rawJob, employers))
+      ? rawJob
+      : undefined;
 
   if (!job) {
     return (

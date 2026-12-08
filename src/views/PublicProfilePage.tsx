@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, User as UserIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DetailedProfileView } from '../components/profile/DetailedProfileView';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 
 export interface PublicProfilePageProps {
   params?: {
@@ -127,7 +128,13 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   }
 
   const employerJobs = matchedEmployer
-    ? jobPosts.filter((j) => j.employerId === matchedEmployer.id && j.status === 'active')
+    ? jobPosts.filter(
+        (j) =>
+          j.employerId === matchedEmployer.id &&
+          (isOwner || currentUser?.role === 'admin'
+            ? j.status === 'active'
+            : isJobVisibleToSeekers(j, employers))
+      )
     : [];
 
   return (

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { ROXAS_BARANGAYS, JOB_CATEGORIES } from '../constants';
 import { getOrCalculateMatch } from '../utils/matchResolver';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { JobCardAppliedStatusBar } from '../components/JobCardAppliedStatusBar';
 import { 
   Search, 
@@ -50,6 +51,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 }) => {
   const { 
     jobPosts, 
+    employers,
     currentSeekerProfile, 
     applications, 
     bookmarkedJobIds, 
@@ -109,7 +111,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
     (minSalaryFilter > 0 || maxSalaryFilter > 0 ? 1 : 0);
 
   const filteredJobs = useMemo(() => {
-    let result = jobPosts.filter(j => j.status === 'active');
+    let result = jobPosts.filter(j => isJobVisibleToSeekers(j, employers));
 
     // 1. Search Query
     if (searchQuery.trim()) {
@@ -243,6 +245,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
     return scoredJobs;
   }, [
     jobPosts, 
+    employers,
     searchQuery, 
     selectedBarangay, 
     selectedCategory, 
@@ -452,7 +455,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
             <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
               <div className="p-3.5 bg-white/10 rounded-2xl border border-white/10 text-center">
                 <p className="text-2xl font-black text-emerald-400 tabular-nums">
-                  {jobPosts.filter(j => j.status === 'active').length}
+                  {jobPosts.filter(j => isJobVisibleToSeekers(j, employers)).length}
                 </p>
                 <p className="text-[11px] text-slate-300 font-medium">Active Vacancies</p>
               </div>

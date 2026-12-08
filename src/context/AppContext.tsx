@@ -41,7 +41,7 @@ import {
   syncAllLocalStorageToSupabase,
   LocalToSupabaseSyncResult,
 } from '../services/supabaseService';
-import { markProfileCompletedInStorage } from '../utils/routeGuards';
+import { markProfileCompletedInStorage, isJobVisibleToSeekers } from '../utils/routeGuards';
 import { storageAdapter } from '../lib/storageAdapter';
 import {
   saveDocument,
@@ -265,7 +265,8 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         : emp.complianceRemarks,
     };
 
-    setEmployers(prev => prev.map(e => e.id === employerId ? updated : e));
+    const nextEmployers = employers.map(e => e.id === employerId ? updated : e);
+    setEmployers(nextEmployers);
     saveDocument(COLLECTIONS.EMPLOYERS, updated);
 
     const notifItem: NotificationItem = {
@@ -300,6 +301,17 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
       jobs.setJobPosts(prev => prev.map(job =>
         job.employerId === employerId ? { ...job, companyVerified: status === 'verified' } : job
       ));
+
+      // When PESO Admin approves an employer, immediately trigger subscription alerts
+      // and Decision Tree matching for their pre-posted active vacancies.
+      if (status === 'verified') {
+        updatedJobs
+          .filter(j => j.status === 'active')
+          .forEach(verifiedJob => {
+            jobs.checkJobSubscriptionsAndNotify(verifiedJob, nextEmployers);
+            jobs.notifyAndCacheCandidateMatches(verifiedJob, undefined, nextEmployers);
+          });
+      }
     }
 
     logAudit('EMPLOYER_STATUS_CHANGED', 'EmployerProfile', employerId, `Status updated to ${status}. Notes: ${notes || 'N/A'}`);
@@ -450,13 +462,13 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     logAudit('PROFILE_UPDATED', 'JobSeekerProfile', seekerId, 'Updated job seeker profile credentials.');
   };
 
-  // Cross-domain: encoding a walk-in seeker triggers automated matching against active job vacancies
+  // Cross-domain: encoding a walk-in seeker triggers automated matching against active vacancies from verified employers
   const encodeWalkInJobSeeker = (
     rawSeekerData: Partial<JobSeekerProfile> & { firstName: string; lastName: string; contactNumber: string }
   ): JobSeekerProfile => {
     const newSeeker = pesoLra.encodeWalkInJobSeeker(rawSeekerData);
     jobs.jobPosts
-      .filter(j => j.status === 'active')
+      .filter(j => isJobVisibleToSeekers(j, employers))
       .forEach(activeJob => {
         jobs.notifyAndCacheCandidateMatches(activeJob, [newSeeker]);
       });

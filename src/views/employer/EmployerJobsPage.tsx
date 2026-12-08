@@ -49,6 +49,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed' | 'archived' | 'pending_approval'>('all');
   const [showSalaryChart, setShowSalaryChart] = useState(false);
   const [copiedJobId, setCopiedJobId] = useState<string | null>(null);
+  const [editingJob, setEditingJob] = useState<JobPost | null>(null);
 
   if (!currentEmployerProfile) {
     return (
@@ -449,21 +450,28 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
                 </div>
 
                 {/* Skills tags */}
-                {job.skillsRequired && job.skillsRequired.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-slate-500 mr-1">Required Skills:</span>
-                    {job.skillsRequired.slice(0, 5).map((skill, sIdx) => (
-                      <span key={sIdx} className="text-[10px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
-                        {skill}
-                      </span>
-                    ))}
-                    {job.skillsRequired.length > 5 && (
-                      <span className="text-[10px] text-slate-400 font-bold">
-                        +{job.skillsRequired.length - 5} more
-                      </span>
-                    )}
-                  </div>
-                )}
+                {(() => {
+                  const displaySkills =
+                    job.skillsRequired && job.skillsRequired.length > 0
+                      ? job.skillsRequired
+                      : job.requiredSkills || [];
+                  if (displaySkills.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-500 mr-1">Required Skills:</span>
+                      {displaySkills.slice(0, 5).map((skill, sIdx) => (
+                        <span key={sIdx} className="text-[10px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-700">
+                          {skill}
+                        </span>
+                      ))}
+                      {displaySkills.length > 5 && (
+                        <span className="text-[10px] text-slate-400 font-bold">
+                          +{displaySkills.length - 5} more
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Candidate Funnel for this job & Actions */}
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -500,6 +508,15 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
                     </button>
 
                     <button
+                      type="button"
+                      onClick={() => setEditingJob(job)}
+                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Edit</span>
+                    </button>
+
+                    <button
                       onClick={() => onNavigate('job-detail', { jobId: job.id })}
                       className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
                     >
@@ -523,6 +540,12 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
           })}
         </div>
       )}
+
+      <CreateJobModal
+        isOpen={Boolean(editingJob)}
+        editingJob={editingJob}
+        onClose={() => setEditingJob(null)}
+      />
 
     </div>
   );

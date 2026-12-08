@@ -34,6 +34,7 @@ import {
   PhoneCall
 } from 'lucide-react';
 import { getOrCalculateMatch, getMatchScoreCategory } from '../../utils/matchResolver';
+import { isJobVisibleToSeekers } from '../../utils/routeGuards';
 
 interface SeekerDashboardProps {
   onNavigate: (view: string, params?: any) => void;
@@ -163,7 +164,9 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
     >();
     if (!currentSeekerProfile || !jobPosts || jobPosts.length === 0) return map;
 
-    jobPosts.forEach(targetJob => {
+    jobPosts
+      .filter(targetJob => isJobVisibleToSeekers(targetJob, employers))
+      .forEach(targetJob => {
       const matchRes = getOrCalculateMatch(currentSeekerProfile, targetJob, { cachedMatches: candidateMatches });
       const cat = getMatchScoreCategory(matchRes.overallMatch);
       map.set(targetJob.id, {
@@ -177,7 +180,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
       });
     });
     return map;
-  }, [currentSeekerProfile, jobPosts, candidateMatches]);
+  }, [currentSeekerProfile, jobPosts, employers, candidateMatches]);
 
   const getJobMatchScore = (jobId: string) => {
     return (
@@ -239,7 +242,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
     ];
 
     return jobPosts
-      .filter(j => j.status === 'active')
+      .filter(j => isJobVisibleToSeekers(j, employers))
       .map((job, idx) => {
         const emp = employers?.find(e => e.id === job.employerId);
         const appCount = (applications || []).filter(a => a.jobId === job.id).length;

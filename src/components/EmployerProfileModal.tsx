@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { 
   Building2, 
   MapPin, 
@@ -59,10 +60,11 @@ export const EmployerProfileModal: React.FC<EmployerProfileModalProps> = ({
     createdAt: new Date().toISOString(),
   };
 
-  // Find other active job vacancies by this employer
-  const companyJobs = jobPosts.filter(j => 
-    (matchedEmployer && j.employerId === matchedEmployer.id) ||
-    (companyName && j.companyName.toLowerCase() === companyName.toLowerCase())
+  // Find active job vacancies from verified employers
+  const companyJobs = jobPosts.filter(j =>
+    ((matchedEmployer && j.employerId === matchedEmployer.id) ||
+      (companyName && j.companyName.toLowerCase() === companyName.toLowerCase())) &&
+    isJobVisibleToSeekers(j, employers)
   );
 
   return (

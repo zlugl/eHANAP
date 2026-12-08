@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ORIENTAL_MINDORO_MUNICIPALITIES } from '../../constants';
 import { isEmployerVerifiedToPostJobs } from '../../utils/routeGuards';
-import { EvaluatedSkillItem, JobMatchWeights, JobPostRequirement, JobSkillItem } from '../../types';
+import { EvaluatedSkillItem, JobMatchWeights, JobPost, JobPostRequirement, JobSkillItem } from '../../types';
 import {
   X,
   AlertCircle,
@@ -23,6 +23,7 @@ interface CreateJobModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  editingJob?: JobPost | null;
 }
 
 /* =====================================================================
@@ -889,8 +890,9 @@ function formatDateReadable(isoDate: string): string {
   }
 }
 
-export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSuccess }) => {
-  const { currentEmployerProfile, createJobPost, showToast } = useApp();
+export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSuccess, editingJob = null }) => {
+  const { currentEmployerProfile, createJobPost, updateJobPost, showToast } = useApp();
+  const isEditMode = Boolean(editingJob);
 
   const categoryKeys = useMemo(() => Object.keys(INDUSTRY_CATEGORIES), []);
 
@@ -999,61 +1001,130 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
   const descInputRef = useRef<HTMLTextAreaElement>(null);
   const eduSectionRef = useRef<HTMLDivElement>(null);
 
-  // Reset form to clean blank defaults whenever modal opens
+  // Reset form to clean blank defaults (or prefill from editingJob) whenever modal opens
   useEffect(() => {
     if (isOpen) {
       setViewMode('form');
       setInlineBanner(null);
-      setTitle('');
       setIsTitleDropdownOpen(false);
       setAutoFillNotice(null);
       setTitleError(false);
-      setCategory('');
-      setSubCategory('');
       setCategoryError(false);
-      setEmploymentType('Full-time');
-      setWorkSetup('On-site');
-      setMunicipality(currentEmployerProfile?.municipality || ORIENTAL_MINDORO_MUNICIPALITIES[0] || 'Roxas');
-      setBarangay('');
-      setSavedBarangayBeforeRemote('');
-      setWorkSchedule('Day Shift');
-      setIsSalaryNegotiable(false);
-      setSalaryMin('');
-      setSalaryMax('');
-      setSavedSalaryBeforeNeg({ min: '', max: '' });
-      setPaySchedule('');
-      setCustomPaySchedule('');
       setSalaryError(false);
       setPayScheduleError(false);
-      setVacanciesInput('');
       setVacanciesError(false);
-      setDeadline('');
       setDeadlineError(false);
-      setIsUrgent(false);
-      setDescription('');
       setDescError(false);
-      setResponsibilitiesInput('');
-      setAcceptedEducationLevels([]);
       setEduError(false);
-      setPreferredCourses([]);
-      setAnyCourseAllowed(false);
       setCourseSearchInput('');
       setIsCourseDropdownOpen(false);
-      setPreferredTesdaQualifications([]);
       setTesdaSearchInput('');
       setIsTesdaDropdownOpen(false);
-      setCareerLevel('Entry-Level');
-      setMinExpYears(0);
-      setOpenToFreshGraduates(true);
-      setSelectedLicenses([]);
-      setActiveSkills([]);
       setSkillSearchInput('');
       setIsSkillDropdownOpen(false);
-      setWeights({ education: 30, skills: 40, experience: 20, eligibility: 10 });
-      setSelectedBenefits([]);
       setCustomBenefitInput('');
+
+      if (editingJob) {
+        const matchedCategory =
+          INDUSTRY_CATEGORIES[editingJob.category]
+            ? editingJob.category
+            : Object.keys(INDUSTRY_CATEGORIES)[0];
+        const rawSchedule = editingJob.paySchedule || editingJob.payFrequency || '';
+        const isKnownSchedule = PAY_SCHEDULE_OPTIONS.includes(rawSchedule);
+
+        const derivedSkills: EvaluatedSkillItem[] =
+          editingJob.evaluatedSkills && editingJob.evaluatedSkills.length > 0
+            ? editingJob.evaluatedSkills.map(s => ({ name: s.name, required: Boolean(s.required) }))
+            : editingJob.skills && editingJob.skills.length > 0
+            ? editingJob.skills.map(s => ({ name: s.name, required: s.priority === 'required' }))
+            : [
+                ...(editingJob.requiredSkills || []).map(name => ({ name, required: true })),
+                ...(editingJob.preferredSkills || []).map(name => ({ name, required: false })),
+              ];
+
+        const minSalStr = editingJob.minSalary && editingJob.minSalary > 0 ? String(editingJob.minSalary) : '';
+        const maxSalStr = editingJob.maxSalary && editingJob.maxSalary > 0 ? String(editingJob.maxSalary) : '';
+
+        setTitle(editingJob.title || '');
+        setCategory(matchedCategory);
+        setSubCategory(editingJob.subCategory || editingJob.department || '');
+        setEmploymentType(editingJob.employmentType || 'Full-time');
+        setWorkSetup(editingJob.workSetup || 'On-site');
+        setMunicipality(editingJob.municipality || currentEmployerProfile?.municipality || 'Roxas');
+        setBarangay(editingJob.barangay || '');
+        setSavedBarangayBeforeRemote(editingJob.barangay || '');
+        setWorkSchedule(editingJob.workSchedule || 'Day Shift');
+        setIsSalaryNegotiable(Boolean(editingJob.isSalaryNegotiable ?? editingJob.salaryNegotiable));
+        setSalaryMin(minSalStr);
+        setSalaryMax(maxSalStr);
+        setSavedSalaryBeforeNeg({ min: minSalStr, max: maxSalStr });
+        setPaySchedule(rawSchedule ? (isKnownSchedule ? rawSchedule : 'Other (Specify)') : 'Monthly (End of Month)');
+        setCustomPaySchedule(rawSchedule && !isKnownSchedule ? rawSchedule : '');
+        setVacanciesInput(String(editingJob.vacanciesCount || editingJob.vacancies || editingJob.positionsAvailable || 1));
+        setDeadline(editingJob.applicationDeadline || editingJob.deadline || '');
+        setIsUrgent(Boolean(editingJob.isUrgent));
+        setDescription(editingJob.description || '');
+        setResponsibilitiesInput(Array.isArray(editingJob.responsibilities) ? editingJob.responsibilities.join('\n') : '');
+        setAcceptedEducationLevels(
+          editingJob.acceptedEducationLevels && editingJob.acceptedEducationLevels.length > 0
+            ? [...editingJob.acceptedEducationLevels]
+            : editingJob.minEducationalAttainment
+            ? editingJob.minEducationalAttainment.split(',').map(s => s.trim()).filter(Boolean)
+            : []
+        );
+        setPreferredCourses(editingJob.preferredCourses ? [...editingJob.preferredCourses] : []);
+        setAnyCourseAllowed(Boolean(editingJob.anyCourseAllowed));
+        setPreferredTesdaQualifications(
+          editingJob.preferredTesdaQualifications ? [...editingJob.preferredTesdaQualifications] : []
+        );
+        setCareerLevel(editingJob.careerLevel || editingJob.experienceLevel || 'Entry-Level');
+        setMinExpYears(editingJob.minExperienceYears ?? 0);
+        setOpenToFreshGraduates(editingJob.openToFreshGraduates ?? (editingJob.minExperienceYears ?? 0) === 0);
+        setSelectedLicenses(
+          Array.from(new Set([...(editingJob.requiredLicenses || []), ...(editingJob.requiredCertifications || [])]))
+        );
+        setActiveSkills(derivedSkills);
+        setWeights(
+          editingJob.matchWeights
+            ? { ...editingJob.matchWeights }
+            : { education: 30, skills: 40, experience: 20, eligibility: 10 }
+        );
+        setSelectedBenefits(editingJob.benefits ? [...editingJob.benefits] : []);
+      } else {
+        setTitle('');
+        setCategory('');
+        setSubCategory('');
+        setEmploymentType('Full-time');
+        setWorkSetup('On-site');
+        setMunicipality(currentEmployerProfile?.municipality || ORIENTAL_MINDORO_MUNICIPALITIES[0] || 'Roxas');
+        setBarangay('');
+        setSavedBarangayBeforeRemote('');
+        setWorkSchedule('Day Shift');
+        setIsSalaryNegotiable(false);
+        setSalaryMin('');
+        setSalaryMax('');
+        setSavedSalaryBeforeNeg({ min: '', max: '' });
+        setPaySchedule('');
+        setCustomPaySchedule('');
+        setVacanciesInput('');
+        setDeadline('');
+        setIsUrgent(false);
+        setDescription('');
+        setResponsibilitiesInput('');
+        setAcceptedEducationLevels([]);
+        setPreferredCourses([]);
+        setAnyCourseAllowed(false);
+        setPreferredTesdaQualifications([]);
+        setCareerLevel('Entry-Level');
+        setMinExpYears(0);
+        setOpenToFreshGraduates(true);
+        setSelectedLicenses([]);
+        setActiveSkills([]);
+        setWeights({ education: 30, skills: 40, experience: 20, eligibility: 10 });
+        setSelectedBenefits([]);
+      }
     }
-  }, [isOpen, currentEmployerProfile?.municipality]);
+  }, [isOpen, editingJob, currentEmployerProfile?.municipality]);
 
   // Close combobox dropdowns on click outside
   useEffect(() => {
@@ -1194,11 +1265,10 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
   if (!isOpen || !currentEmployerProfile) return null;
 
-  // STRICT 3-POINT VERIFICATION CHECK:
-  // 1. Employer profile setup is complete
-  // 2. Required verification documents are uploaded
-  // 3. Employer account status is officially 'verified' by PESO/LGU
-  if (!isEmployerVerifiedToPostJobs(currentEmployerProfile)) {
+  // STRICT 3-POINT VERIFICATION CHECK FOR NEW VACANCIES:
+  // Unverified employers remain blocked from posting NEW vacancies until approved by PESO/LGU,
+  // while still able to edit their own existing pre-posted vacancies in their dashboard.
+  if (!isEditMode && !isEmployerVerifiedToPostJobs(currentEmployerProfile)) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-[3px] motion-safe:animate-in motion-safe:fade-in duration-200 font-sans">
         <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden p-6 sm:p-8 text-center space-y-5">
@@ -1780,7 +1850,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
         ? Number(salaryMax)
         : null;
 
-    const createdJob = createJobPost({
+    const jobPayload = {
       title: cleanTitle,
       employerId: currentEmployerProfile.id,
       companyName: currentEmployerProfile.companyName,
@@ -1815,12 +1885,12 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
       preferredCourses: hasDegreeLevelSelected ? [...preferredCourses] : [],
       preferredTesdaQualifications: hasTesdaLevelSelected ? [...preferredTesdaQualifications] : [],
       anyCourseAllowed,
-      degreeImportance: weights.education >= 25 ? 'required' : 'preferred',
+      degreeImportance: (weights.education >= 25 ? 'required' : 'preferred') as 'required' | 'preferred',
       careerLevel,
       experienceLevel: careerLevel,
       minExperienceYears: effectiveMinExp,
       openToFreshGraduates,
-      experienceImportance: openToFreshGraduates ? 'optional' : 'required',
+      experienceImportance: (openToFreshGraduates ? 'optional' : 'required') as 'optional' | 'required',
       requiredLicenses: [...selectedLicenses],
       requiredCertifications: [...selectedLicenses],
       requiredSkills: reqSkillsList,
@@ -1838,7 +1908,21 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
       applicationDeadline: deadline,
       deadline,
       requirements: structuredRequirements,
-    });
+    };
+
+    if (isEditMode && editingJob) {
+      updateJobPost(editingJob.id, jobPayload);
+      showToast({
+        type: 'success',
+        title: 'Job Vacancy Updated',
+        message: `"${cleanTitle}" has been updated and Decision Tree match scores have been refreshed.`,
+      });
+      onClose();
+      if (onSuccess) onSuccess();
+      return;
+    }
+
+    const createdJob = createJobPost(jobPayload);
 
     if (!createdJob) {
       return;
@@ -1878,7 +1962,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                 id="create-job-modal-title"
                 className="text-white font-semibold text-sm sm:text-base tracking-tight truncate"
               >
-                Post New Job Vacancy (Oriental Mindoro)
+                {isEditMode ? 'Edit Job Vacancy (Oriental Mindoro)' : 'Post New Job Vacancy (Oriental Mindoro)'}
               </h1>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
                 <Star className="w-3 h-3 fill-current" />
@@ -3715,7 +3799,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
               onClick={handlePublish}
               className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Publish Job Vacancy</span>
+              <span>{isEditMode ? 'Save Vacancy Changes' : 'Publish Job Vacancy'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

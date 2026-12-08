@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import {
   JobPost,
   JobStatus,
+  EmployerProfile,
   Application,
   ApplicationStatus,
   ApplicationInterviewDetails,
@@ -31,8 +32,10 @@ import { evaluateResumeForAts } from '../utils/atsEngine';
 import {
   SUPABASE_TABLES,
   COLLECTIONS,
+  fetchAll,
   subscribeToSupabaseTable,
 } from '../services/supabaseService';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { storageAdapter } from '../lib/storageAdapter';
 import { useAuth } from './AuthContext';
 import { useNotification } from './NotificationContext';
@@ -56,7 +59,8 @@ export interface JobsContextType {
   candidateMatches: CandidateMatch[];
   invitations: CandidateInvitation[];
   getMatch: (seeker: JobSeekerProfile | null | undefined, job: JobPost | null | undefined, options?: MatchResolverOptions) => MatchResult;
-  notifyAndCacheCandidateMatches: (job: JobPost, seekersToEvaluate?: JobSeekerProfile[]) => void;
+  checkJobSubscriptionsAndNotify: (newJob: JobPost, employersList?: EmployerProfile[]) => void;
+  notifyAndCacheCandidateMatches: (job: JobPost, seekersToEvaluate?: JobSeekerProfile[], employersList?: EmployerProfile[]) => void;
   createJobPost: (jobData: Omit<JobPost, 'id' | 'postedDate' | 'status' | 'companyVerified'>) => JobPost | null;
   reviewJobVacancy: (jobId: string, status: 'active' | 'for_compliance' | 'rejected' | 'closed', remarks?: string) => void;
   updateJobVacancyStatus: (jobId: string, status: JobStatus) => void;
@@ -148,7 +152,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const unsubs = [
       subscribeToSupabaseTable<JobPost>(SUPABASE_TABLES.JOB_POSTS, (data) => {
-        if (data && data.length > 0) setJobPosts((prev) => mergeById(prev, data));
+        if (data) setJobPosts(data);
       }),
       subscribeToSupabaseTable<Application>(SUPABASE_TABLES.APPLICATIONS, (data) => {
         if (data && data.length > 0) setApplications((prev) => mergeById(prev, data));
@@ -172,8 +176,77 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [isSupabaseConnected]);
 
-  // Check job subscriptions and notify matching job seekers
-  const checkJobSubscriptionsAndNotify = (newJob: JobPost) => {
+  // Re-hydrate RLS-scoped job_posts & recruitment tables whenever authenticated user changes
+  // so unverified employers see their own pre-posted vacancies, admins see all vacancies,
+  // and job seekers / public visitors strictly see only verified employers' active vacancies.
+  useEffect(() => {
+    if (!isSupabaseConnected) return;
+    let cancelled = false;
+
+    async function hydrateJobsForSession() {
+      try {
+        const [remoteJobs, remoteApps, remoteInterviews, remoteMatches, remoteInvites] =
+          await Promise.all([
+            fetchAll<JobPost>(SUPABASE_TABLES.JOB_POSTS),
+            fetchAll<Application>(SUPABASE_TABLES.APPLICATIONS),
+            fetchAll<Interview>(SUPABASE_TABLES.INTERVIEWS),
+            fetchAll<CandidateMatch>(SUPABASE_TABLES.CANDIDATE_MATCHES),
+            fetchAll<CandidateInvitation>(SUPABASE_TABLES.INVITATIONS),
+          ]);
+
+        if (cancelled) return;
+
+        // Replace jobPosts authoritatively with RLS-scoped Supabase rows so switching roles
+        // never leaks unverified employer vacancies cached from a prior employer/admin session.
+        setJobPosts(remoteJobs);
+
+        if (remoteApps.length > 0) {
+          setApplications((prev) => {
+            const map = new Map<string, Application>();
+            prev.forEach((a) => map.set(a.id, a));
+            remoteApps.forEach((a) => map.set(a.id, a));
+            return Array.from(map.values());
+          });
+        }
+        if (remoteInterviews.length > 0) {
+          setInterviews((prev) => {
+            const map = new Map<string, Interview>();
+            prev.forEach((i) => map.set(i.id, i));
+            remoteInterviews.forEach((i) => map.set(i.id, i));
+            return Array.from(map.values());
+          });
+        }
+        if (remoteMatches.length > 0) {
+          setCandidateMatches((prev) => {
+            const map = new Map<string, CandidateMatch>();
+            prev.forEach((m) => map.set(m.id, m));
+            remoteMatches.forEach((m) => map.set(m.id, m));
+            return Array.from(map.values());
+          });
+        }
+        if (remoteInvites.length > 0) {
+          setInvitations((prev) => {
+            const map = new Map<string, CandidateInvitation>();
+            prev.forEach((inv) => map.set(inv.id, inv));
+            remoteInvites.forEach((inv) => map.set(inv.id, inv));
+            return Array.from(map.values());
+          });
+        }
+      } catch (err) {
+        console.warn('[Supabase] Post-login job hydration notice:', err);
+      }
+    }
+
+    hydrateJobsForSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupabaseConnected, currentUser?.id, currentUser?.role]);
+
+  // Check job subscriptions and notify matching job seekers (verified employers only)
+  const checkJobSubscriptionsAndNotify = (newJob: JobPost, employersList: EmployerProfile[] = employers) => {
+    if (!isJobVisibleToSeekers(newJob, employersList)) return;
     const subNotifications: NotificationItem[] = [];
 
     jobSubscriptions.filter(s => s.isActive).forEach(sub => {
@@ -413,8 +486,14 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Automatically evaluate and notify matching job seekers AND LGU/PESO Admin (for walk-in applicants) when a job vacancy is published
-  const notifyAndCacheCandidateMatches = (job: JobPost, seekersToEvaluate: JobSeekerProfile[] = jobSeekers) => {
+  // Automatically evaluate and notify matching job seekers AND LGU/PESO Admin (for walk-in applicants)
+  // Strictly skips unverified employers so seekers are never matched with or notified about unverified postings.
+  const notifyAndCacheCandidateMatches = (
+    job: JobPost,
+    seekersToEvaluate: JobSeekerProfile[] = jobSeekers,
+    employersList: EmployerProfile[] = employers
+  ) => {
+    if (!isJobVisibleToSeekers(job, employersList)) return;
     const newMatches: CandidateMatch[] = [];
     const matchNotifications: NotificationItem[] = [];
     const adminUser = users.find(u => u.role === 'admin');
@@ -582,8 +661,8 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'You have already submitted an application for this position.' };
     }
 
-    if (job.status !== 'active') {
-      return { success: false, message: 'This job vacancy is no longer accepting applications.' };
+    if (!isJobVisibleToSeekers(job, employers)) {
+      return { success: false, message: 'This job vacancy is not open for public applications.' };
     }
 
     const matchResult: MatchResult = getOrCalculateMatch(seeker, job, { cachedMatches: candidateMatches });
@@ -1447,6 +1526,12 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!job) {
       return { success: false, message: 'Job posting not found.' };
     }
+    if (!isJobVisibleToSeekers(job, employers)) {
+      return {
+        success: false,
+        message: 'Only PESO-verified employers with active vacancies can invite candidates to apply.',
+      };
+    }
     const seeker = jobSeekers.find(s => s.id === seekerId);
     if (!seeker) {
       return { success: false, message: 'Candidate profile not found.' };
@@ -1734,6 +1819,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         candidateMatches,
         invitations,
         getMatch,
+        checkJobSubscriptionsAndNotify,
         notifyAndCacheCandidateMatches,
         createJobPost,
         reviewJobVacancy,

@@ -4,6 +4,7 @@ import { JobSeekerProfile, JobPost, PesoReferralSlip, ApplicationStatus } from '
 import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
 import { EncodeWalkInModal } from '../../components/admin/EncodeWalkInModal';
 import { getOrCalculateMatch, outcomeToReferralTier } from '../../utils/matchResolver';
+import { isJobVisibleToSeekers } from '../../utils/routeGuards';
 import { 
   GitPullRequest, 
   Sparkles, 
@@ -42,8 +43,9 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'matching' | 'referrals'>('matching');
+  const activeJobs = jobPosts.filter(j => isJobVisibleToSeekers(j, employers));
   const [selectedJobId, setSelectedJobId] = useState<string>(
-    jobPosts.find(j => j.status === 'active')?.id || jobPosts[0]?.id || ''
+    activeJobs[0]?.id || ''
   );
   const [tierFilter, setTierFilter] = useState<'all' | 'highly' | 'qualified' | 'partial'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,8 +57,7 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
   const [modalJob, setModalJob] = useState<JobPost | null>(null);
   const [viewSlip, setViewSlip] = useState<PesoReferralSlip | null>(null);
 
-  const selectedJob = jobPosts.find(j => j.id === selectedJobId);
-  const activeJobs = jobPosts.filter(j => j.status === 'active');
+  const selectedJob = activeJobs.find(j => j.id === selectedJobId) || activeJobs[0];
 
   // Decision Tree Engine per Job Seeker for the selected vacancy (uses unified 5-Node Decision Tree)
   const scoredCandidates = useMemo(() => {
