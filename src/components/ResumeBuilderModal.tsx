@@ -1,1297 +1,1514 @@
-import React, { useState } from 'react';
-import { exportElementToPdf } from '../utils/pdfExport';
-import { JobSeekerProfile, ResumeFile } from '../types';
-import { useApp } from '../context/AppContext';
-import { evaluateResumeForAts } from '../utils/atsEngine';
-import { 
-  X, 
-  Printer, 
-  Download, 
-  Copy, 
-  Check, 
-  Sparkles, 
-  Building2, 
-  MapPin, 
-  Phone, 
-  Mail, 
-  GraduationCap, 
-  Briefcase, 
-  Award, 
-  ShieldCheck, 
-  FileText,
-  Palette,
-  Sliders,
-  Eye,
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  X,
+  Plus,
+  Trash2,
+  Check,
   CheckCircle2,
   Loader2,
-  Laptop,
-  Landmark,
-  LayoutGrid
+  User as UserIcon,
+  GraduationCap,
+  Briefcase,
+  Sparkles,
+  Palette,
+  FileText,
+  MapPin,
+  Phone,
+  Mail,
+  Award,
+  ShieldCheck,
+  AlertCircle,
+  Eye,
+  Edit3,
+  Upload,
 } from 'lucide-react';
+import {
+  EducationRecord,
+  JobSeekerProfile,
+  ResumeFile,
+  WorkExperienceRecord,
+} from '../types';
+import { useApp } from '../context/AppContext';
+import { evaluateResumeForAts } from '../utils/atsEngine';
+import { uploadResumeIdPhotoToSupabase } from '../services/supabaseService';
+import { getResumeIdPhotoUrl } from '../utils/resumeSourceHelpers';
 
-interface ResumeBuilderModalProps {
+export interface ResumeBuilderModalProps {
   isOpen: boolean;
-  seeker: JobSeekerProfile;
+  seeker: JobSeekerProfile | null;
   onClose: () => void;
+  onSaved?: (resume: ResumeFile) => void;
 }
 
-type TemplateType = 'modern' | 'executive' | 'classic' | 'creative';
+type BuilderTab = 'personal' | 'education' | 'skills' | 'experience' | 'style';
+type TemplateType = 'modern' | 'executive' | 'classic';
 type ColorScheme = 'emerald' | 'indigo' | 'slate' | 'crimson' | 'teal';
 
-export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({ isOpen, seeker, onClose }) => {
-  const [template, setTemplate] = useState<TemplateType>('modern');
-  const [colorScheme, setColorScheme] = useState<ColorScheme>('emerald');
-  const [copied, setCopied] = useState(false);
+const EDUCATION_ATTAINMENT_OPTIONS = [
+  '',
+  'High School / Junior High',
+  'Senior High School',
+  'Vocational / TESDA Certificate',
+  'College Undergraduate',
+  'Associate Degree',
+  "Bachelor's Degree",
+  "Master's Degree",
+  'Doctorate Degree',
+];
 
+const COLOR_MAP: Record<
+  ColorScheme,
+  {
+    primary: string;
+    bg: string;
+    border: string;
+    badgeBg: string;
+    swatch: string;
+    label: string;
+  }
+> = {
+  emerald: {
+    primary: '#047857',
+    bg: '#059669',
+    border: '#059669',
+    badgeBg: '#ECFDF5',
+    swatch: 'bg-emerald-600',
+    label: 'Emerald',
+  },
+  indigo: {
+    primary: '#4338CA',
+    bg: '#4F46E5',
+    border: '#4F46E5',
+    badgeBg: '#EEF2FF',
+    swatch: 'bg-indigo-600',
+    label: 'Indigo',
+  },
+  slate: {
+    primary: '#0F172A',
+    bg: '#0F172A',
+    border: '#1E293B',
+    badgeBg: '#F1F5F9',
+    swatch: 'bg-slate-900',
+    label: 'Slate',
+  },
+  crimson: {
+    primary: '#BE123C',
+    bg: '#E11D48',
+    border: '#E11D48',
+    badgeBg: '#FFF1F2',
+    swatch: 'bg-rose-600',
+    label: 'Crimson',
+  },
+  teal: {
+    primary: '#0F766E',
+    bg: '#0D9488',
+    border: '#0D9488',
+    badgeBg: '#F0FDFA',
+    swatch: 'bg-teal-600',
+    label: 'Teal',
+  },
+};
+
+export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
+  isOpen,
+  seeker,
+  onClose,
+  onSaved,
+}) => {
   const { updateJobSeekerProfile, showToast } = useApp();
-  const [isSavingResume, setIsSavingResume] = useState(false);
-  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const titleId = useId();
 
-  // Section Toggles
+  // Editor navigation & mobile view toggle
+  const [activeTab, setActiveTab] = useState<BuilderTab>('personal');
+  const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
+
+  // Personal & summary state (strictly hydrated from live Supabase profile; blank if unfilled)
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [contactNumber, setContactNumber] = useState('');
+  const [address, setAddress] = useState('');
+  const [barangay, setBarangay] = useState('');
+  const [municipality, setMunicipality] = useState('');
+  const [headline, setHeadline] = useState('');
+  const [professionalSummary, setProfessionalSummary] = useState('');
+
+  // Education state
+  const [educationalAttainment, setEducationalAttainment] = useState('');
+  const [primaryDegree, setPrimaryDegree] = useState('');
+  const [educationList, setEducationList] = useState<EducationRecord[]>([]);
+
+  // Skills state
+  const [technicalSkills, setTechnicalSkills] = useState<string[]>([]);
+  const [softSkills, setSoftSkills] = useState<string[]>([]);
+  const [techSkillInput, setTechSkillInput] = useState('');
+  const [softSkillInput, setSoftSkillInput] = useState('');
+
+  // Experience state
+  const [experienceList, setExperienceList] = useState<WorkExperienceRecord[]>([]);
+
+  // Style & display options
+  const [template, setTemplate] = useState<TemplateType>('modern');
+  const [colorScheme, setColorScheme] = useState<ColorScheme>('slate');
   const [showPhoto, setShowPhoto] = useState(true);
   const [showSummary, setShowSummary] = useState(true);
   const [showCertifications, setShowCertifications] = useState(true);
-  const [showReferences, setShowReferences] = useState(true);
 
-  // Editable customization overrides
-  const [customTitle, setCustomTitle] = useState(seeker?.primaryDegree || 'Professional Specialist');
-  const [customSummary, setCustomSummary] = useState(seeker?.professionalSummary || seeker?.summary || 'Dedicated professional with extensive background in delivering high-impact solutions in Oriental Mindoro.');
+  // 2x2 ID Photo state (PNG/JPG/WEBP uploaded to Supabase Storage)
+  const [idPhotoUrl, setIdPhotoUrl] = useState('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
-    if (seeker) {
-      setCustomTitle(seeker.primaryDegree || 'Professional Specialist');
-      setCustomSummary(seeker.professionalSummary || seeker.summary || 'Dedicated professional with extensive background in delivering high-impact solutions in Oriental Mindoro.');
-    }
-  }, [seeker]);
+  // Submission & validation
+  const [validationError, setValidationError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Hydrate strictly from live seeker profile whenever modal opens
+  useEffect(() => {
+    if (!isOpen || !seeker) return;
+    setValidationError('');
+    setPhotoError('');
+    setActiveTab('personal');
+    setMobilePane('edit');
+
+    setIdPhotoUrl(getResumeIdPhotoUrl(seeker));
+    setFirstName((seeker.firstName || '').trim());
+    setMiddleName((seeker.middleName || '').trim());
+    setLastName((seeker.lastName || '').trim());
+    setEmail((seeker.email || '').trim());
+    setContactNumber((seeker.contactNumber || seeker.phone || '').trim());
+    setAddress((seeker.address || '').trim());
+    setBarangay((seeker.barangay || '').trim());
+    setMunicipality((seeker.municipality || '').trim());
+    setHeadline((seeker.jobTitle || seeker.preferredJobTitle || seeker.primaryDegree || '').trim());
+    setProfessionalSummary((seeker.professionalSummary || seeker.summary || '').trim());
+
+    setEducationalAttainment((seeker.educationalAttainment || '').trim());
+    setPrimaryDegree((seeker.primaryDegree || '').trim());
+    setEducationList(Array.isArray(seeker.education) ? seeker.education.map((e) => ({ ...e })) : []);
+
+    setTechnicalSkills(Array.isArray(seeker.technicalSkills) ? [...seeker.technicalSkills] : []);
+    setSoftSkills(Array.isArray(seeker.softSkills) ? [...seeker.softSkills] : []);
+    setTechSkillInput('');
+    setSoftSkillInput('');
+
+    setExperienceList(
+      Array.isArray(seeker.workExperience) ? seeker.workExperience.map((x) => ({ ...x })) : []
+    );
+  }, [isOpen, seeker]);
+
+  // Escape key closes modal cleanly
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSaving) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isSaving, onClose]);
+
+  const fullName = useMemo(() => {
+    const mid = middleName.trim() ? `${middleName.trim()[0].toUpperCase()}.` : '';
+    return [firstName.trim(), mid, lastName.trim()].filter(Boolean).join(' ').trim();
+  }, [firstName, middleName, lastName]);
+
+  const locationDisplay = useMemo(() => {
+    return [address.trim(), barangay.trim() ? `Brgy. ${barangay.trim()}` : '', municipality.trim()]
+      .filter(Boolean)
+      .join(', ');
+  }, [address, barangay, municipality]);
 
   if (!isOpen || !seeker) return null;
 
-  const handleSaveGeneratedResume = () => {
-    setIsSavingResume(true);
+  const themePalette = COLOR_MAP[colorScheme];
+
+  // 2x2 ID Photo upload handler (PNG, JPG, WEBP -> Supabase Storage)
+  const handleIdPhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setPhotoError('');
+    setIsUploadingPhoto(true);
     try {
-      const genId = `res-gen-${Date.now()}`;
-      const templateTitle = template.charAt(0).toUpperCase() + template.slice(1);
-      const generatedFileName = `${seeker.firstName}_${seeker.lastName}_Resume_${templateTitle}.pdf`;
-
-      const evaluationData = {
-        fileName: generatedFileName,
-        fileType: 'pdf',
-        extractedSkills: seeker.technicalSkills || [],
-        extractedEducation: seeker.educationalAttainment || "Bachelor's Degree",
-        extractedDegree: customTitle || seeker.primaryDegree || '',
-        extractedExperienceYears: (seeker.workExperience || []).reduce((acc, exp) => acc + (exp.yearsOfExperience || 1), 0),
-        contactNumber: seeker.contactNumber,
-        email: seeker.email,
-        firstName: seeker.firstName,
-        lastName: seeker.lastName,
-        municipality: seeker.municipality,
-        professionalSummary: customSummary,
-        certifications: seeker.certifications || [],
-        workExperience: seeker.workExperience || [],
-        education: seeker.education || []
-      };
-
-      const atsResult = evaluateResumeForAts(evaluationData);
-
-      const newResume: ResumeFile = {
-        id: genId,
-        fileName: generatedFileName,
-        fileSize: '156 KB',
-        fileType: 'pdf',
-        uploadedAt: new Date().toISOString(),
-        validationStatus: 'validated',
-        extractedSkills: seeker.technicalSkills || [],
-        extractedEducation: seeker.educationalAttainment || "Bachelor's Degree",
-        extractedDegree: customTitle || seeker.primaryDegree || '',
-        extractedExperienceYears: evaluationData.extractedExperienceYears,
-        atsScore: atsResult.score || 95,
-        atsResult: atsResult
-      };
-
-      const existing = seeker.resumes || [];
-      const updatedResumes = [newResume, ...existing];
-
-      updateJobSeekerProfile(seeker.id, {
-        resumes: updatedResumes,
-        activeResumeId: genId,
-        professionalSummary: customSummary,
-        primaryDegree: customTitle || seeker.primaryDegree
-      });
-
+      const res = await uploadResumeIdPhotoToSupabase(seeker.userId || seeker.id, file);
+      if (!res.success || !res.url) {
+        setPhotoError(res.error || 'Could not upload 2x2 ID photo.');
+        return;
+      }
+      setIdPhotoUrl(res.url);
+      setShowPhoto(true);
       showToast({
-        title: 'Resume Generated Successfully',
-        message: `"${generatedFileName}" was generated with an ATS score of ${newResume.atsScore}% and set as your active system resume.`,
-        type: 'status'
+        title: '2x2 ID Photo Uploaded',
+        message:
+          res.storageMode === 'supabase'
+            ? 'Uploaded to Supabase Storage. Click "Save Resume" to save with your resume.'
+            : '2x2 ID photo attached. Click "Save Resume" to persist with your resume.',
+        type: 'success',
       });
-
-      setTimeout(() => {
-        setIsSavingResume(false);
-        onClose();
-      }, 500);
-    } catch (e) {
-      console.error('Error generating resume:', e);
-      setIsSavingResume(false);
+    } catch (err: any) {
+      setPhotoError(err?.message || 'Failed to upload 2x2 ID photo.');
+    } finally {
+      setIsUploadingPhoto(false);
     }
   };
 
-  const handleDownloadPdf = async () => {
-    const resumeEl = document.getElementById('builder-printable-resume');
-    if (!resumeEl) {
-      window.print();
+  const handleRemoveIdPhoto = () => {
+    setIdPhotoUrl('');
+    setPhotoError('');
+  };
+
+  // Skills handlers
+  const handleAddTechSkill = () => {
+    const clean = techSkillInput.trim();
+    if (!clean) return;
+    if (!technicalSkills.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+      setTechnicalSkills((prev) => [...prev, clean]);
+    }
+    setTechSkillInput('');
+  };
+
+  const handleAddSoftSkill = () => {
+    const clean = softSkillInput.trim();
+    if (!clean) return;
+    if (!softSkills.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+      setSoftSkills((prev) => [...prev, clean]);
+    }
+    setSoftSkillInput('');
+  };
+
+  // Education CRUD
+  const handleAddEducation = () => {
+    setEducationList((prev) => [
+      ...prev,
+      {
+        id: `edu-${Date.now()}`,
+        degreeCourse: '',
+        school: '',
+        yearGraduated: new Date().getFullYear(),
+        educationalAttainment: educationalAttainment || '',
+        honors: '',
+      },
+    ]);
+  };
+
+  const handleUpdateEducation = (idx: number, field: keyof EducationRecord, value: any) => {
+    setEducationList((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const handleRemoveEducation = (idx: number) => {
+    setEducationList((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // Experience CRUD
+  const handleAddExperience = () => {
+    setExperienceList((prev) => [
+      ...prev,
+      {
+        id: `exp-${Date.now()}`,
+        position: '',
+        company: '',
+        startDate: '',
+        endDate: '',
+        isCurrent: false,
+        yearsOfExperience: 1,
+        responsibilities: '',
+      },
+    ]);
+  };
+
+  const handleUpdateExperience = (idx: number, field: keyof WorkExperienceRecord, value: any) => {
+    setExperienceList((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const handleRemoveExperience = (idx: number) => {
+    setExperienceList((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // Save & Sync to Supabase
+  const handleSaveResume = () => {
+    setValidationError('');
+    const cleanFirst = firstName.trim();
+    const cleanLast = lastName.trim();
+    const cleanEmail = email.trim();
+
+    if (!cleanFirst || !cleanLast) {
+      setValidationError('Please enter both your First Name and Last Name before saving your resume.');
+      setActiveTab('personal');
+      setMobilePane('edit');
       return;
     }
 
-    setIsDownloadingPdf(true);
-    try {
-      const templateTitle = template.charAt(0).toUpperCase() + template.slice(1);
-      const safeFirstName = seeker.firstName || 'Candidate';
-      const safeLastName = seeker.lastName || 'Resume';
-      const fileName = `${safeFirstName}_${safeLastName}_Resume_${templateTitle}.pdf`;
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setValidationError('Please enter a valid email address.');
+      setActiveTab('personal');
+      setMobilePane('edit');
+      return;
+    }
 
-      const success = await exportElementToPdf(resumeEl, fileName, {
-        scale: 2,
-        format: 'a4',
-        orientation: 'portrait',
+    setIsSaving(true);
+    try {
+      const cleanedEducation = educationList
+        .filter((e) => e.degreeCourse.trim() || e.school.trim())
+        .map((e) => ({
+          ...e,
+          degreeCourse: e.degreeCourse.trim(),
+          school: e.school.trim(),
+          educationalAttainment: e.educationalAttainment || educationalAttainment || '',
+          honors: (e.honors || '').trim(),
+          yearGraduated: Number(e.yearGraduated) || new Date().getFullYear(),
+        }));
+
+      const cleanedExperience = experienceList
+        .filter((x) => x.position.trim() || x.company.trim())
+        .map((x) => ({
+          ...x,
+          position: x.position.trim(),
+          company: x.company.trim(),
+          startDate: (x.startDate || '').trim(),
+          endDate: x.isCurrent ? 'Present' : (x.endDate || '').trim(),
+          yearsOfExperience: Math.max(0, Number(x.yearsOfExperience) || 0),
+          responsibilities: (x.responsibilities || '').trim(),
+        }));
+
+      const resolvedPrimaryDegree =
+        primaryDegree.trim() || cleanedEducation[0]?.degreeCourse || '';
+      const resolvedAttainment =
+        educationalAttainment.trim() || cleanedEducation[0]?.educationalAttainment || '';
+      const totalExpYears = cleanedExperience.reduce(
+        (sum, exp) => sum + (Number(exp.yearsOfExperience) || 1),
+        0
+      );
+
+      const builderResumeId = `res-builder-${seeker.id}`;
+      const safeFilePrefix = `${cleanFirst}_${cleanLast}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const generatedFileName = `${safeFilePrefix}_eHANAP_Resume.pdf`;
+
+      const atsResult = evaluateResumeForAts({
+        fileName: generatedFileName,
+        fileType: 'pdf',
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        email: cleanEmail,
+        contactNumber: contactNumber.trim(),
+        address: address.trim(),
+        municipality: municipality.trim(),
+        professionalSummary: professionalSummary.trim(),
+        extractedEducation: resolvedAttainment,
+        extractedDegree: resolvedPrimaryDegree,
+        extractedSkills: Array.from(new Set([...technicalSkills, ...softSkills])),
+        extractedExperienceYears: totalExpYears,
+        education: cleanedEducation,
+        workExperience: cleanedExperience,
+        certifications: seeker.certifications || [],
       });
 
-      if (success && showToast) {
-        showToast('Resume PDF downloaded successfully!', 'success');
-      }
-    } catch (err) {
-      console.error('PDF generation error, falling back to window.print():', err);
-      window.print();
+      const builderResume: ResumeFile = {
+        id: builderResumeId,
+        fileName: generatedFileName,
+        fileSize: 'Generated Profile Resume',
+        fileType: 'pdf',
+        uploadedAt: new Date().toISOString(),
+        validationStatus: 'validated',
+        candidateName: fullName,
+        firstName: cleanFirst,
+        middleName: middleName.trim(),
+        lastName: cleanLast,
+        extractedSkills: Array.from(new Set([...technicalSkills, ...softSkills])),
+        extractedEducation: resolvedAttainment,
+        extractedDegree: resolvedPrimaryDegree,
+        extractedExperienceYears: totalExpYears,
+        atsScore: atsResult.score,
+        atsResult,
+        idPhotoUrl: idPhotoUrl.trim(),
+        source: 'builder',
+        isPrimary: true,
+        isDefault: true,
+      };
+
+      // Preserve uploaded resume files while upserting the builder resume entry
+      const existingOthers = (seeker.resumes || [])
+        .filter((r) => r.id !== builderResumeId)
+        .map((r) => ({ ...r, isPrimary: false, isDefault: false }));
+
+      const updatedResumes = [builderResume, ...existingOthers];
+
+      updateJobSeekerProfile(seeker.id, {
+        firstName: cleanFirst,
+        middleName: middleName.trim(),
+        lastName: cleanLast,
+        email: cleanEmail || seeker.email,
+        contactNumber: contactNumber.trim(),
+        phone: contactNumber.trim(),
+        address: address.trim(),
+        barangay: barangay.trim(),
+        municipality: municipality.trim(),
+        ...(idPhotoUrl.trim() ? { profilePicture: idPhotoUrl.trim() } : {}),
+        jobTitle: headline.trim(),
+        preferredJobTitle: headline.trim(),
+        professionalSummary: professionalSummary.trim(),
+        summary: professionalSummary.trim(),
+        educationalAttainment: resolvedAttainment,
+        primaryDegree: resolvedPrimaryDegree,
+        education: cleanedEducation,
+        workExperience: cleanedExperience,
+        technicalSkills,
+        softSkills,
+        yearsOfExperience: totalExpYears,
+        resumes: updatedResumes,
+        activeResumeId: builderResumeId,
+        isProfileCompleted: true,
+      });
+
+      showToast({
+        title: 'Resume Saved & Synced',
+        message: `Your resume was saved to Supabase (ATS readiness: ${atsResult.score}%) and synced with the Decision Tree job matcher.`,
+        type: 'success',
+      });
+
+      onSaved?.(builderResume);
+      onClose();
+    } catch (err: any) {
+      setValidationError(err?.message || 'Unable to save resume changes. Please try again.');
     } finally {
-      setIsDownloadingPdf(false);
+      setIsSaving(false);
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const handleCopyText = () => {
-    const textContent = `
-${seeker.firstName} ${seeker.lastName}
-${customTitle} • ${seeker.municipality}, Oriental Mindoro
-Email: ${seeker.email} | Phone: ${seeker.contactNumber}
-
-PROFESSIONAL SUMMARY
-${customSummary}
-
-WORK EXPERIENCE
-${(seeker.workExperience || []).map(exp => `
-- ${exp.position} at ${exp.company} (${exp.startDate} - ${exp.isCurrent ? 'Present' : exp.endDate})
-  ${exp.responsibilities}
-`).join('')}
-
-EDUCATION
-${(seeker.education || []).map(edu => `
-- ${edu.degreeCourse}
-  ${edu.school} (${edu.yearGraduated}) - ${edu.educationalAttainment} ${edu.honors ? `[${edu.honors}]` : ''}
-`).join('')}
-
-SKILLS & COMPETENCIES
-Technical Skills: ${(seeker.technicalSkills || []).join(', ')}
-Soft Skills: ${seeker.softSkills?.join(', ') || 'Teamwork, Problem Solving'}
-
-CERTIFICATIONS & ELIGIBILITY
-${(seeker.certifications || []).map(c => `- ${c.name} (${c.issuingOrganization}, ${c.dateObtained})`).join('\n')}
-
-REFERENCES
-Available upon request from PESO Oriental Mindoro.
-    `.trim();
-
-    navigator.clipboard.writeText(textContent);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // Color Mapping
-  const colorMap = {
-    emerald: {
-      primary: 'text-emerald-700',
-      bg: 'bg-emerald-600',
-      border: 'border-emerald-600',
-      lightBg: 'bg-emerald-50',
-      badgeBg: 'bg-emerald-100 text-emerald-800',
-    },
-    indigo: {
-      primary: 'text-indigo-700',
-      bg: 'bg-indigo-600',
-      border: 'border-indigo-600',
-      lightBg: 'bg-indigo-50',
-      badgeBg: 'bg-indigo-100 text-indigo-800',
-    },
-    slate: {
-      primary: 'text-slate-900',
-      bg: 'bg-slate-900',
-      border: 'border-slate-800',
-      lightBg: 'bg-slate-100',
-      badgeBg: 'bg-slate-200 text-slate-800',
-    },
-    crimson: {
-      primary: 'text-rose-700',
-      bg: 'bg-rose-600',
-      border: 'border-rose-600',
-      lightBg: 'bg-rose-50',
-      badgeBg: 'bg-rose-100 text-rose-800',
-    },
-    teal: {
-      primary: 'text-teal-700',
-      bg: 'bg-teal-600',
-      border: 'border-teal-600',
-      lightBg: 'bg-teal-50',
-      badgeBg: 'bg-teal-100 text-teal-800',
-    },
-  };
-
-  const currentTheme = colorMap[colorScheme];
-
-  // Full Name formatting with Middle Initial
-  const middleInitial = seeker.middleName 
-    ? `${seeker.middleName.trim()[0].toUpperCase()}.` 
-    : ((seeker as any).middleInitial ? `${(seeker as any).middleInitial.trim()[0].toUpperCase()}.` : '');
-  const candidateFullName = middleInitial 
-    ? `${seeker.firstName} ${middleInitial} ${seeker.lastName}` 
-    : `${seeker.firstName} ${seeker.lastName}`;
-
-  // 1. MODERN TECH TEMPLATE
-  const renderModernTemplate = () => (
-    <div className="space-y-6">
-      {/* Top Accent Gradient Bar */}
-      <div className={`h-2.5 rounded-full ${currentTheme.bg} w-full opacity-90`} />
-
-      {/* Top Resume Header */}
-      <div className={`pb-5 border-b-2 ${currentTheme.border} flex flex-col sm:flex-row items-start justify-between gap-4 sm:gap-6`}>
-        <div className="space-y-1.5 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-              {candidateFullName}
-            </h1>
-            <span className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${currentTheme.badgeBg} ${currentTheme.border}`}>
-              PESO Oriental Mindoro Registered
-            </span>
-          </div>
-
-          <p className={`text-sm font-bold tracking-wide ${currentTheme.primary}`}>
-            {customTitle}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
-            <span className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
-              <MapPin className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.municipality || 'Roxas'}, Oriental Mindoro</span>
-            </span>
-            <span className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
-              <Mail className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.email}</span>
-            </span>
-            <span className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
-              <Phone className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.contactNumber || seeker.phone || '0917-123-4567'}</span>
-            </span>
-          </div>
-        </div>
-
-        {showPhoto && (
-          <div className="relative shrink-0">
-            {seeker.profilePicture ? (
-              <img
-                src={seeker.profilePicture}
-                alt={seeker.firstName}
-                className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-slate-200 shadow-xs"
-              loading="lazy" decoding="async"/>
-            ) : (
-              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300" />
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Summary Section */}
-      {showSummary && (
-        <div className="p-4 rounded-xl bg-slate-50 border-l-4 border-slate-300 space-y-1.5">
-          <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5`}>
-            <FileText className="w-3.5 h-3.5" />
-            <span>Professional Profile Summary</span>
-          </h3>
-          <p className="text-xs text-slate-700 leading-relaxed text-justify">
-            {customSummary}
-          </p>
-        </div>
-      )}
-
-      {/* Modern Two-Column Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        {/* Left Column: Work Experience (Main) */}
-        <div className="md:col-span-7 space-y-5">
-          <div className="space-y-3">
-            <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-200 pb-1.5`}>
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>Work Experience & Roles</span>
-            </h3>
-
-            {seeker.workExperience && seeker.workExperience.length > 0 ? (
-              <div className="space-y-3.5 relative before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {seeker.workExperience.map((exp) => (
-                  <div key={exp.id} className="relative pl-6 text-xs space-y-1">
-                    <span className={`absolute left-1 top-1 w-2.5 h-2.5 rounded-full ${currentTheme.bg} ring-4 ring-white`} />
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-0.5 font-bold text-slate-900">
-                      <span>{exp.position}</span>
-                      <span className="text-[10px] text-slate-500 font-medium shrink-0 bg-slate-100 px-1.5 py-0.5 rounded">
-                        {exp.startDate} - {exp.isCurrent ? 'Present' : exp.endDate}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-semibold text-slate-600">{exp.company}</p>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      {exp.responsibilities}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 italic">Registered for immediate local and regional job placement.</p>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Skills & Education */}
-        <div className="md:col-span-5 space-y-5">
-          {/* Skills & Stack */}
-          <div className="space-y-2.5">
-            <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-200 pb-1.5`}>
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Core Competencies</span>
-            </h3>
-
-            <div>
-              <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Technical:</span>
-              <div className="flex flex-wrap gap-1">
-                {(seeker.technicalSkills || []).map((s, idx) => (
-                  <span key={idx} className="text-[10px] bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Professional:</span>
-              <div className="flex flex-wrap gap-1">
-                {(seeker.softSkills || ['Communication', 'Teamwork', 'Critical Thinking']).map((s, idx) => (
-                  <span key={idx} className="text-[10px] bg-slate-50 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 font-medium">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Education */}
-          <div className="space-y-2.5">
-            <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-200 pb-1.5`}>
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Education</span>
-            </h3>
-
-            {seeker.education && seeker.education.length > 0 ? (
-              seeker.education.map((edu) => (
-                <div key={edu.id} className="text-xs space-y-0.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                  <p className="font-bold text-slate-900 leading-snug">{edu.degreeCourse}</p>
-                  <p className="text-[11px] text-slate-600">{edu.school}</p>
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1">
-                    <span>Graduated: {edu.yearGraduated}</span>
-                    {edu.honors && <span className="font-bold text-emerald-700">{edu.honors}</span>}
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg">
-                <p className="font-bold">{seeker.primaryDegree}</p>
-                <p className="text-[11px] text-slate-500">{seeker.educationalAttainment}</p>
-              </div>
-            )}
-          </div>
-
-          {/* Certifications */}
-          {showCertifications && seeker.certifications && seeker.certifications.length > 0 && (
-            <div className="space-y-2">
-              <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-200 pb-1.5`}>
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Certifications</span>
-              </h3>
-              <div className="space-y-1.5 text-xs">
-                {seeker.certifications.map((c) => (
-                  <div key={c.id} className="p-2 bg-slate-50 rounded-lg border border-slate-200/60">
-                    <p className="font-semibold text-slate-900 text-[11px]">{c.name}</p>
-                    <p className="text-[10px] text-slate-500">{c.issuingOrganization} • {c.dateObtained}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Footer References */}
-      {showReferences && (
-        <div className="pt-4 border-t border-slate-200 text-center space-y-1 text-[10px] text-slate-500">
-          <p className="font-bold text-slate-700">Official Candidate Profile — Public Employment Service Office (PESO)</p>
-          <p>Province of Oriental Mindoro • Document verified through the eHANAP matching database</p>
-        </div>
-      )}
-    </div>
-  );
-
-  // 2. EXECUTIVE TEMPLATE
-  const renderExecutiveTemplate = () => (
-    <div className="space-y-0">
-      {/* High-Impact Executive Header Block */}
-      <div className="bg-slate-950 text-white p-6 sm:p-8 rounded-t-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-b-4 border-amber-500">
-        <div className="space-y-1.5 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-400">
-              Executive Curriculum Vitae
-            </span>
-            <span className="text-slate-500">•</span>
-            <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">
-              CONFIDENTIAL
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-serif font-black tracking-tight text-white">
-            {candidateFullName}
-          </h1>
-
-          <p className="text-sm font-semibold tracking-wide text-slate-300 uppercase">
-            {customTitle}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-2 border-t border-slate-800">
-            <span className="flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-amber-400" />
-              <span>{seeker.municipality || 'Calapan City'}, Oriental Mindoro</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <Mail className="w-3.5 h-3.5 text-amber-400" />
-              <span>{seeker.email}</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <Phone className="w-3.5 h-3.5 text-amber-400" />
-              <span>{seeker.contactNumber || seeker.phone || '0917-555-0192'}</span>
-            </span>
-          </div>
-        </div>
-
-        {showPhoto && (
-          <div className="shrink-0 p-1 rounded-2xl bg-gradient-to-tr from-amber-500 to-slate-700 shadow-lg">
-            {seeker.profilePicture ? (
-              <img
-                src={seeker.profilePicture}
-                alt={seeker.firstName}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover"
-              loading="lazy" decoding="async"/>
-            ) : (
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-slate-900 border border-slate-700" />
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Executive Body Layout */}
-      <div className="p-6 sm:p-8 space-y-6 bg-white rounded-b-2xl">
-        {/* Executive Summary */}
-        {showSummary && (
-          <div className="space-y-1.5 pb-5 border-b border-slate-200">
-            <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-slate-900 flex items-center gap-2">
-              <span className="w-2 h-2 bg-amber-500 rounded-xs" />
-              <span>Executive Brief & Leadership Profile</span>
-            </h3>
-            <p className="text-xs font-serif text-slate-700 leading-relaxed text-justify italic">
-              "{customSummary}"
-            </p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-7">
-          {/* Left Column: Core Competencies & Credentials */}
-          <div className="md:col-span-4 space-y-6 border-r border-slate-100 pr-4">
-            {/* Strategic Competencies */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 pb-1 border-b border-slate-200">
-                Core Competencies
-              </h4>
-              <ul className="space-y-1.5 text-xs text-slate-700">
-                {(seeker.technicalSkills || ['Strategic Planning', 'Operations Governance', 'Risk Management']).map((s, idx) => (
-                  <li key={idx} className="flex items-start gap-1.5">
-                    <span className="text-amber-500 font-bold">•</span>
-                    <span>{s}</span>
-                  </li>
-                ))}
-                {(seeker.softSkills || ['Executive Leadership', 'Stakeholder Management']).map((s, idx) => (
-                  <li key={`soft-${idx}`} className="flex items-start gap-1.5">
-                    <span className="text-slate-400 font-bold">•</span>
-                    <span>{s}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Academic Credentials */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 pb-1 border-b border-slate-200">
-                Education & Credentials
-              </h4>
-              {(seeker.education && seeker.education.length > 0) ? (
-                seeker.education.map((edu) => (
-                  <div key={edu.id} className="text-xs space-y-0.5">
-                    <p className="font-bold text-slate-900">{edu.degreeCourse}</p>
-                    <p className="text-[11px] text-slate-600 font-serif">{edu.school}</p>
-                    <p className="text-[10px] text-slate-400">Class of {edu.yearGraduated}</p>
-                  </div>
-                ))
-              ) : (
-                <div className="text-xs text-slate-700">
-                  <p className="font-bold">{seeker.primaryDegree}</p>
-                  <p className="text-[11px] text-slate-500">{seeker.educationalAttainment}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Accreditations */}
-            {showCertifications && seeker.certifications && seeker.certifications.length > 0 && (
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 pb-1 border-b border-slate-200">
-                  Accreditations
-                </h4>
-                <div className="space-y-1.5 text-xs">
-                  {seeker.certifications.map((c) => (
-                    <div key={c.id} className="text-[11px] text-slate-700">
-                      <p className="font-semibold text-slate-900">{c.name}</p>
-                      <p className="text-[10px] text-slate-500">{c.issuingOrganization}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Leadership & Employment History */}
-          <div className="md:col-span-8 space-y-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 pb-1 border-b border-slate-200">
-              Executive Appointments & Career Trajectory
-            </h4>
-
-            {seeker.workExperience && seeker.workExperience.length > 0 ? (
-              <div className="space-y-4">
-                {seeker.workExperience.map((exp) => (
-                  <div key={exp.id} className="space-y-1 text-xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between font-serif font-bold text-slate-900 text-sm">
-                      <span>{exp.position}</span>
-                      <span className="text-xs text-slate-500 font-sans font-normal">
-                        {exp.startDate} – {exp.isCurrent ? 'Present' : exp.endDate}
-                      </span>
-                    </div>
-                    <p className="text-xs font-bold text-amber-700 tracking-wide uppercase">
-                      {exp.company}
-                    </p>
-                    <p className="text-[11px] text-slate-600 leading-relaxed pt-1">
-                      {exp.responsibilities}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 italic">
-                Senior candidate credentials verified for regional administrative and executive appointment.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Footer */}
-        {showReferences && (
-          <div className="pt-5 border-t border-slate-200 text-center space-y-0.5 text-[10px] text-slate-400">
-            <p className="font-bold text-slate-700 uppercase tracking-widest">
-              PUBLIC EMPLOYMENT SERVICE OFFICE (PESO) EXECUTIVE REGISTRY
-            </p>
-            <p>Provincial Capitol Complex, Oriental Mindoro • DOLE PhilJobNet Verified Profile</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  // 3. CLASSIC PESO TEMPLATE
-  const renderClassicTemplate = () => (
-    <div className="font-serif text-slate-900 space-y-4 p-2 sm:p-4 text-xs">
-      {/* Official Government PESO Header */}
-      <div className="text-center space-y-0.5 pb-2">
-        <p className="text-[10px] tracking-widest uppercase font-sans text-slate-600">
-          Republic of the Philippines
-        </p>
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-800">
-          Province of Oriental Mindoro
-        </p>
-        <p className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-          PUBLIC EMPLOYMENT SERVICE OFFICE (PESO)
-        </p>
-        <div className="py-1">
-          <span className="inline-block border-y-2 border-slate-900 px-6 py-0.5 font-sans font-black text-sm uppercase tracking-wider">
-            PESO PERSONAL DATA SHEET & BIO-DATA
-          </span>
-        </div>
-        <p className="text-[9px] font-sans text-slate-500">
-          Registration Control No: OM-PESO-{seeker.id ? seeker.id.slice(0, 8).toUpperCase() : '2026-REG'}
-        </p>
-      </div>
-
-      {/* Personal Information Grid with 2x2 Photo Box */}
-      <div className="border border-slate-900 p-3 space-y-3">
-        <div className="flex flex-col-reverse sm:flex-row items-start justify-between gap-4">
-          {/* Details Table */}
-          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-[11px]">
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Full Name:</span>
-              <span className="font-bold uppercase">{seeker.lastName}, {seeker.firstName} {seeker.middleName || ''}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Position Applied For:</span>
-              <span className="font-bold">{customTitle}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Civil Status:</span>
-              <span>{seeker.civilStatus || 'Single'}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Residential Address:</span>
-              <span>{seeker.barangay ? `${seeker.barangay}, ` : ''}{seeker.municipality || 'Roxas'}, Oriental Mindoro</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Contact Number:</span>
-              <span>{seeker.contactNumber || seeker.phone || '0917-123-4567'}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Email Address:</span>
-              <span>{seeker.email}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">Highest Attainment:</span>
-              <span className="font-bold">{seeker.educationalAttainment || "College Graduate"}</span>
-            </div>
-            <div>
-              <span className="font-sans text-[9px] font-bold uppercase text-slate-500 block">DOLE Registry Status:</span>
-              <span className="text-emerald-800 font-bold">Active & Verified</span>
-            </div>
-          </div>
-
-          {/* 2x2 Photo Box */}
-          <div className="shrink-0 flex flex-col items-center">
-            {showPhoto && seeker.profilePicture ? (
-              <img
-                src={seeker.profilePicture}
-                alt={seeker.firstName}
-                className="w-24 h-24 border-2 border-slate-900 object-cover"
-              loading="lazy" decoding="async"/>
-            ) : (
-              <div className="w-24 h-24 border-2 border-dashed border-slate-400 flex flex-col items-center justify-center p-1 text-center bg-slate-50">
-                <span className="text-[9px] font-sans font-bold uppercase text-slate-500">2x2 ID Photo</span>
-                <span className="text-[8px] font-sans text-slate-400">Attach here</span>
-              </div>
-            )}
-            <span className="text-[8px] font-sans text-slate-500 uppercase mt-1">Official ID Specimen</span>
-          </div>
-        </div>
-      </div>
-
-      {/* I. Career Objective */}
-      {showSummary && (
-        <div className="space-y-1">
-          <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
-            I. STATEMENT OF OBJECTIVE & PROFESSIONAL QUALIFICATIONS
-          </div>
-          <p className="text-[11px] text-justify leading-relaxed px-1">
-            {customSummary}
-          </p>
-        </div>
-      )}
-
-      {/* II. Educational Background Table */}
-      <div className="space-y-1">
-        <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
-          II. EDUCATIONAL BACKGROUND
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-slate-900 text-[10px]">
-            <thead>
-              <tr className="bg-slate-50 font-sans font-bold">
-                <th className="border border-slate-900 p-1 text-left">Level</th>
-                <th className="border border-slate-900 p-1 text-left">Name of School / Institution</th>
-                <th className="border border-slate-900 p-1 text-left">Degree / Course Earned</th>
-                <th className="border border-slate-900 p-1 text-center w-20">Year Graduated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(seeker.education && seeker.education.length > 0) ? (
-                seeker.education.map((edu, idx) => (
-                  <tr key={edu.id || idx}>
-                    <td className="border border-slate-900 p-1 font-semibold">{idx === 0 ? 'Tertiary' : 'Vocational'}</td>
-                    <td className="border border-slate-900 p-1">{edu.school}</td>
-                    <td className="border border-slate-900 p-1 font-bold">{edu.degreeCourse} {edu.honors ? `(${edu.honors})` : ''}</td>
-                    <td className="border border-slate-900 p-1 text-center">{edu.yearGraduated}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td className="border border-slate-900 p-1 font-semibold">College</td>
-                  <td className="border border-slate-900 p-1">Provincial University / College</td>
-                  <td className="border border-slate-900 p-1 font-bold">{seeker.primaryDegree}</td>
-                  <td className="border border-slate-900 p-1 text-center">Completed</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* III. Work Experience Table */}
-      <div className="space-y-1">
-        <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
-          III. RECORD OF EMPLOYMENT & WORK EXPERIENCE
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-slate-900 text-[10px]">
-            <thead>
-              <tr className="bg-slate-50 font-sans font-bold">
-                <th className="border border-slate-900 p-1 text-left w-28">Inclusive Dates</th>
-                <th className="border border-slate-900 p-1 text-left">Position Title</th>
-                <th className="border border-slate-900 p-1 text-left">Department / Agency / Office</th>
-                <th className="border border-slate-900 p-1 text-left">Status of Appointment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(seeker.workExperience && seeker.workExperience.length > 0) ? (
-                seeker.workExperience.map((exp, idx) => (
-                  <tr key={exp.id || idx}>
-                    <td className="border border-slate-900 p-1 font-sans">{exp.startDate} – {exp.isCurrent ? 'Present' : exp.endDate}</td>
-                    <td className="border border-slate-900 p-1 font-bold">{exp.position}</td>
-                    <td className="border border-slate-900 p-1">{exp.company}</td>
-                    <td className="border border-slate-900 p-1 font-sans">{exp.isCurrent ? 'Active Employee' : 'Permanent / Regular'}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td className="border border-slate-900 p-1 text-center font-sans italic" colSpan={4}>
-                    No prior formal employment history recorded. Candidate registered for PESO job matching.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* IV. Skills & Certifications */}
-      <div className="space-y-1">
-        <div className="bg-slate-100 border border-slate-900 px-2 py-0.5 font-sans font-bold text-[10px] uppercase tracking-wider">
-          IV. TECHNICAL SKILLS, SPECIALIZATIONS & LICENSURES
-        </div>
-        <div className="border border-slate-900 p-2 text-[10px] space-y-1">
-          <p>
-            <strong className="font-sans">Technical Competencies:</strong> {(seeker.technicalSkills || []).join(', ') || 'Computer Literacy, Data Management, Office Applications'}
-          </p>
-          <p>
-            <strong className="font-sans">Soft Skills:</strong> {(seeker.softSkills || ['Communication', 'Teamwork', 'Work Ethics']).join(', ')}
-          </p>
-          {showCertifications && seeker.certifications && seeker.certifications.length > 0 && (
-            <p>
-              <strong className="font-sans">Certificates & Licenses:</strong> {seeker.certifications.map(c => `${c.name} (${c.issuingOrganization}, ${c.dateObtained})`).join('; ')}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* V. Oath & Certification */}
-      {showReferences && (
-        <div className="pt-2 space-y-4">
-          <p className="text-[9px] text-justify font-sans leading-tight text-slate-700">
-            I hereby certify that all information contained in this PESO Bio-Data sheet is true, correct, and complete to the best of my personal knowledge and belief. I authorize the Public Employment Service Office (PESO) Oriental Mindoro to disclose relevant employment data to prospective licensed employers.
-          </p>
-          <div className="flex items-end justify-between pt-4">
-            <div className="text-[9px] font-sans">
-              <p>Date Accomplished: {new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-              <p>Place: Provincial Capitol Complex, Oriental Mindoro</p>
-            </div>
-            <div className="text-center font-sans">
-              <div className="w-48 border-b border-slate-900 mb-1" />
-              <p className="text-[9px] font-bold uppercase">{candidateFullName}</p>
-              <p className="text-[8px] text-slate-500">Applicant Signature over Printed Name</p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  // 4. CREATIVE BENTO TEMPLATE
-  const renderCreativeTemplate = () => (
-    <div className="space-y-4 p-2 sm:p-4">
-      {/* Bento Grid Container */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        {/* Bento Box 1: Hero Identity Card (Spans 2 cols) */}
-        <div className={`md:col-span-2 ${currentTheme.lightBg} border-2 ${currentTheme.border} p-5 rounded-2xl flex flex-col justify-between shadow-2xs`}>
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className={`text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${currentTheme.badgeBg}`}>
-                eHANAP Creative Bento
-              </span>
-              <span className="text-[10px] text-slate-500 font-semibold">• Mindoro Talent</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-              {candidateFullName}
-            </h1>
-
-            <p className={`text-sm font-extrabold ${currentTheme.primary}`}>
-              {customTitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-4">
-            <span className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs border border-slate-200">
-              <MapPin className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.municipality || 'Roxas'}, Oriental Mindoro</span>
-            </span>
-            <span className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs border border-slate-200">
-              <Mail className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.email}</span>
-            </span>
-            <span className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-700 shadow-2xs border border-slate-200">
-              <Phone className="w-3.5 h-3.5 text-slate-400" />
-              <span>{seeker.contactNumber || seeker.phone || '0917-123-4567'}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Bento Box 2: Photo & Availability Box (Spans 1 col) */}
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col items-center justify-center text-center shadow-2xs relative">
-          {showPhoto && seeker.profilePicture ? (
-            <img
-              src={seeker.profilePicture}
-              alt={seeker.firstName}
-              className="w-20 h-20 rounded-2xl object-cover ring-2 ring-slate-200 mb-2"
-            loading="lazy" decoding="async"/>
-          ) : (
-            <div className="w-16 h-16 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 mb-2" />
-          )}
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Available for Hire</span>
-          </span>
-          <span className="text-[10px] text-slate-400 mt-1 font-medium">Verified by PESO Mindoro</span>
-        </div>
-
-        {/* Bento Box 3: Professional Narrative (Spans 3 cols) */}
-        {showSummary && (
-          <div className="md:col-span-3 bg-white border border-slate-200 p-5 rounded-2xl space-y-1.5 shadow-2xs">
-            <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5`}>
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Creative Statement & Vision</span>
-            </h3>
-            <p className="text-xs text-slate-700 leading-relaxed text-justify">
-              {customSummary}
-            </p>
-          </div>
-        )}
-
-        {/* Bento Box 4: Experience Timeline (Spans 2 cols) */}
-        <div className="md:col-span-2 bg-white border border-slate-200 p-5 rounded-2xl space-y-3 shadow-2xs">
-          <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-100 pb-2`}>
-            <Briefcase className="w-3.5 h-3.5" />
-            <span>Employment Journey & Roles</span>
-          </h3>
-
-          {seeker.workExperience && seeker.workExperience.length > 0 ? (
-            <div className="space-y-3">
-              {seeker.workExperience.map((exp) => (
-                <div key={exp.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/60 text-xs space-y-1">
-                  <div className="flex items-center justify-between font-bold text-slate-900">
-                    <span>{exp.position}</span>
-                    <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                      {exp.startDate} - {exp.isCurrent ? 'Present' : exp.endDate}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-semibold text-slate-600">{exp.company}</p>
-                  <p className="text-[11px] text-slate-600 leading-relaxed pt-0.5">
-                    {exp.responsibilities}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 italic">Fresh graduate candidate ready for immediate placement.</p>
-          )}
-        </div>
-
-        {/* Bento Box 5: Skills Stack (Spans 1 col) */}
-        <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-3 shadow-2xs flex flex-col justify-between">
-          <div>
-            <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-100 pb-2 mb-2.5`}>
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Skill Bento</span>
-            </h3>
-
-            <div className="space-y-2">
-              <span className="text-[10px] font-black text-slate-500 uppercase block">Tech Toolkit:</span>
-              <div className="flex flex-wrap gap-1">
-                {(seeker.technicalSkills || []).map((s, idx) => (
-                  <span key={idx} className="text-[10px] bg-slate-100 text-slate-800 font-bold px-2 py-0.5 rounded-lg border border-slate-200">
-                    {s}
-                  </span>
-                ))}
-              </div>
-
-              <span className="text-[10px] font-black text-slate-500 uppercase block pt-1">Soft Strengths:</span>
-              <div className="flex flex-wrap gap-1">
-                {(seeker.softSkills || ['Leadership', 'Adaptability']).map((s, idx) => (
-                  <span key={idx} className="text-[10px] bg-purple-50 text-purple-800 font-bold px-2 py-0.5 rounded-lg border border-purple-200">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100">
-            <span className="text-[10px] font-extrabold text-slate-900 block">ATS Friendly</span>
-            <span className="text-[9px] text-slate-400">Optimized for job matching</span>
-          </div>
-        </div>
-
-        {/* Bento Box 6: Education Card (Spans 1 col) */}
-        <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-2 shadow-2xs">
-          <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-100 pb-2`}>
-            <GraduationCap className="w-3.5 h-3.5" />
-            <span>Alma Mater</span>
-          </h3>
-
-          {(seeker.education && seeker.education.length > 0) ? (
-            seeker.education.map((edu) => (
-              <div key={edu.id} className="text-xs space-y-0.5">
-                <p className="font-bold text-slate-900 leading-snug">{edu.degreeCourse}</p>
-                <p className="text-[11px] text-slate-600">{edu.school}</p>
-                <p className="text-[10px] text-slate-400">{edu.yearGraduated}</p>
-              </div>
-            ))
-          ) : (
-            <div className="text-xs text-slate-700">
-              <p className="font-bold">{seeker.primaryDegree}</p>
-              <p className="text-[11px] text-slate-500">{seeker.educationalAttainment}</p>
-            </div>
-          )}
-        </div>
-
-        {/* Bento Box 7: Certifications & Verification (Spans 2 cols) */}
-        <div className="md:col-span-2 bg-white border border-slate-200 p-5 rounded-2xl space-y-2.5 shadow-2xs">
-          <h3 className={`text-xs font-black uppercase tracking-wider ${currentTheme.primary} flex items-center gap-1.5 border-b border-slate-100 pb-2`}>
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Certifications & PESO Registry Seal</span>
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            {showCertifications && seeker.certifications && seeker.certifications.length > 0 ? (
-              seeker.certifications.map((c) => (
-                <div key={c.id} className="p-2 bg-slate-50 rounded-xl border border-slate-200/60">
-                  <p className="font-bold text-slate-900 text-[11px] truncate">{c.name}</p>
-                  <p className="text-[10px] text-slate-500 truncate">{c.issuingOrganization} ({c.dateObtained})</p>
-                </div>
-              ))
-            ) : (
-              <div className="p-2 bg-slate-50 rounded-xl text-slate-500 text-[11px]">
-                PRC / TESDA verified through official Oriental Mindoro portal.
-              </div>
-            )}
-
-            <div className="p-2 bg-emerald-50 rounded-xl border border-emerald-200/80 text-emerald-900 flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div>
-                <p className="font-bold text-[11px]">PESO Verified Seal</p>
-                <p className="text-[9px] text-emerald-700">Official candidate bio-data verified</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer */}
-      {showReferences && (
-        <div className="pt-2 text-center text-[10px] text-slate-400">
-          <p className="font-bold text-slate-600">PESO Oriental Mindoro • Creative Bento CV</p>
-        </div>
-      )}
-    </div>
+  const inputClass =
+    'w-full px-3 py-2 rounded-xl border border-[#EAEAEA] dark:border-[#2A2D36] bg-[#FFFFFF] dark:bg-[#111318] text-[#111111] dark:text-[#F3F4F6] placeholder-[#9CA3AF] text-xs focus:outline-none focus:ring-2 focus:ring-[#111111] dark:focus:ring-[#F3F4F6]';
+  const labelClass = 'block text-[11px] font-semibold text-[#525866] dark:text-[#A1A7B5] mb-1';
+
+  const hasAnyPreviewContent = Boolean(
+    idPhotoUrl.trim() ||
+      fullName ||
+      email.trim() ||
+      contactNumber.trim() ||
+      professionalSummary.trim() ||
+      primaryDegree.trim() ||
+      educationList.length > 0 ||
+      technicalSkills.length > 0 ||
+      softSkills.length > 0 ||
+      experienceList.length > 0
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto font-sans">
-      
-      {/* Print Stylesheet */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #builder-printable-resume, #builder-printable-resume * {
-            visibility: visible !important;
-          }
-          #builder-printable-resume {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 24px !important;
-            box-shadow: none !important;
-            border: none !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-        }
-      `}</style>
-
-      <div className="bg-white w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[94vh]">
-        
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 font-['Inter',sans-serif]"
+    >
+      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-6xl rounded-[22px] border border-[#EAEAEA] dark:border-[#2A2D36] shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
         {/* Modal Header */}
-        <div className="no-print p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-slate-850 to-indigo-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold text-sm sm:text-base text-white">Interactive Dynamic Resume Builder</h3>
-                <span className="text-[10px] bg-emerald-900 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded-full font-bold">
-                  Live PDF Engine
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">{candidateFullName} • Customize templates, styles & export</p>
+        <header className="px-4 sm:px-6 py-4 bg-[#111111] dark:bg-[#0D0F13] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-sm sm:text-base font-semibold tracking-tight truncate">
+                Resume Builder
+              </h2>
+              <p className="text-[11px] text-white/70 truncate">
+                Edits sync directly to your Supabase profile and Decision Tree job matching engine
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2 ml-auto">
+            {/* Mobile Edit / Preview Switcher */}
+            <div className="flex lg:hidden items-center bg-white/10 p-0.5 rounded-xl border border-white/15 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setMobilePane('edit')}
+                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                  mobilePane === 'edit' ? 'bg-white text-[#111111]' : 'text-white/80'
+                }`}
+              >
+                <Edit3 className="w-3 h-3" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobilePane('preview')}
+                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                  mobilePane === 'preview' ? 'bg-white text-[#111111]' : 'text-white/80'
+                }`}
+              >
+                <Eye className="w-3 h-3" aria-hidden="true" />
+                <span>Preview</span>
+              </button>
+            </div>
+
             <button
-              onClick={handleSaveGeneratedResume}
-              disabled={isSavingResume}
-              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              type="button"
+              onClick={handleSaveResume}
+              disabled={isSaving}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
-              {isSavingResume ? (
+              {isSaving ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Generating...</span>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                  <span>Save as Active Resume</span>
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Save Resume</span>
                 </>
               )}
             </button>
 
-            <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer" aria-label="Close resume builder">
-              <X className="w-5 h-5" />
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              aria-label="Close Resume Builder"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Builder Main Body (Controls Left + Live A4 Canvas Right) */}
-        <div className="flex-1 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 bg-slate-100">
-          
-          {/* Controls & Configuration Sidebar */}
-          <div className="no-print lg:col-span-4 bg-white p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 overflow-y-auto space-y-6 lg:max-h-[calc(94vh-80px)]">
-            
-            {/* Template Selector */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Resume Template Style</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { id: 'modern', label: 'Modern Tech', subtitle: 'Tech & Digital', icon: Laptop },
-                  { id: 'executive', label: 'Executive', subtitle: 'C-Suite & Board', icon: Briefcase },
-                  { id: 'classic', label: 'Classic PESO', subtitle: 'Civil Service PDS', icon: Landmark },
-                  { id: 'creative', label: 'Creative Bento', subtitle: 'Bento Grid Cards', icon: LayoutGrid },
-                ].map(t => {
-                  const Icon = t.icon;
-                  const isSelected = template === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTemplate(t.id as TemplateType)}
-                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between group ${
-                        isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md ring-2 ring-indigo-300'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1.5 w-full">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-105 ${
-                          isSelected ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-600'
-                        }`}>
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        {isSelected && (
-                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 bg-white/25 text-white rounded">
-                            Active
+        {/* Validation Banner */}
+        {validationError && (
+          <div className="px-4 sm:px-6 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-medium flex items-center gap-2 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{validationError}</span>
+          </div>
+        )}
+
+        {/* Main Split Body */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          {/* Left Editor Panel */}
+          <div
+            className={`lg:col-span-5 flex flex-col min-h-0 bg-[#FFFFFF] dark:bg-[#17191E] border-b lg:border-b-0 lg:border-r border-[#EAEAEA] dark:border-[#2A2D36] ${
+              mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
+            }`}
+          >
+            {/* Editor Section Tabs */}
+            <div className="px-3 pt-3 pb-2 border-b border-[#EAEAEA] dark:border-[#2A2D36] flex items-center gap-1 overflow-x-auto shrink-0">
+              {(
+                [
+                  { id: 'personal', label: 'Personal', icon: UserIcon },
+                  { id: 'education', label: 'Education', icon: GraduationCap },
+                  { id: 'skills', label: 'Skills', icon: Sparkles },
+                  { id: 'experience', label: 'Experience', icon: Briefcase },
+                  { id: 'style', label: 'Style', icon: Palette },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111]'
+                        : 'text-[#525866] dark:text-[#A1A7B5] hover:bg-[#F7F7F8] dark:hover:bg-[#20232A]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Editor Form Scroll Area */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              {activeTab === 'personal' && (
+                <div className="space-y-3.5">
+                  {/* Dedicated 2x2 ID Picture Upload Control (1:1 square Philippine Resume ID format) */}
+                  <div className="p-3.5 rounded-2xl bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] space-y-2.5">
+                    <div className="flex items-start gap-3.5">
+                      <div className="w-20 h-20 aspect-square rounded-xl overflow-hidden shrink-0 bg-[#FFFFFF] dark:bg-[#17191E] border border-dashed border-[#D1D5DB] dark:border-[#3B404E] flex items-center justify-center">
+                        {idPhotoUrl ? (
+                          <img
+                            src={idPhotoUrl}
+                            alt="2x2 Resume ID Photo"
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span className="text-[10px] font-medium text-[#6B7280] dark:text-[#9CA3AF] text-center px-1.5 leading-tight">
+                            2x2 ID Photo
                           </span>
                         )}
                       </div>
-                      <div>
-                        <p className={`text-xs font-bold leading-tight ${isSelected ? 'text-white' : 'text-slate-900'}`}>
-                          {t.label}
+
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="text-xs font-semibold text-[#111111] dark:text-[#F3F4F6]">
+                          2x2 ID Picture
                         </p>
-                        <p className={`text-[10px] leading-tight mt-0.5 ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>
-                          {t.subtitle}
+                        <p className="text-[11px] text-[#6B7280] dark:text-[#9CA3AF] leading-snug">
+                          Square 1:1 Philippine resume ID photo (PNG, JPG, or WEBP, max 5 MB).
                         </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <input
+                            ref={photoInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={handleIdPhotoFileChange}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            disabled={isUploadingPhoto}
+                            onClick={() => photoInputRef.current?.click()}
+                            className="px-3 py-1.5 rounded-xl bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                          >
+                            {isUploadingPhoto ? (
+                              <>
+                                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                                <span>Uploading...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-3 h-3" aria-hidden="true" />
+                                <span>{idPhotoUrl ? 'Replace Photo' : 'Upload 2x2 Photo'}</span>
+                              </>
+                            )}
+                          </button>
+
+                          {idPhotoUrl && (
+                            <button
+                              type="button"
+                              disabled={isUploadingPhoto}
+                              onClick={handleRemoveIdPhoto}
+                              className="px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" aria-hidden="true" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
+                    </div>
+
+                    {photoError && (
+                      <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        {photoError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>First Name *</label>
+                      <input
+                        type="text"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder="Enter first name"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Middle Name</label>
+                      <input
+                        type="text"
+                        value={middleName}
+                        onChange={(e) => setMiddleName(e.target.value)}
+                        placeholder="Optional"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Last Name *</label>
+                    <input
+                      type="text"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      placeholder="Enter last name"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>Email Address</label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Phone Number</label>
+                      <input
+                        type="tel"
+                        value={contactNumber}
+                        onChange={(e) => setContactNumber(e.target.value)}
+                        placeholder="09XX XXX XXXX"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>Street / House Address</label>
+                      <input
+                        type="text"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="Street / Sitio"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Barangay</label>
+                      <input
+                        type="text"
+                        value={barangay}
+                        onChange={(e) => setBarangay(e.target.value)}
+                        placeholder="Barangay"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Municipality / City</label>
+                    <input
+                      type="text"
+                      value={municipality}
+                      onChange={(e) => setMunicipality(e.target.value)}
+                      placeholder="e.g., Roxas, Oriental Mindoro"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Headline / Target Role</label>
+                    <input
+                      type="text"
+                      value={headline}
+                      onChange={(e) => setHeadline(e.target.value)}
+                      placeholder="e.g., Store Cashier, IT Support Staff, Civil Engineer"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Professional Summary</label>
+                    <textarea
+                      rows={4}
+                      value={professionalSummary}
+                      onChange={(e) => setProfessionalSummary(e.target.value)}
+                      placeholder="Write a concise summary of your skills, training, and career goals..."
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'education' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 p-3.5 rounded-2xl bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36]">
+                    <div>
+                      <label className={labelClass}>Highest Educational Attainment</label>
+                      <select
+                        value={educationalAttainment}
+                        onChange={(e) => setEducationalAttainment(e.target.value)}
+                        className={inputClass}
+                      >
+                        {EDUCATION_ATTAINMENT_OPTIONS.map((opt) => (
+                          <option key={opt || 'blank'} value={opt}>
+                            {opt || 'Select attainment level...'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Primary Degree / Course / Strand / TESDA Track</label>
+                      <input
+                        type="text"
+                        value={primaryDegree}
+                        onChange={(e) => setPrimaryDegree(e.target.value)}
+                        placeholder="e.g., BS Information Technology, Senior High School GAS, Cookery NC II"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-[#111111] dark:text-[#F3F4F6]">
+                      Education Entries ({educationList.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleAddEducation}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Add Education</span>
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+
+                  {educationList.length === 0 ? (
+                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] p-4 rounded-xl border border-dashed border-[#EAEAEA] dark:border-[#2A2D36] text-center">
+                      No school entries added yet. Click &ldquo;Add Education&rdquo; to include your school and graduation year.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {educationList.map((edu, idx) => (
+                        <div
+                          key={edu.id || idx}
+                          className="p-3.5 rounded-2xl border border-[#EAEAEA] dark:border-[#2A2D36] bg-[#F7F7F8] dark:bg-[#20232A] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-[#525866] dark:text-[#A1A7B5]">
+                              Education #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveEducation(idx)}
+                              aria-label={`Remove education ${idx + 1}`}
+                              className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div>
+                            <label className={labelClass}>Degree / Course / Program</label>
+                            <input
+                              type="text"
+                              value={edu.degreeCourse}
+                              onChange={(e) => handleUpdateEducation(idx, 'degreeCourse', e.target.value)}
+                              placeholder="e.g., BS Accountancy"
+                              className={inputClass}
+                            />
+                          </div>
+                          <div>
+                            <label className={labelClass}>School / Institution</label>
+                            <input
+                              type="text"
+                              value={edu.school}
+                              onChange={(e) => handleUpdateEducation(idx, 'school', e.target.value)}
+                              placeholder="School name"
+                              className={inputClass}
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div>
+                              <label className={labelClass}>Year Graduated</label>
+                              <input
+                                type="number"
+                                value={edu.yearGraduated || ''}
+                                onChange={(e) =>
+                                  handleUpdateEducation(idx, 'yearGraduated', Number(e.target.value))
+                                }
+                                placeholder="2025"
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>Honors / Awards</label>
+                              <input
+                                type="text"
+                                value={edu.honors || ''}
+                                onChange={(e) => handleUpdateEducation(idx, 'honors', e.target.value)}
+                                placeholder="Optional"
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'skills' && (
+                <div className="space-y-5">
+                  {/* Technical / Core Skills */}
+                  <div className="space-y-2.5">
+                    <label className={labelClass}>Technical &amp; Job Skills ({technicalSkills.length})</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={techSkillInput}
+                        onChange={(e) => setTechSkillInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddTechSkill();
+                          }
+                        }}
+                        placeholder="e.g., POS Operation, Excel, AutoCAD, Cookery"
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddTechSkill}
+                        className="px-3.5 py-2 rounded-xl bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] text-xs font-semibold shrink-0 cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {technicalSkills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {technicalSkills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] text-xs font-medium text-[#111111] dark:text-[#F3F4F6]"
+                          >
+                            <span>{skill}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTechnicalSkills((prev) => prev.filter((s) => s !== skill))
+                              }
+                              aria-label={`Remove ${skill}`}
+                              className="text-[#6B7280] hover:text-rose-600 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
+                        Add your skills to improve your Decision Tree match score.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Soft Skills */}
+                  <div className="space-y-2.5 pt-3 border-t border-[#EAEAEA] dark:border-[#2A2D36]">
+                    <label className={labelClass}>Soft &amp; Workplace Skills ({softSkills.length})</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={softSkillInput}
+                        onChange={(e) => setSoftSkillInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddSoftSkill();
+                          }
+                        }}
+                        placeholder="e.g., Customer Service, Teamwork, Communication"
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddSoftSkill}
+                        className="px-3.5 py-2 rounded-xl bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] text-xs font-semibold shrink-0 cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {softSkills.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {softSkills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] text-xs font-medium text-[#111111] dark:text-[#F3F4F6]"
+                          >
+                            <span>{skill}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSoftSkills((prev) => prev.filter((s) => s !== skill))
+                              }
+                              aria-label={`Remove ${skill}`}
+                              className="text-[#6B7280] hover:text-rose-600 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'experience' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-[#111111] dark:text-[#F3F4F6]">
+                      Work Experience ({experienceList.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleAddExperience}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Add Experience</span>
+                    </button>
+                  </div>
+
+                  {experienceList.length === 0 ? (
+                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] p-4 rounded-xl border border-dashed border-[#EAEAEA] dark:border-[#2A2D36] text-center">
+                      No work experience added yet. Fresh graduates can leave this blank or add internships/OJT.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {experienceList.map((exp, idx) => (
+                        <div
+                          key={exp.id || idx}
+                          className="p-3.5 rounded-2xl border border-[#EAEAEA] dark:border-[#2A2D36] bg-[#F7F7F8] dark:bg-[#20232A] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-[#525866] dark:text-[#A1A7B5]">
+                              Experience #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExperience(idx)}
+                              aria-label={`Remove experience ${idx + 1}`}
+                              className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className={labelClass}>Job Title / Role</label>
+                              <input
+                                type="text"
+                                value={exp.position}
+                                onChange={(e) => handleUpdateExperience(idx, 'position', e.target.value)}
+                                placeholder="e.g., Sales Clerk"
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>Company / Employer</label>
+                              <input
+                                type="text"
+                                value={exp.company}
+                                onChange={(e) => handleUpdateExperience(idx, 'company', e.target.value)}
+                                placeholder="Employer name"
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div>
+                              <label className={labelClass}>Start Date</label>
+                              <input
+                                type="text"
+                                value={exp.startDate}
+                                onChange={(e) => handleUpdateExperience(idx, 'startDate', e.target.value)}
+                                placeholder="2023-01"
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>End Date</label>
+                              <input
+                                type="text"
+                                disabled={Boolean(exp.isCurrent)}
+                                value={exp.isCurrent ? 'Present' : exp.endDate || ''}
+                                onChange={(e) => handleUpdateExperience(idx, 'endDate', e.target.value)}
+                                placeholder="2024-12"
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>Years</label>
+                              <input
+                                type="number"
+                                min={0}
+                                step={0.5}
+                                value={exp.yearsOfExperience ?? 1}
+                                onChange={(e) =>
+                                  handleUpdateExperience(
+                                    idx,
+                                    'yearsOfExperience',
+                                    Number(e.target.value)
+                                  )
+                                }
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+                          <label className="inline-flex items-center gap-2 text-[11px] font-medium text-[#525866] dark:text-[#A1A7B5] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(exp.isCurrent)}
+                              onChange={(e) => handleUpdateExperience(idx, 'isCurrent', e.target.checked)}
+                            />
+                            <span>Currently working here</span>
+                          </label>
+                          <div>
+                            <label className={labelClass}>Key Responsibilities &amp; Achievements</label>
+                            <textarea
+                              rows={3}
+                              value={exp.responsibilities}
+                              onChange={(e) =>
+                                handleUpdateExperience(idx, 'responsibilities', e.target.value)
+                              }
+                              placeholder="Describe your main tasks and accomplishments..."
+                              className={inputClass}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'style' && (
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <label className={labelClass}>Layout Template</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'modern', label: 'Modern' },
+                          { id: 'executive', label: 'Executive' },
+                          { id: 'classic', label: 'Classic' },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setTemplate(t.id)}
+                          className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                            template === t.id
+                              ? 'bg-[#111111] dark:bg-[#F3F4F6] text-[#FFFFFF] dark:text-[#111111] border-[#111111] dark:border-[#F3F4F6]'
+                              : 'bg-[#F7F7F8] dark:bg-[#20232A] text-[#525866] dark:text-[#A1A7B5] border-[#EAEAEA] dark:border-[#2A2D36]'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className={labelClass}>Accent Color</label>
+                    <div className="flex items-center gap-2.5">
+                      {(Object.keys(COLOR_MAP) as ColorScheme[]).map((scheme) => (
+                        <button
+                          key={scheme}
+                          type="button"
+                          onClick={() => setColorScheme(scheme)}
+                          title={COLOR_MAP[scheme].label}
+                          aria-label={COLOR_MAP[scheme].label}
+                          className={`w-7 h-7 rounded-full ${COLOR_MAP[scheme].swatch} flex items-center justify-center cursor-pointer transition-transform ${
+                            colorScheme === scheme ? 'ring-2 ring-offset-2 ring-[#111111] dark:ring-[#F3F4F6] scale-110' : 'opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          {colorScheme === scheme && <Check className="w-3.5 h-3.5 text-white" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-[#EAEAEA] dark:border-[#2A2D36]">
+                    <label className={labelClass}>Visible Sections</label>
+                    {[
+                      { label: '2x2 ID Photo Frame', checked: showPhoto, set: setShowPhoto },
+                      { label: 'Professional Summary', checked: showSummary, set: setShowSummary },
+                      {
+                        label: 'Certifications & Licenses',
+                        checked: showCertifications,
+                        set: setShowCertifications,
+                      },
+                    ].map((opt) => (
+                      <label
+                        key={opt.label}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] text-xs cursor-pointer"
+                      >
+                        <span className="font-medium text-[#111111] dark:text-[#F3F4F6]">
+                          {opt.label}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={opt.checked}
+                          onChange={(e) => opt.set(e.target.checked)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-
-            {/* Accent Color Selector */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Accent Color Palette</span>
-              </label>
-              <div className="flex items-center gap-3">
-                {[
-                  { id: 'emerald', bg: 'bg-emerald-600', name: 'Emerald' },
-                  { id: 'indigo', bg: 'bg-indigo-600', name: 'Indigo' },
-                  { id: 'slate', bg: 'bg-slate-900', name: 'Slate' },
-                  { id: 'crimson', bg: 'bg-rose-600', name: 'Crimson' },
-                  { id: 'teal', bg: 'bg-teal-600', name: 'Teal' },
-                ].map(c => (
-                  <button
-                    key={c.id}
-                    onClick={() => setColorScheme(c.id as ColorScheme)}
-                    title={c.name}
-                    className={`w-7 h-7 rounded-full ${c.bg} transition-all flex items-center justify-center ${
-                      colorScheme === c.id ? 'ring-4 ring-slate-300 scale-110' : 'opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    {colorScheme === c.id && <Check className="w-3.5 h-3.5 text-white" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Section Toggles */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Include / Exclude Sections
-              </label>
-              <div className="space-y-2 text-xs">
-                <label className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/60 cursor-pointer">
-                  <span className="font-semibold text-slate-700">Profile Photo</span>
-                  <input
-                    type="checkbox"
-                    checked={showPhoto}
-                    onChange={e => setShowPhoto(e.target.checked)}
-                    className="rounded text-indigo-600"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/60 cursor-pointer">
-                  <span className="font-semibold text-slate-700">Professional Summary</span>
-                  <input
-                    type="checkbox"
-                    checked={showSummary}
-                    onChange={e => setShowSummary(e.target.checked)}
-                    className="rounded text-indigo-600"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/60 cursor-pointer">
-                  <span className="font-semibold text-slate-700">Certifications & Civil Service</span>
-                  <input
-                    type="checkbox"
-                    checked={showCertifications}
-                    onChange={e => setShowCertifications(e.target.checked)}
-                    className="rounded text-indigo-600"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/60 cursor-pointer">
-                  <span className="font-semibold text-slate-700">PESO Verified Endorsement</span>
-                  <input
-                    type="checkbox"
-                    checked={showReferences}
-                    onChange={e => setShowReferences(e.target.checked)}
-                    className="rounded text-indigo-600"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Quick Text Overrides */}
-            <div className="space-y-3 pt-2 border-t border-slate-100 text-xs">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Custom Headline & Objective
-              </label>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Headline / Target Role</label>
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={e => setCustomTitle(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Tailored Bio</label>
-                <textarea
-                  rows={3}
-                  value={customSummary}
-                  onChange={e => setCustomSummary(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 text-xs"
-                />
-              </div>
-            </div>
-
           </div>
 
-          {/* Live A4 Sheet Preview Canvas */}
-          <div className="lg:col-span-8 p-3 sm:p-6 lg:p-8 overflow-y-auto lg:max-h-[calc(94vh-80px)] flex justify-center">
-            
+          {/* Right Live A4 Preview Canvas (always clean white A4 paper with dark ink) */}
+          <div
+            className={`lg:col-span-7 overflow-y-auto p-4 sm:p-6 bg-[#F3F4F6] dark:bg-[#0D0F13] justify-center ${
+              mobilePane === 'edit' ? 'hidden lg:flex' : 'flex'
+            }`}
+          >
             <div
               id="builder-printable-resume"
-              className={`w-full max-w-[760px] min-h-[980px] shadow-xl border border-slate-200 text-slate-800 relative overflow-x-hidden transition-all ${
-                template === 'classic'
-                  ? 'bg-white p-5 sm:p-8 font-serif'
-                  : template === 'executive'
-                  ? 'bg-white p-0 rounded-2xl overflow-hidden'
-                  : template === 'creative'
-                  ? 'bg-slate-100/90 p-4 sm:p-6 rounded-3xl'
-                  : 'bg-white p-4 sm:p-8 md:p-10 rounded-2xl space-y-6'
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#111827',
+                borderTop: `6px solid ${themePalette.bg}`,
+              }}
+              className={`w-full max-w-[720px] min-h-[820px] rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-9 space-y-6 self-start ${
+                template === 'classic' ? 'font-serif' : 'font-sans'
               }`}
             >
-              {template === 'modern' && renderModernTemplate()}
-              {template === 'executive' && renderExecutiveTemplate()}
-              {template === 'classic' && renderClassicTemplate()}
-              {template === 'creative' && renderCreativeTemplate()}
+              {!hasAnyPreviewContent ? (
+                <div className="py-24 text-center space-y-2">
+                  <FileText className="w-10 h-10 mx-auto text-slate-300" aria-hidden="true" />
+                  <p className="text-sm font-semibold text-slate-700">Your live resume preview will appear here</p>
+                  <p className="text-xs text-slate-500">
+                    Start filling in your name, contact details, education, and skills on the left.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Header */}
+                  <div
+                    className="pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                    style={{ borderBottom: `2px solid ${themePalette.border}` }}
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 uppercase">
+                        {fullName || 'YOUR NAME'}
+                      </h1>
+                      {(headline.trim() || primaryDegree.trim()) && (
+                        <p className="text-sm font-semibold" style={{ color: themePalette.primary }}>
+                          {headline.trim() || primaryDegree.trim()}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 pt-1">
+                        {email.trim() && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                            <span>{email.trim()}</span>
+                          </span>
+                        )}
+                        {contactNumber.trim() && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Phone className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                            <span>{contactNumber.trim()}</span>
+                          </span>
+                        )}
+                        {locationDisplay && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                            <span>{locationDisplay}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {showPhoto && (
+                      <div className="w-24 h-24 sm:w-[104px] sm:h-[104px] aspect-square shrink-0 rounded-lg overflow-hidden bg-white border border-dashed border-slate-300 flex items-center justify-center">
+                        {idPhotoUrl ? (
+                          <img
+                            src={idPhotoUrl}
+                            alt={fullName ? `${fullName} 2x2 ID Photo` : '2x2 ID Photo'}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400 text-center px-2 leading-tight">
+                            2x2 ID Photo
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Professional Summary */}
+                  {showSummary && professionalSummary.trim() && (
+                    <section className="space-y-1.5">
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider"
+                        style={{ color: themePalette.primary }}
+                      >
+                        Professional Summary
+                      </h3>
+                      <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                        {professionalSummary.trim()}
+                      </p>
+                    </section>
+                  )}
+
+                  {/* Education */}
+                  {(educationList.length > 0 || primaryDegree.trim() || educationalAttainment.trim()) && (
+                    <section className="space-y-2.5">
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider pb-1 border-b border-slate-200"
+                        style={{ color: themePalette.primary }}
+                      >
+                        Education
+                      </h3>
+                      {educationList.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {educationList.map((edu, idx) => (
+                            <div
+                              key={edu.id || idx}
+                              className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 text-xs"
+                            >
+                              <div>
+                                <p className="font-bold text-slate-900">
+                                  {edu.degreeCourse || primaryDegree}
+                                </p>
+                                <p className="text-slate-600">
+                                  {[edu.school, edu.educationalAttainment].filter(Boolean).join(' • ')}
+                                </p>
+                                {edu.honors && (
+                                  <p className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-1 mt-0.5">
+                                    <Award className="w-3 h-3" aria-hidden="true" />
+                                    <span>{edu.honors}</span>
+                                  </p>
+                                )}
+                              </div>
+                              {edu.yearGraduated ? (
+                                <span className="text-[11px] text-slate-500 font-mono">
+                                  {edu.yearGraduated}
+                                </span>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-xs">
+                          {primaryDegree.trim() && (
+                            <p className="font-bold text-slate-900">{primaryDegree.trim()}</p>
+                          )}
+                          {educationalAttainment.trim() && (
+                            <p className="text-slate-600">{educationalAttainment.trim()}</p>
+                          )}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Skills & Competencies */}
+                  {(technicalSkills.length > 0 || softSkills.length > 0) && (
+                    <section className="space-y-2.5">
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider pb-1 border-b border-slate-200"
+                        style={{ color: themePalette.primary }}
+                      >
+                        Skills &amp; Competencies
+                      </h3>
+                      {technicalSkills.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {technicalSkills.map((sk) => (
+                            <span
+                              key={sk}
+                              style={{ backgroundColor: themePalette.badgeBg, color: themePalette.primary }}
+                              className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200"
+                            >
+                              {sk}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {softSkills.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {softSkills.map((sk) => (
+                            <span
+                              key={sk}
+                              className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"
+                            >
+                              {sk}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Work Experience */}
+                  {experienceList.length > 0 && (
+                    <section className="space-y-3">
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider pb-1 border-b border-slate-200"
+                        style={{ color: themePalette.primary }}
+                      >
+                        Work Experience
+                      </h3>
+                      <div className="space-y-3">
+                        {experienceList.map((exp, idx) => (
+                          <div key={exp.id || idx} className="space-y-0.5 text-xs">
+                            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                              <p className="font-bold text-slate-900">{exp.position}</p>
+                              {(exp.startDate || exp.endDate || exp.isCurrent) && (
+                                <span className="text-[11px] text-slate-500 font-mono">
+                                  {exp.startDate}
+                                  {(exp.startDate && (exp.endDate || exp.isCurrent)) ? ' — ' : ''}
+                                  {exp.isCurrent ? 'Present' : exp.endDate}
+                                </span>
+                              )}
+                            </div>
+                            {exp.company && (
+                              <p className="font-semibold text-slate-700">{exp.company}</p>
+                            )}
+                            {exp.responsibilities && (
+                              <p className="text-slate-600 leading-relaxed whitespace-pre-line pt-0.5">
+                                {exp.responsibilities}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Certifications */}
+                  {showCertifications && seeker.certifications && seeker.certifications.length > 0 && (
+                    <section className="space-y-2">
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider pb-1 border-b border-slate-200"
+                        style={{ color: themePalette.primary }}
+                      >
+                        Certifications &amp; Licenses
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {seeker.certifications.map((cert, idx) => (
+                          <div
+                            key={cert.id || idx}
+                            className="p-2.5 rounded-lg bg-slate-50 border border-slate-200"
+                          >
+                            <p className="font-semibold text-slate-900">{cert.name}</p>
+                            <p className="text-[11px] text-slate-600">
+                              {[cert.issuingOrganization, cert.dateObtained].filter(Boolean).join(' • ')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  <footer className="pt-4 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>eHANAP PESO Roxas, Oriental Mindoro</span>
+                    </span>
+                    <span>Live Profile Resume</span>
+                  </footer>
+                </>
+              )}
             </div>
-
           </div>
-
         </div>
-
       </div>
     </div>
   );

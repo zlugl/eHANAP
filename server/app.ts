@@ -1,6 +1,6 @@
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { handleHealthCheck, handleResumeParsing } from './controllers/resumeController';
+import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck } from './controllers/resumeController';
 
 export interface AppOptions {
   jsonLimit?: string;
@@ -189,10 +189,39 @@ export function createApp(options?: AppOptions): express.Express {
     next();
   });
 
+  // Payload validation middleware for ATS Resume Check endpoint
+  const validateAtsCheckPayload: express.RequestHandler = (req, res, next) => {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid request body: expected a JSON object.',
+      });
+    }
+    const hasFileOrText = [
+      body.fileBase64,
+      body.fileData,
+      body.base64Data,
+      body.fileUrl,
+      body.fileText,
+      body.fileContent,
+      body.resumeText,
+    ].some((v) => typeof v === 'string' && v.trim().length > 0);
+    const hasProfile = Boolean(body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile));
+    if (!hasFileOrText && !hasProfile) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing resume source: provide an uploaded resume file or saved profile data.',
+      });
+    }
+    return next();
+  };
+
   // API Routes
   app.get('/api/health', handleHealthCheck);
   app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
+  app.post('/api/ats-check', rateLimitMiddleware, authMiddleware, validateAtsCheckPayload, handleAtsResumeCheck);
 
   // Strict owner-only profile update endpoint (enforces authUser.id === :userId + payload validation)
   app.put('/api/profile/:userId', rateLimitMiddleware, async (req, res) => {

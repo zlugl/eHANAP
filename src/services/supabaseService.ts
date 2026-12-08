@@ -1310,6 +1310,73 @@ export async function signInWithSupabaseOAuth(
   }
 }
 
+export const RESUME_STORAGE_BUCKET = 'resume-assets';
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Uploads a Job Seeker's 2x2 resume ID photo (PNG, JPG, WEBP) to Supabase Storage
+ * (`resume-assets` bucket) and returns its public URL, falling back gracefully to an
+ * embedded Data URL if offline or if Storage bucket policies block direct uploads.
+ */
+export async function uploadResumeIdPhotoToSupabase(
+  ownerId: string,
+  file: File
+): Promise<{ success: boolean; url?: string; storageMode?: 'supabase' | 'inline'; error?: string }> {
+  const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+  const lowerName = (file.name || '').toLowerCase();
+  const hasAllowedExt = /\.(png|jpe?g|webp)$/i.test(lowerName);
+
+  if (!allowedTypes.has(file.type.toLowerCase()) && !hasAllowedExt) {
+    return { success: false, error: 'Please upload a PNG, JPG, or WEBP image for your 2x2 ID photo.' };
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return { success: false, error: 'Image must be 5 MB or smaller.' };
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const ext = (lowerName.split('.').pop() || 'png').replace(/[^a-z0-9]/g, '') || 'png';
+      const safeOwner = (ownerId || 'seeker').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const objectPath = `id-photos/${safeOwner}/id-2x2-${Date.now()}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from(RESUME_STORAGE_BUCKET)
+        .upload(objectPath, file, {
+          upsert: true,
+          contentType: file.type || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+        });
+
+      if (!uploadErr) {
+        const { data: pub } = supabase.storage
+          .from(RESUME_STORAGE_BUCKET)
+          .getPublicUrl(objectPath);
+        if (pub?.publicUrl) {
+          return { success: true, url: pub.publicUrl, storageMode: 'supabase' };
+        }
+      } else {
+        console.warn('[Supabase Storage] 2x2 photo upload fell back to inline storage:', uploadErr.message);
+      }
+    } catch (err) {
+      console.warn('[Supabase Storage] 2x2 photo upload exception, using inline fallback:', err);
+    }
+  }
+
+  try {
+    const dataUrl = await readFileAsDataUrl(file);
+    return { success: true, url: dataUrl, storageMode: 'inline' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Unable to process the selected image.' };
+  }
+}
+
 export interface TableSyncSummary {
   table: SupabaseTableName;
   localCount: number;

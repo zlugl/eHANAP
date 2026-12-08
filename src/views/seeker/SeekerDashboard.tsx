@@ -7,8 +7,6 @@ import { ApplyForJobWindow } from '../../components/ApplyForJobWindow';
 import { JobCardAppliedStatusBar } from '../../components/JobCardAppliedStatusBar';
 import { formatTrackerDate, getApplicationRefId, getStatusDisplayMeta, getToneBadgeClasses } from '../../utils/applicationStatusUtils';
 import { ResumeUploadModal } from './ResumeUploadModal';
-import { ResumePDFExportModal } from '../../components/ResumePDFExportModal';
-import { ResumeBuilderModal } from '../../components/ResumeBuilderModal';
 import { JobFilterModal, FilterState } from '../../components/JobFilterModal';
 import { 
   Search, 

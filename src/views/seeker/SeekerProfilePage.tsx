@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { isSeekerProfileComplete } from '../../utils/routeGuards';
-import { evaluateResumeForAts } from '../../utils/atsEngine';
 import { EducationRecord, WorkExperienceRecord, CertificationRecord, ResumeFile } from '../../types';
 import { useSeekerProfileForm } from '../../hooks/useSeekerProfileForm';
 import {
@@ -44,9 +43,7 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
   const [isPDFModalOpen, setIsPDFModalOpen] = useState(false);
   const [isResumeBuilderOpen, setIsResumeBuilderOpen] = useState(false);
   const [isAtsModalOpen, setIsAtsModalOpen] = useState(false);
-  const [selectedAtsData, setSelectedAtsData] = useState<{ resume: any; atsResult: any } | null>(
-    null
-  );
+  const [selectedAtsResume, setSelectedAtsResume] = useState<ResumeFile | null>(null);
 
   // Record CRUD state
   const [isEduModalOpen, setIsEduModalOpen] = useState(false);
@@ -100,11 +97,16 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
     );
   }
 
-  // Strict owner permission check
+  // Strict owner permission check (matches by userId, profile id, or verified account email)
   const isOwner = Boolean(
     currentUser &&
       currentUser.role === 'job_seeker' &&
-      (currentUser.id === currentSeekerProfile.userId || currentUser.id === currentSeekerProfile.id)
+      (currentUser.id === currentSeekerProfile.userId ||
+        currentUser.id === currentSeekerProfile.id ||
+        (currentUser.email &&
+          currentSeekerProfile.email &&
+          currentUser.email.trim().toLowerCase() ===
+            currentSeekerProfile.email.trim().toLowerCase()))
   );
 
   // Record CRUD Handlers
@@ -146,18 +148,8 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
     showToast({ title: 'Certificate Saved', message: 'Certification recorded.', type: 'success' });
   };
 
-  const handleOpenAtsAudit = (res: ResumeFile) => {
-    const atsResult =
-      res.atsResult ||
-      evaluateResumeForAts({
-        ...currentSeekerProfile,
-        fileName: res.fileName,
-        extractedSkills: res.extractedSkills || currentSeekerProfile.technicalSkills,
-        extractedDegree: res.extractedDegree || currentSeekerProfile.primaryDegree,
-        extractedEducation: res.extractedEducation || currentSeekerProfile.educationalAttainment,
-        extractedExperienceYears: res.extractedExperienceYears,
-      });
-    setSelectedAtsData({ resume: res, atsResult });
+  const handleOpenAtsAudit = (res?: ResumeFile | null) => {
+    setSelectedAtsResume(res || null);
     setIsAtsModalOpen(true);
   };
 
@@ -216,11 +208,7 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
           onNavigateInterviews={() => onNavigate?.('seeker-interviews')}
           onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
           onOpenPreviewResume={() => setIsPDFModalOpen(true)}
-          onOpenAtsCheck={() =>
-            currentSeekerProfile.resumes?.length
-              ? handleOpenAtsAudit(currentSeekerProfile.resumes[0])
-              : setIsUploadModalOpen(true)
-          }
+          onOpenAtsCheck={() => handleOpenAtsAudit(null)}
           onNavigateTerms={() => onNavigate?.('terms-of-use')}
           onNavigatePrivacy={() => onNavigate?.('privacy-policy')}
           onLogout={() => {
@@ -410,26 +398,30 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
             <ResumePDFExportModal
               isOpen={isPDFModalOpen}
               onClose={() => setIsPDFModalOpen(false)}
-              profile={currentSeekerProfile}
+              seeker={currentSeekerProfile}
+              onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
+              onOpenUploadResume={() => setIsUploadModalOpen(true)}
             />
           )}
           {isResumeBuilderOpen && (
             <ResumeBuilderModal
               isOpen={isResumeBuilderOpen}
+              seeker={currentSeekerProfile}
               onClose={() => setIsResumeBuilderOpen(false)}
-              onSaved={() => {}}
             />
           )}
-          {isAtsModalOpen && selectedAtsData && (
+          {isAtsModalOpen && (
             <AtsResumeModal
               isOpen={isAtsModalOpen}
               onClose={() => {
                 setIsAtsModalOpen(false);
-                setSelectedAtsData(null);
+                setSelectedAtsResume(null);
               }}
-              resume={selectedAtsData.resume}
-              atsResult={selectedAtsData.atsResult}
-              onUpdateResume={() => {}}
+              candidateName={fullName || emailText}
+              seeker={currentSeekerProfile}
+              initialResume={selectedAtsResume}
+              onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
+              onOpenUploadResume={() => setIsUploadModalOpen(true)}
             />
           )}
         </>

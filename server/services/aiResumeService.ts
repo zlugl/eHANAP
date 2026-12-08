@@ -1,5 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore';
+import { evaluateResumeForAts } from '../../src/utils/atsEngine';
+import type { AtsScanResult, JobPost } from '../../src/types';
 import type { ResumeParsePayload, ExtractedResumeData, ResumeApiResponse, CircuitBreakerStatus } from '../types';
 
 /**
@@ -158,10 +160,9 @@ export function buildGeminiContents(
 }
 
 export const CANDIDATE_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
   'gemini-flash-latest',
-  'gemini-3.1-flash-lite',
 ];
 
 export const RESUME_RESPONSE_SCHEMA = {
@@ -419,5 +420,371 @@ export async function parseResumeWithAi(
     success: true,
     source: 'document-text-extractor',
     extracted: extracted as any,
+  };
+}
+
+export interface AtsCheckRequestPayload {
+  sourceType?: 'file' | 'profile';
+  fileName?: string;
+  fileType?: string;
+  fileUrl?: string;
+  fileBase64?: string;
+  mimeType?: string;
+  resumeText?: string;
+  targetRole?: string;
+  targetJob?: Partial<JobPost> | null;
+  profile?: {
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    email?: string;
+    contactNumber?: string;
+    address?: string;
+    barangay?: string;
+    municipality?: string;
+    professionalSummary?: string;
+    educationalAttainment?: string;
+    primaryDegree?: string;
+    technicalSkills?: string[];
+    softSkills?: string[];
+    education?: any[];
+    workExperience?: any[];
+    certifications?: any[];
+  } | null;
+}
+
+export interface AtsCheckApiResponse {
+  success: boolean;
+  source: string;
+  usedAi: boolean;
+  rateLimited?: boolean;
+  atsResult: AtsScanResult & {
+    strengths?: string[];
+    statusLabel?: string;
+  };
+}
+
+const ATS_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    score: { type: Type.NUMBER },
+    statusLabel: { type: Type.STRING },
+    strengths: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    matchedKeywords: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    missingKeywords: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    recommendations: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    readabilityScore: { type: Type.NUMBER },
+  },
+  required: ['score', 'matchedKeywords', 'missingKeywords', 'recommendations'],
+};
+
+function computeAtsGrade(score: number): 'A+' | 'A' | 'B' | 'C' | 'D' {
+  if (score >= 92) return 'A+';
+  if (score >= 82) return 'A';
+  if (score >= 70) return 'B';
+  if (score >= 55) return 'C';
+  return 'D';
+}
+
+function computeStatusLabel(score: number): string {
+  if (score >= 85) return 'Excellent ATS Readiness';
+  if (score >= 70) return 'Strong Match';
+  if (score >= 55) return 'Needs Optimization';
+  return 'Major Improvements Needed';
+}
+
+function buildResumeSummaryTextFromProfile(profile: NonNullable<AtsCheckRequestPayload['profile']>): string {
+  const fullName = [profile.firstName, profile.middleName, profile.lastName].filter(Boolean).join(' ').trim();
+  const location = [profile.address, profile.barangay, profile.municipality].filter(Boolean).join(', ');
+  const eduLines = (profile.education || [])
+    .map((e: any) => `${e.degreeCourse || ''} — ${e.school || ''} (${e.yearGraduated || ''}) [${e.educationalAttainment || ''}]`.trim())
+    .filter(Boolean);
+  const expLines = (profile.workExperience || [])
+    .map((x: any) => `${x.position || ''} at ${x.company || ''} (${x.startDate || ''} - ${x.isCurrent ? 'Present' : x.endDate || ''}): ${x.responsibilities || ''}`.trim())
+    .filter(Boolean);
+  const certLines = (profile.certifications || [])
+    .map((c: any) => (typeof c === 'string' ? c : `${c.name || ''} (${c.issuingOrganization || ''})`).trim())
+    .filter(Boolean);
+
+  return [
+    fullName ? `NAME: ${fullName}` : '',
+    profile.email ? `EMAIL: ${profile.email}` : '',
+    profile.contactNumber ? `PHONE: ${profile.contactNumber}` : '',
+    location ? `LOCATION: ${location}` : '',
+    profile.educationalAttainment ? `EDUCATIONAL ATTAINMENT: ${profile.educationalAttainment}` : '',
+    profile.primaryDegree ? `DEGREE / COURSE: ${profile.primaryDegree}` : '',
+    profile.professionalSummary ? `PROFESSIONAL SUMMARY:\n${profile.professionalSummary}` : '',
+    eduLines.length ? `EDUCATION:\n${eduLines.join('\n')}` : '',
+    expLines.length ? `WORK EXPERIENCE:\n${expLines.join('\n')}` : '',
+    (profile.technicalSkills || []).length ? `TECHNICAL SKILLS: ${(profile.technicalSkills || []).join(', ')}` : '',
+    (profile.softSkills || []).length ? `SOFT SKILLS: ${(profile.softSkills || []).join(', ')}` : '',
+    certLines.length ? `CERTIFICATIONS: ${certLines.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
+ * Runs structured ATS compatibility analysis on either an uploaded resume document
+ * or saved Resume Builder / profile data using Gemini AI (with deterministic fallback).
+ */
+export async function analyzeResumeAtsWithAi(
+  payload: AtsCheckRequestPayload,
+  extractedDocText: string,
+  buffer: Buffer | null,
+  options?: { isPdf?: boolean; isDocx?: boolean; isImage?: boolean }
+): Promise<AtsCheckApiResponse> {
+  const profile = payload.profile || null;
+  const profileText = profile ? buildResumeSummaryTextFromProfile(profile) : '';
+  const combinedText = (extractedDocText || payload.resumeText || profileText || '').trim();
+  const targetRole = (payload.targetRole || payload.targetJob?.title || '').trim();
+
+  // Compute baseline deterministic audit (guarantees consistent section scores & fallback)
+  const extractedFromText = combinedText ? extractResumeInfoFromText(combinedText, payload.fileName) : null;
+  const targetJobObj: JobPost | null = payload.targetJob?.title
+    ? ({
+        id: payload.targetJob.id || 'target-job',
+        title: payload.targetJob.title,
+        companyName: payload.targetJob.companyName || '',
+        description: payload.targetJob.description || '',
+        requiredSkills: payload.targetJob.requiredSkills || [],
+        preferredSkills: payload.targetJob.preferredSkills || [],
+        minEducationalAttainment: payload.targetJob.minEducationalAttainment || '',
+        preferredDegree: payload.targetJob.preferredDegree || '',
+        minExperienceYears: payload.targetJob.minExperienceYears ?? 0,
+        requiredCertifications: payload.targetJob.requiredCertifications || [],
+        technicalSkills: payload.targetJob.technicalSkills || [],
+        softSkills: payload.targetJob.softSkills || [],
+        responsibilities: payload.targetJob.responsibilities || [],
+        employmentType: payload.targetJob.employmentType || 'Full-time',
+        municipality: payload.targetJob.municipality || 'Roxas',
+        companyMunicipality: payload.targetJob.companyMunicipality || 'Roxas',
+        companyVerified: true,
+        employerId: payload.targetJob.employerId || '',
+        category: payload.targetJob.category || '',
+        vacanciesCount: payload.targetJob.vacanciesCount || 1,
+        applicationDeadline: payload.targetJob.applicationDeadline || '',
+        postedDate: payload.targetJob.postedDate || '',
+        status: 'active',
+      } as JobPost)
+    : targetRole
+    ? ({
+        id: 'custom-role',
+        title: targetRole,
+        companyName: 'Target Role',
+        description: `Target role: ${targetRole}`,
+        requiredSkills: targetRole
+          .split(/[\s,/()-]+/)
+          .map((t) => t.trim())
+          .filter((t) => t.length >= 3),
+        preferredSkills: [],
+        minEducationalAttainment: '',
+        preferredDegree: '',
+        minExperienceYears: 0,
+        requiredCertifications: [],
+        technicalSkills: [],
+        softSkills: [],
+        responsibilities: [],
+        employmentType: 'Full-time',
+        municipality: 'Roxas',
+        companyMunicipality: 'Roxas',
+        companyVerified: true,
+        employerId: '',
+        category: '',
+        vacanciesCount: 1,
+        applicationDeadline: '',
+        postedDate: '',
+        status: 'active',
+      } as JobPost)
+    : null;
+
+  const evalInput = {
+    fileName: payload.fileName || 'Profile_Resume.pdf',
+    fileType: payload.fileType || 'pdf',
+    firstName: profile?.firstName || extractedFromText?.firstName || '',
+    lastName: profile?.lastName || extractedFromText?.lastName || '',
+    email: profile?.email || extractedFromText?.email || '',
+    contactNumber: profile?.contactNumber || extractedFromText?.contactNumber || '',
+    address: profile?.address || extractedFromText?.address || '',
+    municipality: profile?.municipality || extractedFromText?.municipality || '',
+    professionalSummary: profile?.professionalSummary || extractedFromText?.professionalSummary || '',
+    extractedEducation: profile?.educationalAttainment || extractedFromText?.educationalAttainment || '',
+    extractedDegree: profile?.primaryDegree || extractedFromText?.primaryDegree || '',
+    extractedSkills: Array.from(
+      new Set([
+        ...(profile?.technicalSkills || []),
+        ...(profile?.softSkills || []),
+        ...(extractedFromText?.extractedSkills || []),
+      ])
+    ),
+    extractedExperienceYears:
+      profile?.workExperience && profile.workExperience.length > 0
+        ? profile.workExperience.reduce((acc: number, e: any) => acc + (Number(e.yearsOfExperience) || 1), 0)
+        : extractedFromText?.extractedExperienceYears || 0,
+    education: profile?.education || extractedFromText?.education || [],
+    workExperience: profile?.workExperience || extractedFromText?.workExperience || [],
+    certifications: profile?.certifications || extractedFromText?.certifications || [],
+    rawTextPreview: combinedText.slice(0, 2000),
+  };
+
+  const baseline = evaluateResumeForAts(evalInput, targetJobObj);
+  const baselineStrengths: string[] = [];
+  if (baseline.contactCompleteness >= 75) baselineStrengths.push('Complete contact details detected for recruiter outreach.');
+  if (baseline.sectionsDetected.length >= 4) baselineStrengths.push(`Strong ATS structure with ${baseline.sectionsDetected.length}/5 standard sections present.`);
+  if (baseline.matchedKeywords.length > 0) baselineStrengths.push(`Matched ${baseline.matchedKeywords.length} relevant skill/role keywords.`);
+  if (evalInput.education.length > 0 || evalInput.extractedDegree) baselineStrengths.push('Educational attainment and course details are clearly indexed.');
+
+  const ai = getAiClient();
+  let rateLimited = isCircuitBreakerTripped();
+
+  if (ai && (combinedText.length > 0 || (buffer && payload.fileBase64))) {
+    try {
+      const targetContext = payload.targetJob?.title
+        ? `TARGET VACANCY: ${payload.targetJob.title} (${payload.targetJob.companyName || 'Roxas Employer'})
+REQUIRED SKILLS: ${(payload.targetJob.requiredSkills || []).join(', ') || 'None specified'}
+PREFERRED SKILLS: ${(payload.targetJob.preferredSkills || []).join(', ') || 'None specified'}
+EDUCATION REQUIREMENT: ${payload.targetJob.minEducationalAttainment || 'Any'} | PREFERRED DEGREE: ${payload.targetJob.preferredDegree || 'Any'}
+JOB DESCRIPTION: ${(payload.targetJob.description || '').slice(0, 1000)}`
+        : targetRole
+        ? `TARGET ROLE: ${targetRole} (Philippines / Roxas, Oriental Mindoro local labor market)`
+        : `TARGET BENCHMARK: General Philippine PESO local employment ATS readiness (Roxas, Oriental Mindoro)`;
+
+      const prompt = `You are an expert ATS (Applicant Tracking System) & Career Coach for PESO Roxas, Oriental Mindoro (eHANAP).
+Analyze the candidate's resume objectively and concisely. Do NOT invent credentials or skills that are not present in the resume.
+
+${targetContext}
+
+Return a JSON object with:
+- score: integer 0-100 reflecting realistic ATS compatibility and completeness for the target role/benchmark.
+- statusLabel: short status (e.g. "Excellent ATS Readiness", "Strong Match", "Needs Optimization", "Major Improvements Needed").
+- strengths: 2-5 concise, specific strengths found in this resume.
+- matchedKeywords: concrete skills, tools, credentials, or domain keywords actually present in the resume.
+- missingKeywords: concrete high-impact skills, certifications, or keywords missing for the target role (empty array only if truly comprehensive).
+- recommendations: 3-6 specific, actionable fixes the candidate can apply in the Resume Builder right now (mention exact missing sections, weak summaries, missing skills, or formatting issues).
+- readabilityScore: integer 0-100 reflecting ATS parseability and structure clarity.
+
+CANDIDATE RESUME CONTENT:
+${combinedText.slice(0, 12000)}`;
+
+      const geminiContents = buildGeminiContents(prompt, {
+        extractedDocText: combinedText || undefined,
+        buffer,
+        fileBase64: payload.fileBase64,
+        isPdf: options?.isPdf,
+        isImage: options?.isImage,
+        mimeType: payload.mimeType,
+        fileName: payload.fileName,
+      });
+
+      let geminiResponse: any = null;
+      let usedModel = CANDIDATE_MODELS[0];
+
+      for (const m of CANDIDATE_MODELS) {
+        try {
+          geminiResponse = await ai.models.generateContent({
+            model: m,
+            contents: geminiContents,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: ATS_RESPONSE_SCHEMA,
+            },
+          });
+          usedModel = m;
+          if (geminiResponse?.text) break;
+        } catch (err: any) {
+          const errMsg = err?.message || String(err);
+          if (
+            errMsg.includes('429') ||
+            errMsg.includes('RESOURCE_EXHAUSTED') ||
+            errMsg.includes('quota') ||
+            errMsg.includes('prepayment') ||
+            errMsg.includes('credits')
+          ) {
+            tripCircuitBreaker();
+            rateLimited = true;
+            break;
+          }
+        }
+      }
+
+      const rawJson = geminiResponse?.text?.trim();
+      if (rawJson) {
+        const aiData = JSON.parse(rawJson);
+        const aiScore = Math.max(0, Math.min(100, Math.round(Number(aiData.score ?? baseline.score))));
+        const aiReadability = Math.max(
+          0,
+          Math.min(100, Math.round(Number(aiData.readabilityScore ?? baseline.readabilityScore)))
+        );
+        const matchedKeywords = Array.isArray(aiData.matchedKeywords) && aiData.matchedKeywords.length > 0
+          ? aiData.matchedKeywords.map((s: any) => String(s).trim()).filter(Boolean)
+          : baseline.matchedKeywords;
+        const missingKeywords = Array.isArray(aiData.missingKeywords)
+          ? aiData.missingKeywords.map((s: any) => String(s).trim()).filter(Boolean)
+          : baseline.missingKeywords;
+        const recommendations = Array.isArray(aiData.recommendations) && aiData.recommendations.length > 0
+          ? aiData.recommendations.map((s: any) => String(s).trim()).filter(Boolean)
+          : baseline.recommendations;
+        const strengths = Array.isArray(aiData.strengths) && aiData.strengths.length > 0
+          ? aiData.strengths.map((s: any) => String(s).trim()).filter(Boolean)
+          : baselineStrengths;
+
+        const totalKw = matchedKeywords.length + missingKeywords.length;
+        const keywordDensityPercent = totalKw > 0
+          ? Math.round((matchedKeywords.length / totalKw) * 100)
+          : baseline.keywordDensityPercent;
+
+        return {
+          success: true,
+          source: usedModel,
+          usedAi: true,
+          atsResult: {
+            ...baseline,
+            score: aiScore,
+            grade: computeAtsGrade(aiScore),
+            statusLabel: (aiData.statusLabel || '').trim() || computeStatusLabel(aiScore),
+            formatStatus: aiScore >= 80 ? 'ats_optimized' : aiScore >= 60 ? 'needs_improvement' : 'warning',
+            matchedKeywords,
+            missingKeywords,
+            keywordDensityPercent,
+            readabilityScore: aiReadability,
+            recommendations,
+            strengths,
+            rawTextPreview: combinedText.slice(0, 2000),
+            scannedAt: new Date().toISOString(),
+          },
+        };
+      }
+    } catch (err: any) {
+      const errMsg = String(err?.message || err || '');
+      if (errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.includes('quota')) {
+        tripCircuitBreaker();
+        rateLimited = true;
+      }
+    }
+  }
+
+  return {
+    success: true,
+    source: 'deterministic-ats-engine',
+    usedAi: false,
+    rateLimited,
+    atsResult: {
+      ...baseline,
+      statusLabel: computeStatusLabel(baseline.score),
+      strengths: baselineStrengths,
+      rawTextPreview: combinedText.slice(0, 2000),
+    },
   };
 }

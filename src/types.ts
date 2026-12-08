@@ -205,6 +205,8 @@ export interface ResumeFile {
   parsedDegree?: string;
   parsedSkills?: string[];
   parsedAttainment?: string;
+  idPhotoUrl?: string;
+  source?: 'uploaded' | 'builder';
   isPrimary?: boolean;
   isDefault?: boolean;
 }
