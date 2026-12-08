@@ -827,6 +827,15 @@ async function upsertSingleWithSchemaFallback<T extends { id: string }>(
       continue;
     }
 
+    if (
+      table === SUPABASE_TABLES.EMPLOYERS &&
+      payload.status === 'incomplete' &&
+      /employer_profiles_status_check|row-level security|check constraint/i.test(error.message)
+    ) {
+      payload = { ...payload, status: 'pending' };
+      continue;
+    }
+
     return { data: null, error: error.message, strippedColumns };
   }
 
@@ -1287,7 +1296,7 @@ export async function signInWithSupabaseOAuth(
       provider,
       options: {
         redirectTo,
-        queryParams: options?.queryParams || { prompt: 'select_account' },
+        ...(options?.queryParams ? { queryParams: options.queryParams } : {}),
       },
     });
 

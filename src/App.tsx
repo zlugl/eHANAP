@@ -61,6 +61,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MobileDeviceShell } from './components/MobileDeviceShell';
 import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
 import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
+import { GoogleRolePromptModal } from './components/GoogleRolePromptModal';
 
 const KNOWN_VIEWS = new Set([
   'landing',
@@ -215,6 +216,7 @@ function AppContent() {
   // Color UI Interactive Modals State
   const [isMobileDeviceMode, setIsMobileDeviceMode] = useState(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
+  const prevAuthUserIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (isPasswordRecovery) {
@@ -222,6 +224,26 @@ function AppContent() {
       setAuthModalOpen(true);
     }
   }, [isPasswordRecovery]);
+
+  // Auto-route newly authenticated OAuth/session users landing on home straight to their portal
+  React.useEffect(() => {
+    const prevId = prevAuthUserIdRef.current;
+    const nextId = currentUser?.id || null;
+    prevAuthUserIdRef.current = nextId;
+
+    if (!prevId && nextId && currentUser && currentView === 'landing') {
+      setAuthModalOpen(false);
+      if (currentUser.role === 'admin') {
+        setCurrentView('admin-dashboard');
+      } else if (currentUser.role === 'employer') {
+        const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
+        setCurrentView(done ? 'employer-dashboard' : 'employer-profile-setup');
+      } else if (currentUser.role === 'job_seeker') {
+        const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
+        setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
+      }
+    }
+  }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView]);
 
   // Dynamic page <title> and <meta name="description"> per active view
   React.useEffect(() => {
@@ -770,6 +792,16 @@ function AppContent() {
         isOpen={isSubscriptionModalOpen}
         onClose={() => setIsSubscriptionModalOpen(false)}
         onNavigate={handleNavigate}
+      />
+
+      {/* First-Time Google Login Role Selection Prompt (Job Seeker vs Employer) */}
+      <GoogleRolePromptModal
+        onRoleSelected={(selectedRole) => {
+          setAuthModalOpen(false);
+          handleNavigate(
+            selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup'
+          );
+        }}
       />
 
       {/* Toast Notification Container */}

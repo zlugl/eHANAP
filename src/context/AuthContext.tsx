@@ -10,6 +10,7 @@ import {
   signInWithSupabase,
   signOutWithSupabase,
   signInWithSupabaseOAuth,
+  getSupabaseSession,
   resetPasswordWithSupabase,
   updatePasswordWithSupabase,
   onSupabaseAuthStateChange,
@@ -36,6 +37,11 @@ export interface AuthContextType {
   isPasswordRecovery: boolean;
   passwordRecoveryEmail: string;
   clearPasswordRecovery: () => void;
+  pendingGoogleUser: { id: string; email: string; name: string; rawUser: any } | null;
+  completeGoogleRoleSelection: (
+    selectedRole: 'job_seeker' | 'employer'
+  ) => Promise<{ success: boolean; user?: User; error?: string }>;
+  cancelGoogleRoleSelection: () => Promise<void>;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   setUsers: React.Dispatch<React.SetStateAction<User[]>>;
   switchUserRole: (userId: string | null) => void;
@@ -51,10 +57,12 @@ export interface AuthContextType {
     error?: string;
   }>;
   continueWithGoogle: (
-    intendedRole?: UserRole
+    intendedRole?: UserRole,
+    source?: 'login' | 'signup'
   ) => Promise<{
     success: boolean;
     isNewUser?: boolean;
+    needsRoleSelection?: boolean;
     user?: User;
     seekerProfile?: JobSeekerProfile;
     employerProfile?: EmployerProfile;
@@ -80,11 +88,53 @@ export interface AuthContextType {
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const OAUTH_INTENDED_ROLE_KEY = 'ehanap_oauth_intended_role';
+const OAUTH_SIGNUP_ROLE_SESSION_KEY = 'ehanap_oauth_signup_role';
+
+function getOAuthSignupRoleFromSession(): 'job_seeker' | 'employer' | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = (window.sessionStorage.getItem(OAUTH_SIGNUP_ROLE_SESSION_KEY) || '').trim().toLowerCase();
+    if (raw === 'employer') return 'employer';
+    if (raw === 'seeker' || raw === 'job_seeker') return 'job_seeker';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function setOAuthSignupRoleInSession(role: 'seeker' | 'employer' | null): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (role) {
+      window.sessionStorage.setItem(OAUTH_SIGNUP_ROLE_SESSION_KEY, role);
+    } else {
+      window.sessionStorage.removeItem(OAUTH_SIGNUP_ROLE_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function cleanOAuthCallbackUrl(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const hasAuthHash = /access_token=|refresh_token=|provider_token=|error_description=/i.test(url.hash);
+    const hasAuthQuery = url.searchParams.has('code') || url.searchParams.has('state');
+    if (hasAuthHash || hasAuthQuery) {
+      url.searchParams.delete('code');
+      url.searchParams.delete('state');
+      const cleanPath = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '');
+      window.history.replaceState({}, '', cleanPath || '/');
+    }
+  } catch {
+    // ignore URL errors
+  }
+}
 
 function buildOAuthUserAndProfile(
   oauthUser: any,
-  intendedRole: UserRole
+  intendedRole: 'job_seeker' | 'employer'
 ): {
   newUser: User;
   employerProfile?: EmployerProfile;
@@ -93,10 +143,11 @@ function buildOAuthUserAndProfile(
 } {
   const email = (oauthUser.email || '').toLowerCase().trim();
   const metadata = oauthUser.user_metadata || {};
-  const name = metadata.full_name || metadata.name || oauthUser.displayName || email.split('@')[0];
+  const rawName = (metadata.full_name || metadata.name || oauthUser.displayName || email.split('@')[0] || '').trim();
+  const formattedName = rawName.toUpperCase();
   const rawId = oauthUser.id ? String(oauthUser.id) : '';
   const newUserId = rawId && !rawId.startsWith('offline-') ? rawId : `user-${Date.now()}`;
-  const avatarUrl = metadata.avatar_url || oauthUser.photoURL || undefined;
+  // Public Role Guard: never allow a new Google sign-in to self-assign admin
   const resolvedRole: 'employer' | 'job_seeker' = intendedRole === 'employer' ? 'employer' : 'job_seeker';
 
   clearProfileCompletedInStorage([newUserId, email], resolvedRole);
@@ -104,19 +155,19 @@ function buildOAuthUserAndProfile(
   const newUser: User = {
     id: newUserId,
     email,
-    name,
+    name: formattedName,
     role: resolvedRole,
     isAccountVerified: true,
     isProfileCompleted: false,
     createdAt: new Date().toISOString(),
-    avatar: avatarUrl,
+    avatar: '',
   };
 
   if (resolvedRole === 'employer') {
     const employerProfile: EmployerProfile = {
-      id: `emp-${Date.now()}`,
+      id: `emp-${newUserId}`,
       userId: newUserId,
-      companyName: name || '',
+      companyName: formattedName,
       representativeName: '',
       contactNumber: '',
       email,
@@ -124,10 +175,11 @@ function buildOAuthUserAndProfile(
       municipality: '',
       industry: '',
       companyDescription: '',
-      status: 'incomplete',
+      status: 'pending',
       documents: [],
+      requirementsSubmitted: false,
       isProfileCompleted: false,
-      logoUrl: avatarUrl || '',
+      logoUrl: '',
       createdAt: new Date().toISOString(),
     };
 
@@ -139,12 +191,12 @@ function buildOAuthUserAndProfile(
     return { newUser, employerProfile, profileTable: SUPABASE_TABLES.EMPLOYERS };
   }
 
-  const nameParts = name.trim().split(/\s+/);
+  const nameParts = formattedName.split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] || '';
   const lastName = nameParts.slice(1).join(' ') || '';
 
   const seekerProfile: JobSeekerProfile = {
-    id: `seeker-${Date.now()}`,
+    id: `seeker-${newUserId}`,
     userId: newUserId,
     firstName,
     lastName,
@@ -153,7 +205,7 @@ function buildOAuthUserAndProfile(
     contactNumber: '',
     address: '',
     municipality: '',
-    profilePicture: avatarUrl || '',
+    profilePicture: '',
     professionalSummary: '',
     educationalAttainment: '',
     primaryDegree: '',
@@ -193,6 +245,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
   const [passwordRecoveryEmail, setPasswordRecoveryEmail] = useState<string>('');
+  const [pendingGoogleUser, setPendingGoogleUser] = useState<{
+    id: string;
+    email: string;
+    name: string;
+    rawUser: any;
+  } | null>(null);
   const usersRef = useRef<User[]>(users);
   usersRef.current = users;
 
@@ -201,99 +259,179 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPasswordRecoveryEmail('');
   }, []);
 
+  const provisionOAuthAccount = useCallback(
+    async (oauthUser: any, selectedRole: 'job_seeker' | 'employer'): Promise<User> => {
+      const safeRole: 'job_seeker' | 'employer' = selectedRole === 'employer' ? 'employer' : 'job_seeker';
+      const sessionEmail = (oauthUser.email || '').toLowerCase().trim();
+      const { newUser, employerProfile, seekerProfile, profileTable } = buildOAuthUserAndProfile(
+        oauthUser,
+        safeRole
+      );
+
+      setUsers((prev) => {
+        if (prev.some((u) => u.email.toLowerCase() === sessionEmail)) return prev;
+        return [...prev, newUser];
+      });
+      setPendingGoogleUser(null);
+      setCurrentUser(newUser);
+
+      // Insert users row before profile row so RLS current_app_user_id() resolves cleanly
+      if (isSupabaseConfigured()) {
+        await saveRecord(SUPABASE_TABLES.USERS, newUser);
+        const profileRecord = employerProfile || seekerProfile;
+        if (profileRecord) {
+          await saveRecord(profileTable, profileRecord);
+        }
+      }
+
+      return newUser;
+    },
+    []
+  );
+
+  const completeGoogleRoleSelection = useCallback(
+    async (
+      selectedRole: 'job_seeker' | 'employer'
+    ): Promise<{ success: boolean; user?: User; error?: string }> => {
+      if (!pendingGoogleUser?.rawUser) {
+        return { success: false, error: 'No pending Google sign-in session found.' };
+      }
+      try {
+        const createdUser = await provisionOAuthAccount(pendingGoogleUser.rawUser, selectedRole);
+        setOAuthSignupRoleInSession(null);
+        return { success: true, user: createdUser };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err?.message || 'Unable to finish setting up your Google account.',
+        };
+      }
+    },
+    [pendingGoogleUser, provisionOAuthAccount]
+  );
+
+  const cancelGoogleRoleSelection = useCallback(async () => {
+    setPendingGoogleUser(null);
+    setOAuthSignupRoleInSession(null);
+    if (isSupabaseConfigured()) {
+      await signOutWithSupabase().catch(() => {});
+    }
+  }, []);
+
   // Sync users state to storageAdapter
   useEffect(() => {
     storageAdapter.setStoredUsers(users);
   }, [users]);
 
-  // Realtime Supabase auth state listener & users table subscription
+  // Realtime Supabase auth state listener, OAuth callback hydration & users table subscription
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
 
     let isMounted = true;
-    let unsubs: Array<() => void> = [];
+    const unsubs: Array<() => void> = [];
+
+    async function handleSupabaseSession(event: string, session: any | null) {
+      if (!isMounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setPasswordRecoveryEmail(session?.user?.email?.toLowerCase().trim() || '');
+        return;
+      }
+      if (event === 'SIGNED_OUT' || !session?.user?.email) {
+        if (event === 'SIGNED_OUT') {
+          setCurrentUser(null);
+          setPendingGoogleUser(null);
+          setIsPasswordRecovery(false);
+          setPasswordRecoveryEmail('');
+        }
+        return;
+      }
+
+      const sessionEmail = session.user.email.toLowerCase().trim();
+      const storedUsers = storageAdapter.getStoredUsers([]);
+      let match =
+        usersRef.current.find((u) => u.email.toLowerCase() === sessionEmail) ||
+        storedUsers.find((u) => u.email?.toLowerCase() === sessionEmail) ||
+        null;
+
+      if (!match) {
+        match = await fetchUserByEmail(sessionEmail);
+      }
+
+      const signupRole = getOAuthSignupRoleFromSession();
+
+      if (!isMounted) return;
+      cleanOAuthCallbackUrl();
+
+      if (match) {
+        setOAuthSignupRoleInSession(null);
+        setPendingGoogleUser(null);
+        const completed = Boolean(
+          match.role === 'admin' ||
+            match.isProfileCompleted ||
+            (match.role === 'employer'
+              ? storageAdapter.isEmployerCompletedInStorage(match.id) ||
+                storageAdapter.isEmployerCompletedInStorage(sessionEmail)
+              : storageAdapter.isProfileCompletedInStorage(match.id) ||
+                storageAdapter.isProfileCompletedInStorage(sessionEmail))
+        );
+        const hydratedUser: User = { ...match, isProfileCompleted: completed };
+        setUsers((prev) => {
+          const map = new Map<string, User>();
+          prev.forEach((u) => map.set(u.id, u));
+          map.set(hydratedUser.id, hydratedUser);
+          return Array.from(map.values());
+        });
+        setCurrentUser(hydratedUser);
+        return;
+      }
+
+      // Brand-new OAuth user after Google redirect
+      if (signupRole) {
+        // User selected Job Seeker or Employer on Sign Up before redirecting to Google
+        setOAuthSignupRoleInSession(null);
+        await provisionOAuthAccount(session.user, signupRole);
+        return;
+      }
+
+      // Brand-new Google user clicked "Continue with Google" from Login without an existing profile:
+      // prompt them with a clean one-step Job Seeker vs Employer role selection modal.
+      const meta = session.user.user_metadata || {};
+      const displayName = (
+        meta.full_name ||
+        meta.name ||
+        sessionEmail.split('@')[0] ||
+        ''
+      )
+        .trim()
+        .toUpperCase();
+      setPendingGoogleUser({
+        id: String(session.user.id || `user-${Date.now()}`),
+        email: sessionEmail,
+        name: displayName,
+        rawUser: session.user,
+      });
+    }
+
+    // Attach auth listener immediately before any network calls so OAuth redirect callbacks are never missed
+    const authSub = onSupabaseAuthStateChange((event, session) => {
+      handleSupabaseSession(event, session).catch((err) => {
+        console.warn('[AuthContext] Auth state handler notice:', err);
+      });
+    });
+    unsubs.push(authSub.unsubscribe);
 
     async function initSupabaseAuth() {
       try {
+        // Hydrate any active OAuth callback session immediately on mount
+        const activeSession = await getSupabaseSession();
+        if (activeSession?.user && isMounted) {
+          await handleSupabaseSession('INITIAL_SESSION', activeSession);
+        }
+
         const conn = await testSupabaseConnection();
         if (conn.connected && isMounted) {
           setIsSupabaseConnected(true);
-
-          const authSub = onSupabaseAuthStateChange(async (event, session) => {
-            if (!isMounted) return;
-            if (event === 'PASSWORD_RECOVERY') {
-              setIsPasswordRecovery(true);
-              setPasswordRecoveryEmail(session?.user?.email?.toLowerCase().trim() || '');
-              return;
-            }
-            if (event === 'SIGNED_OUT' || !session?.user?.email) {
-              if (event === 'SIGNED_OUT') {
-                setCurrentUser(null);
-                setIsPasswordRecovery(false);
-                setPasswordRecoveryEmail('');
-              }
-              return;
-            }
-
-            const sessionEmail = session.user.email.toLowerCase().trim();
-            const storedUsers = storageAdapter.getStoredUsers([]);
-            let match =
-              usersRef.current.find((u) => u.email.toLowerCase() === sessionEmail) ||
-              storedUsers.find((u) => u.email?.toLowerCase() === sessionEmail) ||
-              null;
-
-            if (!match) {
-              match = await fetchUserByEmail(sessionEmail);
-            }
-
-            const intendedRoleRaw = storageAdapter.getItem<string | null>(OAUTH_INTENDED_ROLE_KEY, null);
-            if (intendedRoleRaw) {
-              storageAdapter.removeItem(OAUTH_INTENDED_ROLE_KEY);
-            }
-
-            if (!isMounted) return;
-
-            if (match) {
-              const completed = Boolean(
-                match.isProfileCompleted ||
-                  (match.role === 'employer'
-                    ? storageAdapter.isEmployerCompletedInStorage(match.id) ||
-                      storageAdapter.isEmployerCompletedInStorage(sessionEmail)
-                    : storageAdapter.isProfileCompletedInStorage(match.id) ||
-                      storageAdapter.isProfileCompletedInStorage(sessionEmail))
-              );
-              const hydratedUser: User = { ...match, isProfileCompleted: completed };
-              setUsers((prev) => {
-                const map = new Map<string, User>();
-                prev.forEach((u) => map.set(u.id, u));
-                map.set(hydratedUser.id, hydratedUser);
-                return Array.from(map.values());
-              });
-              setCurrentUser(hydratedUser);
-              return;
-            }
-
-            // Brand-new OAuth user after Google redirect: provision User + profile using intended role
-            const intendedRole: UserRole = intendedRoleRaw === 'employer' ? 'employer' : 'job_seeker';
-            const { newUser, employerProfile, seekerProfile, profileTable } = buildOAuthUserAndProfile(
-              session.user,
-              intendedRole
-            );
-
-            setUsers((prev) => {
-              if (prev.some((u) => u.email.toLowerCase() === sessionEmail)) return prev;
-              return [...prev, newUser];
-            });
-            setCurrentUser(newUser);
-
-            // Insert users row before profile row so RLS current_app_user_id() resolves
-            await saveRecord(SUPABASE_TABLES.USERS, newUser);
-            const profileRecord = employerProfile || seekerProfile;
-            if (profileRecord) {
-              await saveRecord(profileTable, profileRecord);
-            }
-          });
-          unsubs.push(authSub.unsubscribe);
 
           const usersUnsub = subscribeToSupabaseTable<User>(SUPABASE_TABLES.USERS, (data) => {
             if (data && data.length > 0) {
@@ -304,6 +442,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 filteredData.forEach((u) => {
                   const existing = map.get(u.id);
                   const isCompleted =
+                    u.role === 'admin' ||
                     u.isProfileCompleted ||
                     existing?.isProfileCompleted ||
                     storageAdapter.isProfileCompletedInStorage(u.id) ||
@@ -318,6 +457,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const match = filteredData.find((u) => u.id === prev.id);
                 if (!match) return prev;
                 const completed =
+                  prev.role === 'admin' ||
                   prev.isProfileCompleted ||
                   match.isProfileCompleted ||
                   storageAdapter.isProfileCompletedInStorage(prev.id) ||
@@ -339,7 +479,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMounted = false;
       unsubs.forEach((unsub) => unsub());
     };
-  }, []);
+  }, [provisionOAuthAccount]);
 
   const switchUserRole = useCallback(
     (userId: string | null) => {
@@ -510,19 +650,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const continueWithGoogle = useCallback(
-    async (intendedRole: UserRole = 'job_seeker') => {
+    async (intendedRole?: UserRole, source: 'login' | 'signup' = 'login') => {
       try {
-        const res = await signInWithSupabaseOAuth('google');
+        // Store role in sessionStorage strictly when initiated from Sign Up (never allow admin)
+        if (source === 'signup') {
+          const safeSessionRole = intendedRole === 'employer' ? 'employer' : 'seeker';
+          setOAuthSignupRoleInSession(safeSessionRole);
+        } else {
+          setOAuthSignupRoleInSession(null);
+        }
+
+        const redirectTo =
+          typeof window !== 'undefined' ? window.location.origin : undefined;
+        const res = await signInWithSupabaseOAuth('google', { redirectTo });
         if (!res.success) {
+          setOAuthSignupRoleInSession(null);
           return { success: false, error: res.error || 'Failed to authenticate with Google.' };
         }
 
         if (res.data?.url && typeof window !== 'undefined') {
-          storageAdapter.setItem(OAUTH_INTENDED_ROLE_KEY, intendedRole);
           window.location.href = res.data.url;
           return { success: true };
         }
 
+        // Offline / non-Supabase fallback path
         const googleUser = res.data?.user;
         if (!googleUser || !googleUser.email) {
           return { success: false, error: 'Could not retrieve Google account information.' };
@@ -557,38 +708,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             employerProfile: matchingEmployer,
             isProfileCompleted: isCompleted,
           };
-        } else {
-          const { newUser, employerProfile, seekerProfile, profileTable } = buildOAuthUserAndProfile(
-            googleUser,
-            intendedRole
-          );
-
-          setUsers((prev) => [...prev, newUser]);
-          setCurrentUser(newUser);
-
-          if (isSupabaseConfigured()) {
-            await saveRecord(SUPABASE_TABLES.USERS, newUser);
-            const profileRecord = employerProfile || seekerProfile;
-            if (profileRecord) {
-              await saveRecord(profileTable, profileRecord);
-            }
-          }
-
-          return {
-            success: true,
-            isNewUser: true,
-            isProfileCompleted: false,
-            user: newUser,
-            employerProfile,
-            seekerProfile,
-          };
         }
+
+        if (source === 'login') {
+          setPendingGoogleUser({
+            id: String(googleUser.id || `user-${Date.now()}`),
+            email,
+            name: (googleUser.user_metadata?.full_name || email.split('@')[0] || '').toUpperCase(),
+            rawUser: googleUser,
+          });
+          return { success: true, isNewUser: true, needsRoleSelection: true };
+        }
+
+        const safeRole: 'job_seeker' | 'employer' = intendedRole === 'employer' ? 'employer' : 'job_seeker';
+        const createdUser = await provisionOAuthAccount(googleUser, safeRole);
+        return {
+          success: true,
+          isNewUser: true,
+          isProfileCompleted: false,
+          user: createdUser,
+        };
       } catch (err: any) {
+        setOAuthSignupRoleInSession(null);
         console.warn('Google sign-in notice:', err?.message || err);
         return { success: false, error: err?.message || 'Failed to authenticate with Google.' };
       }
     },
-    [users]
+    [users, provisionOAuthAccount]
   );
 
   const logout = useCallback(() => {
@@ -891,6 +1037,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isPasswordRecovery,
         passwordRecoveryEmail,
         clearPasswordRecovery,
+        pendingGoogleUser,
+        completeGoogleRoleSelection,
+        cancelGoogleRoleSelection,
         setCurrentUser,
         setUsers,
         switchUserRole,

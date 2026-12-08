@@ -36,24 +36,24 @@ interface AuthModalProps {
   onSuccessRole?: (role: string, user?: any, isProfileCompleted?: boolean) => void;
 }
 
-// Google Icon
+// Official Multi-Color Google "G" SVG Icon
 const GoogleIcon = () => (
-  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+  <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
     <path
-      fill="currentColor"
-      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      fill="#4285F4"
+      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
     />
     <path
-      fill="currentColor"
-      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      fill="#34A853"
+      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
     />
     <path
-      fill="currentColor"
-      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+      fill="#FBBC05"
+      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
     />
     <path
-      fill="currentColor"
-      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      fill="#EA4335"
+      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
     />
   </svg>
 );
@@ -88,6 +88,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Sign In State
@@ -354,33 +355,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     else if (onSuccess) onSuccess();
   };
 
-  // 4. Google Auth
-  const handleGoogleAuth = async () => {
-    setIsLoading(true);
+  // 4. Google Auth (Login or Sign Up)
+  const handleGoogleAuth = async (source: 'login' | 'signup') => {
+    if (isGoogleLoading || isLoading) return;
+    setIsGoogleLoading(true);
     setErrorMessage('');
     try {
-      const res = await continueWithGoogle(role === 'admin' ? 'job_seeker' : role);
-      setIsLoading(false);
-      if (!res.success || !res.user) {
+      const targetRole: 'job_seeker' | 'employer' =
+        role === 'employer' ? 'employer' : 'job_seeker';
+      const res = await continueWithGoogle(targetRole, source);
+      if (!res.success) {
+        setIsGoogleLoading(false);
         if (res.error && !res.error.includes('closed') && !res.error.includes('cancelled')) {
           setErrorMessage(res.error);
         }
         return;
       }
-      onClose();
-      const isCompleted = res.isNewUser
-        ? false
-        : Boolean(
-            res.isProfileCompleted ??
-              isProfileComplete(
-                res.user,
-                res.user.role === 'job_seeker' ? res.seekerProfile : res.employerProfile
-              )
-          );
-      if (onSuccessRole) onSuccessRole(res.user.role, res.user, isCompleted);
-      else if (onSuccess) onSuccess();
+
+      if (res.needsRoleSelection) {
+        setIsGoogleLoading(false);
+        onClose();
+        return;
+      }
+
+      if (res.user) {
+        setIsGoogleLoading(false);
+        onClose();
+        const isCompleted = res.isNewUser
+          ? false
+          : Boolean(
+              res.isProfileCompleted ??
+                isProfileComplete(
+                  res.user,
+                  res.user.role === 'job_seeker' ? res.seekerProfile : res.employerProfile
+                )
+            );
+        if (onSuccessRole) onSuccessRole(res.user.role, res.user, isCompleted);
+        else if (onSuccess) onSuccess();
+      }
+      // When redirecting to Google OAuth, keep loading state active until browser navigates away
     } catch (err: any) {
-      setIsLoading(false);
+      setIsGoogleLoading(false);
       setErrorMessage(err?.message || 'Google authentication failed.');
     }
   };
@@ -996,27 +1011,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </form>
 
-              {role !== 'admin' && (
-                <>
-                  <div className="relative flex items-center justify-center my-6">
-                    <div className="border-t border-[var(--color-rule)] w-full" />
-                    <span className="bg-[var(--color-paper)] px-3 text-xs text-[var(--color-ink-muted)] font-normal absolute">
-                      Or continue with
-                    </span>
-                  </div>
+              <div className="relative flex items-center justify-center my-5">
+                <div className="border-t border-[#EAEAEA] dark:border-[#2A2D36] w-full" />
+                <span className="bg-[var(--color-paper-2)] px-3 text-xs text-[var(--color-muted)] font-normal absolute">
+                  or
+                </span>
+              </div>
 
-                  <div className="flex items-center justify-center pt-1">
-                    <button
-                      type="button"
-                      onClick={handleGoogleAuth}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-warm)] flex items-center justify-center gap-2.5 text-xs font-semibold text-[var(--color-ink)] transition-colors cursor-pointer"
-                    >
-                      <GoogleIcon />
-                      <span>Continue with Google</span>
-                    </button>
-                  </div>
-                </>
-              )}
+              <div className="flex items-center justify-center">
+                <button
+                  type="button"
+                  disabled={isGoogleLoading || isLoading}
+                  onClick={() => handleGoogleAuth('login')}
+                  className="w-full py-3 px-4 rounded-xl border border-[#EAEAEA] dark:border-[#2A2D36] bg-[#FFFFFF] dark:bg-[#20232A] hover:bg-[#F7F7F8] dark:hover:bg-[#262A33] hover:border-[#111111] dark:hover:border-[#E5E7EB] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 text-xs sm:text-sm font-semibold text-[#111111] dark:text-[#F3F4F6] transition-colors cursor-pointer"
+                >
+                  {isGoogleLoading ? (
+                    <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
+                  ) : (
+                    <GoogleIcon />
+                  )}
+                  <span>{isGoogleLoading ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+                </button>
+              </div>
 
               <p className="text-center text-xs sm:text-sm text-[var(--color-ink-muted)] font-normal pt-2">
                 Don’t have an account?{' '}
@@ -1221,7 +1237,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || isGoogleLoading}
                     className="btn btn--primary w-full py-3.5 text-sm sm:text-base rounded-xl font-bold transition-colors text-center cursor-pointer"
                   >
                     {isLoading
@@ -1234,6 +1250,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </button>
                 </div>
               </form>
+
+              {role !== 'admin' && (
+                <>
+                  <div className="relative flex items-center justify-center my-5">
+                    <div className="border-t border-[#EAEAEA] dark:border-[#2A2D36] w-full" />
+                    <span className="bg-[var(--color-paper-2)] px-3 text-xs text-[var(--color-muted)] font-normal absolute">
+                      or
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-center">
+                    <button
+                      type="button"
+                      disabled={isGoogleLoading || isLoading}
+                      onClick={() => handleGoogleAuth('signup')}
+                      className="w-full py-3 px-4 rounded-xl border border-[#EAEAEA] dark:border-[#2A2D36] bg-[#FFFFFF] dark:bg-[#20232A] hover:bg-[#F7F7F8] dark:hover:bg-[#262A33] hover:border-[#111111] dark:hover:border-[#E5E7EB] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 text-xs sm:text-sm font-semibold text-[#111111] dark:text-[#F3F4F6] transition-colors cursor-pointer"
+                    >
+                      {isGoogleLoading ? (
+                        <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
+                      ) : (
+                        <GoogleIcon />
+                      )}
+                      <span>{isGoogleLoading ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
 
               <p className="text-center text-xs sm:text-sm text-[var(--color-ink-muted)] font-normal pt-2">
                 Already have an account?{' '}

@@ -77,12 +77,15 @@ export interface AppContextType {
   isPasswordRecovery: boolean;
   passwordRecoveryEmail: string;
   clearPasswordRecovery: () => void;
+  pendingGoogleUser: { id: string; email: string; name: string; rawUser: any } | null;
+  completeGoogleRoleSelection: (selectedRole: 'job_seeker' | 'employer') => Promise<{ success: boolean; user?: User; error?: string }>;
+  cancelGoogleRoleSelection: () => Promise<void>;
 
   // Actions
   getMatch: (seeker: JobSeekerProfile | null | undefined, job: JobPost | null | undefined, options?: MatchResolverOptions) => MatchResult;
   switchUserRole: (userId: string | null) => void;
   loginAs: (email: string, password?: string) => Promise<{ success: boolean; user?: User; isProfileCompleted?: boolean; seekerProfile?: JobSeekerProfile | null; employerProfile?: EmployerProfile | null; error?: string }>;
-  continueWithGoogle: (intendedRole?: UserRole) => Promise<{ success: boolean; isNewUser?: boolean; user?: User; seekerProfile?: JobSeekerProfile; employerProfile?: EmployerProfile; error?: string }>;
+  continueWithGoogle: (intendedRole?: UserRole, source?: 'login' | 'signup') => Promise<{ success: boolean; isNewUser?: boolean; needsRoleSelection?: boolean; user?: User; seekerProfile?: JobSeekerProfile; employerProfile?: EmployerProfile; error?: string }>;
   logout: () => void;
   sendOtp: (identifier: string) => { success: boolean; code?: string; error?: string };
   verifyOtp: (identifier: string, code: string) => { success: boolean; error?: string };
@@ -171,6 +174,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const {
     currentUser, setCurrentUser, users, setUsers,
     isPasswordRecovery, passwordRecoveryEmail, clearPasswordRecovery,
+    pendingGoogleUser, completeGoogleRoleSelection, cancelGoogleRoleSelection,
     switchUserRole, loginAs, continueWithGoogle,
     logout, registerUser: authRegisterUser, sendOtp, verifyOtp, requestPasswordReset, recoverPassword,
   } = auth;
@@ -639,6 +643,9 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         isPasswordRecovery,
         passwordRecoveryEmail,
         clearPasswordRecovery,
+        pendingGoogleUser,
+        completeGoogleRoleSelection,
+        cancelGoogleRoleSelection,
         getMatch: jobs.getMatch,
         switchUserRole,
         loginAs,
