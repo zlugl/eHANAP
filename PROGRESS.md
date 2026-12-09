@@ -8,7 +8,7 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 - **Test Regression Baseline:** 669/676 tests passing across 14 suites (`npm test` -> `npx tsx scripts/verify-milestone07.ts` — 11 suites passed; 3 failed: Milestone 02 `80/82`, Milestone 03 `75/79`, WP-07 `37/38`).
 - **Lint / Build Status:** `npm run lint` (`tsc --noEmit`) passes with 0 errors; `verify-arch01-context-slicing.ts` passes (`57/57`); `verify-arch07-match-resolver.ts` passes (`93/93`); `verify-arch05-code-splitting.ts` fails 6 assertions (`54/60`); `npm run build` not re-run during read-only audit at `606e3b6`.
 - **Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07` @ `55d3e7d`, `COMPLETED`); Round 2 (`WP-08`–`WP-12` @ `b08ad5b`, `COMPLETED`); Upstream Feature Wave (`2e67d00..606e3b6`, 2026-12-05–2026-12-08).
-- **Active Roadmap (Round 3 — Post-Dec-8 Security, Sync & Regression Hardening):** **1/5 COMPLETED** (`WP-13` `COMPLETED`, `WP-14` `PLANNED`, `WP-15` `PLANNED`, `WP-16` `PLANNED`, `WP-17` `PLANNED`).
+- **Active Roadmap (Round 3 — Post-Dec-8 Security, Sync & Regression Hardening):** **2/5 COMPLETED** (`WP-13` `COMPLETED`, `WP-14` `COMPLETED`, `WP-15` `PLANNED`, `WP-16` `PLANNED`, `WP-17` `PLANNED`).
 
 ---
 
@@ -17,7 +17,7 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 | Priority | ID | Work Package | Findings | Status | Target Deliverables | Verification Target |
 | :---: | :---: | :--- | :---: | :---: | :--- | :--- |
 | **1** | **WP-13** | **Auth Hardening, Password Security & Shared-Device Privacy (Effort: M)** | #1, #2, #3 | `COMPLETED` | `src/context/AuthContext.tsx`<br>`src/context/DirectoryContext.tsx`<br>`src/context/JobsContext.tsx`<br>`src/components/profile/ProfileHub.tsx`<br>`src/utils/routeGuards.ts`<br>`src/views/PublicProfilePage.tsx`<br>`scripts/verify-wp13.ts` | `npm run lint`, `verify-wp13.ts` (19/19), `verify-wp09.ts` (25/25), `npm test` (669/676, 0 regressions), `npm run build`; branch `fix/wp-13-auth-privacy-hardening` |
-| **2** | **WP-14** | **Server Security Hardening & Dead Route Removal (Effort: S)** | #4, #6, #10 | `PLANNED` | `server/controllers/resumeController.ts`<br>`server/app.ts` | `npm run lint`, `verify-arch08-modular-server.ts`, `verify-wp05.ts`; branch `fix/wp-14-server-hardening` |
+| **2** | **WP-14** | **Server Security Hardening & Dead Route Removal (Effort: S)** | #4, #6, #10 | `COMPLETED` | `server/controllers/resumeController.ts`<br>`server/app.ts`<br>`scripts/verify-wp14.ts` | `npm run lint`, `verify-wp14.ts` (15/15), `verify-arch08-modular-server.ts` (82/82), `verify-wp05.ts` (29/29), `npm test` (669/676, 0 regressions), `npm run build`; branch `fix/wp-14-server-hardening` |
 | **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication (Effort: M)** | #5, #8, #11 | `PLANNED` | `src/context/DirectoryContext.tsx`<br>`src/services/supabaseService.ts`<br>`supabase_schema.sql`<br>`supabase/migrations/20261205000001_sync_all_ehanap_fields.sql` | `npm run lint`, `verify-wp08.ts`, `verify-phase1-supabase.ts`; branch `fix/wp-15-schema-sync-cleanup` |
 | **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair (Effort: M)** | #7, #9, #12 | `PLANNED` | `src/context/JobsContext.tsx`<br>`src/context/AuthContext.tsx`<br>`src/context/AppContext.tsx`<br>`scripts/verify-*.ts` | `npm run lint`, `npm run build`, `npm test` (14/14), `verify-arch05-code-splitting.ts` (60/60); branch `fix/wp-16-notifications-test-repair` |
 | **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity (Effort: S)** | #13, #14 | `PLANNED` | `src/App.tsx`<br>`vercel.json` / `api/` / `README.md` | `npm run lint`, `npm run build`, `npm test`; branch `chore/wp-17-toast-vercel-parity` |
@@ -36,11 +36,12 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 - **Verification (2026-12-10)**: `npm run lint` (`0` errors), `npx tsx scripts/verify-wp13.ts` (`19/19`), `npx tsx scripts/verify-wp09.ts` (`25/25`), `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`), `npm test` (`669/676` across 14 suites; 11 passed, 3 pre-existing failures tracked in WP-16), `npm run build` (passed).
 
 ### Work Package 2: WP-14 — Server Security Hardening & Dead Route Removal
-- **Status:** [ ] **PLANNED** (Priority 2 • Effort: S • Branch: `fix/wp-14-server-hardening`)
+- **Status:** [x] **COMPLETED** (Priority 2 • Effort: S • Branch: `fix/wp-14-server-hardening`)
 - **Tasks**:
-  - [ ] Harden `handleAtsResumeCheck` remote `fileUrl` fetch in `server/controllers/resumeController.ts:L54-L71` (`redirect: 'error'`, `AbortSignal.timeout(10_000)`, 10 MB cap, `/storage/v1/object/` path check).
-  - [ ] Replace raw `req.headers.host` HTTPS redirect in `server/app.ts:L124-L137` with an allowlisted `PUBLIC_APP_ORIGIN` check (or remove when proxy-terminated).
-  - [ ] Delete dead no-op `PUT /api/profile/:userId` endpoint in `server/app.ts:L227-L282`.
+  - [x] Harden `handleAtsResumeCheck` remote `fileUrl` fetch in `server/controllers/resumeController.ts:L54-L71` (`redirect: 'error'`, `AbortSignal.timeout(10_000)`, 10 MB cap, `/storage/v1/object/` path check).
+  - [x] Replace raw `req.headers.host` HTTPS redirect in `server/app.ts:L124-L137` with an allowlisted `PUBLIC_APP_ORIGIN` check (or remove when proxy-terminated).
+  - [x] Delete dead no-op `PUT /api/profile/:userId` endpoint in `server/app.ts:L227-L282`.
+- **Verification (2026-12-10)**: `npm run lint` (`0` errors), `npx tsx scripts/verify-wp14.ts` (`15/15`), `npx tsx scripts/verify-arch08-modular-server.ts` (`82/82`), `npx tsx scripts/verify-wp05.ts` (`29/29`), `npm test` (`669/676` across 14 suites; 11 passed, 3 pre-existing failures tracked in WP-16), `npm run build` (passed).
 
 ### Work Package 3: WP-15 — Supabase Schema Parity, Sync Guard & Allowlist Deduplication
 - **Status:** [ ] **PLANNED** (Priority 3 • Effort: M • Branch: `fix/wp-15-schema-sync-cleanup`)

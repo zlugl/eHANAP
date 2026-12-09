@@ -49,6 +49,17 @@ export async function verifySupabaseToken(token: string): Promise<boolean> {
   return Boolean(userId);
 }
 
+function getAllowedPublicHttpsOrigin(): string | null {
+  const raw = (process.env.PUBLIC_APP_ORIGIN || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 function createIpRateLimiter(maxRequests: number, windowMs: number): express.RequestHandler {
   const hits = new Map<string, { count: number; resetAt: number }>();
 
@@ -120,17 +131,25 @@ export function createApp(options?: AppOptions): express.Express {
   );
   const authMiddleware = createAuthMiddleware(options?.verifyToken ?? verifySupabaseToken);
 
-  // Enforce HTTPS redirect & HSTS in production when behind a TLS-terminating proxy
+  // Enforce HSTS and allowlisted HTTPS redirect in production when behind a TLS-terminating proxy
   app.use((req, res, next) => {
     const isProd = process.env.NODE_ENV === 'production';
     const host = (req.headers.host || '').toLowerCase();
     const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-    const forwardedProto = req.headers['x-forwarded-proto'];
+    const rawForwardedProto = req.headers['x-forwarded-proto'];
+    const forwardedProto = (Array.isArray(rawForwardedProto) ? rawForwardedProto[0] : rawForwardedProto || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
 
     if (isProd && !isLocalHost) {
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
       if (forwardedProto === 'http') {
-        return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+        const allowedOrigin = getAllowedPublicHttpsOrigin();
+        if (allowedOrigin) {
+          const safePath = req.originalUrl.startsWith('/') && !req.originalUrl.startsWith('//') ? req.originalUrl : '/';
+          return res.redirect(301, `${allowedOrigin}${safePath}`);
+        }
       }
     }
     next();
@@ -222,64 +241,6 @@ export function createApp(options?: AppOptions): express.Express {
   app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/ats-check', rateLimitMiddleware, authMiddleware, validateAtsCheckPayload, handleAtsResumeCheck);
-
-  // Strict owner-only profile update endpoint (enforces authUser.id === :userId + payload validation)
-  app.put('/api/profile/:userId', rateLimitMiddleware, async (req, res) => {
-    const targetUserId = (req.params.userId || '').trim();
-    if (!targetUserId || targetUserId.length > 128) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid userId parameter.',
-      });
-    }
-
-    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid profile update payload: expected a JSON object.',
-      });
-    }
-
-    const forbiddenKeys = ['role', 'isAdmin', 'is_admin', 'id', 'userId', 'user_id'];
-    for (const key of forbiddenKeys) {
-      if (Object.prototype.hasOwnProperty.call(req.body, key)) {
-        return res.status(400).json({
-          success: false,
-          error: `Field "${key}" cannot be modified via profile update.`,
-        });
-      }
-    }
-
-    const authHeader = req.headers.authorization;
-    const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
-    const token = match?.[1]?.trim() || '';
-    if (!token) {
-      return res.status(401).json({
-        success: false,
-        error: 'Authentication required to update a profile.',
-      });
-    }
-
-    const authenticatedUserId = await getSupabaseUserIdFromToken(token);
-    if (!authenticatedUserId) {
-      return res.status(401).json({
-        success: false,
-        error: 'Unauthorized: invalid or expired session token.',
-      });
-    }
-
-    if (authenticatedUserId !== targetUserId) {
-      return res.status(403).json({
-        success: false,
-        error: 'Forbidden: only the authenticated profile owner can update this profile.',
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      userId: authenticatedUserId,
-    });
-  });
 
   return app;
 }

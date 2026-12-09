@@ -3,6 +3,51 @@ import { extractTextFromPayload } from '../services/documentParser';
 import { parseResumeWithAi, analyzeResumeAtsWithAi } from '../services/aiResumeService';
 import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore';
 
+const MAX_REMOTE_RESUME_BYTES = 10 * 1024 * 1024;
+const REMOTE_FETCH_TIMEOUT_MS = 10_000;
+const SUPABASE_STORAGE_PATH_PREFIX = '/storage/v1/object/';
+
+async function readResponseWithByteLimit(resp: Response, maxBytes: number): Promise<Buffer> {
+  const contentLengthHeader = resp.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      await resp.body?.cancel().catch(() => undefined);
+      throw new Error('Remote resume exceeds maximum allowed size.');
+    }
+  }
+
+  if (resp.body && typeof resp.body.getReader === 'function') {
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error('Remote resume exceeds maximum allowed size.');
+          }
+          chunks.push(value);
+        }
+      }
+      return Buffer.concat(chunks, totalBytes);
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  const arrBuf = await resp.arrayBuffer();
+  if (arrBuf.byteLength > maxBytes) {
+    throw new Error('Remote resume exceeds maximum allowed size.');
+  }
+  return Buffer.from(arrBuf);
+}
+
 /**
  * Health check handler returning eHANAP Oriental Mindoro PESO cloud status.
  */
@@ -55,18 +100,25 @@ export const handleAtsResumeCheck: express.RequestHandler = async (req, res) => 
       const configuredSupabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
       if (configuredSupabaseUrl) {
         try {
-          const allowedHost = new URL(configuredSupabaseUrl).host;
-          const fileHost = new URL(payload.fileUrl).host;
-          if (fileHost === allowedHost) {
-            const remoteResp = await fetch(payload.fileUrl);
+          const allowedUrl = new URL(configuredSupabaseUrl);
+          const parsedFileUrl = new URL(payload.fileUrl);
+          if (
+            parsedFileUrl.protocol === 'https:' &&
+            parsedFileUrl.host === allowedUrl.host &&
+            parsedFileUrl.pathname.startsWith(SUPABASE_STORAGE_PATH_PREFIX)
+          ) {
+            const remoteResp = await fetch(parsedFileUrl.toString(), {
+              redirect: 'error',
+              signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+            });
             if (remoteResp.ok) {
-              const arrBuf = await remoteResp.arrayBuffer();
-              payload.fileBase64 = Buffer.from(arrBuf).toString('base64');
+              const fileBuffer = await readResponseWithByteLimit(remoteResp, MAX_REMOTE_RESUME_BYTES);
+              payload.fileBase64 = fileBuffer.toString('base64');
               payload.mimeType = payload.mimeType || remoteResp.headers.get('content-type') || undefined;
             }
           }
         } catch {
-          // Ignore invalid remote URL and continue validation below
+          // Fail closed on invalid URL, redirect, timeout, or oversized response
         }
       }
     }
