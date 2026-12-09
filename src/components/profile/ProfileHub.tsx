@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { storageAdapter } from '../../lib/storageAdapter';
 import { AppTheme, getStoredTheme, applyTheme } from '../../utils/theme';
 
 export interface ProfileHubProps {
@@ -150,12 +149,33 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
     applyTheme(theme);
   }, [theme]);
 
-  // Password form state (persisted via Supabase Auth / local auth store)
+  // Password form state (persisted via Supabase Auth)
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [isGoogleOAuthUser, setIsGoogleOAuthUser] = useState(false);
+
+  useEffect(() => {
+    if (activeModal !== 'security' || !isSupabaseConfigured()) {
+      setIsGoogleOAuthUser(false);
+      return;
+    }
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setIsGoogleOAuthUser(data?.session?.user?.app_metadata?.provider === 'google');
+      })
+      .catch(() => {
+        if (active) setIsGoogleOAuthUser(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeModal]);
 
   // Notification toggles
   const [notifGeneral, setNotifGeneral] = useState(
@@ -211,46 +231,50 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
       return;
     }
 
+    if (!isSupabaseConfigured()) {
+      setPasswordError('Password changes require an active Supabase authentication connection.');
+      return;
+    }
+
     setIsUpdatingPassword(true);
     try {
-      if (isSupabaseConfigured()) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (sessionData?.session) {
-          // Optionally verify current password if provided and email is available
-          if (currentPassword && email) {
-            const { error: reauthErr } = await supabase.auth.signInWithPassword({
-              email,
-              password: currentPassword,
-            });
-            if (reauthErr) {
-              setPasswordError('Current password is incorrect. Please check and try again.');
-              return;
-            }
-          }
+      const { data: sessionData } = await supabase.auth.getSession();
+      const activeSession = sessionData?.session;
+      if (!activeSession) {
+        setPasswordError(
+          'Your Supabase session is not active. Please sign out and sign in again (or use Forgot Password) to update your cloud password.'
+        );
+        return;
+      }
 
-          const { error: updateErr } = await supabase.auth.updateUser({
-            password: newPassword,
-          });
-          if (updateErr) {
-            setPasswordError(updateErr.message || 'Failed to update password in Supabase Auth.');
-            return;
-          }
-        } else {
-          setPasswordError(
-            'Your Supabase session is not active. Please sign out and sign in again (or use Forgot Password) to update your cloud password.'
-          );
+      const isGoogleProvider = activeSession.user?.app_metadata?.provider === 'google';
+      const sessionEmail = (activeSession.user?.email || email || '').trim().toLowerCase();
+
+      if (!isGoogleProvider) {
+        if (!currentPassword.trim()) {
+          setPasswordError('Please enter your current password to verify your identity.');
+          return;
+        }
+        if (!sessionEmail) {
+          setPasswordError('Unable to verify your account email. Please sign in again.');
+          return;
+        }
+        const { error: reauthErr } = await supabase.auth.signInWithPassword({
+          email: sessionEmail,
+          password: currentPassword,
+        });
+        if (reauthErr) {
+          setPasswordError('Current password is incorrect. Please check and try again.');
           return;
         }
       }
 
-      // Keep local fallback user store synchronized for offline login continuity
-      if (email) {
-        const cleanEmail = email.trim().toLowerCase();
-        const storedUsers = storageAdapter.getStoredUsers([]);
-        const updatedUsers = storedUsers.map((u: any) =>
-          u.email?.toLowerCase() === cleanEmail ? { ...u, password: newPassword } : u
-        );
-        storageAdapter.setStoredUsers(updatedUsers);
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateErr) {
+        setPasswordError(updateErr.message || 'Failed to update password in Supabase Auth.');
+        return;
       }
 
       setCurrentPassword('');
@@ -480,7 +504,13 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
       <MinimalHubDialog
         isOpen={activeModal === 'security'}
         title="Password & Security"
-        onClose={() => setActiveModal(null)}
+        onClose={() => {
+          setPasswordError('');
+          setCurrentPassword('');
+          setNewPassword('');
+          setConfirmPassword('');
+          setActiveModal(null);
+        }}
       >
         <form onSubmit={handleSavePassword} className="space-y-4">
           {passwordError && (
@@ -488,17 +518,24 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
               {passwordError}
             </div>
           )}
-          <div className="space-y-1">
-            <label className="block text-xs font-medium text-[#525866]">Current Password</label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current password"
-              autoComplete="current-password"
-              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAEAEA] bg-[#F7F7F8] text-xs text-[#111111] focus:bg-[#FFFFFF] focus:border-[#111111] focus:outline-none"
-            />
-          </div>
+          {isGoogleOAuthUser ? (
+            <div className="p-3 rounded-[12px] bg-[#F7F7F8] border border-[#EAEAEA] text-[#525866] text-xs leading-relaxed">
+              Signed in with Google. Set a password to also sign in with your email.
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-[#525866]">Current Password</label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                autoComplete="current-password"
+                required
+                className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAEAEA] bg-[#F7F7F8] text-xs text-[#111111] focus:bg-[#FFFFFF] focus:border-[#111111] focus:outline-none"
+              />
+            </div>
+          )}
           <div className="space-y-1">
             <label className="block text-xs font-medium text-[#525866]">New Password</label>
             <input

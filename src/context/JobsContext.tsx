@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   JobPost,
   JobStatus,
@@ -138,6 +138,15 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     storageAdapter.setStoredInvitations(invitations);
   }, [invitations]);
+
+  const prevAuthUserIdRef = useRef<string | null>(currentUser?.id ?? null);
+  useEffect(() => {
+    if (prevAuthUserIdRef.current && !currentUser) {
+      setApplications([]);
+      setInterviews([]);
+    }
+    prevAuthUserIdRef.current = currentUser?.id ?? null;
+  }, [currentUser]);
 
   // Subscribe to Jobs/Applications tables once Supabase connection is established
   useEffect(() => {

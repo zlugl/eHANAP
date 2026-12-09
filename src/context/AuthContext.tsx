@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { User, UserRole, JobSeekerProfile, EmployerProfile } from '../types';
 import { INITIAL_USERS, INITIAL_JOB_SEEKERS, INITIAL_EMPLOYERS } from '../data/mockData';
-import { storageAdapter } from '../lib/storageAdapter';
+import { storageAdapter, STORAGE_KEYS } from '../lib/storageAdapter';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   testSupabaseConnection,
@@ -284,6 +284,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPasswordRecoveryEmail('');
   }, []);
 
+  const clearPrivateCachesFromStorage = useCallback(() => {
+    storageAdapter.removeItem(STORAGE_KEYS.JOB_SEEKERS);
+    storageAdapter.removeItem(STORAGE_KEYS.APPLICATIONS);
+    storageAdapter.removeItem(STORAGE_KEYS.INTERVIEWS);
+    // Clear cached users in cloud mode; offline mode uses localStorage as its sole user store.
+    if (isSupabaseConfigured()) {
+      storageAdapter.removeItem(STORAGE_KEYS.USERS);
+      setUsers([]);
+    }
+  }, []);
+
   const provisionOAuthAccount = useCallback(
     async (oauthUser: any, selectedRole: 'job_seeker' | 'employer'): Promise<User> => {
       const safeRole: 'job_seeker' | 'employer' = selectedRole === 'employer' ? 'employer' : 'job_seeker';
@@ -377,6 +388,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (event === 'SIGNED_OUT' || !session?.user?.email) {
         if (event === 'SIGNED_OUT') {
           inFlightSessionEmail = null;
+          clearPrivateCachesFromStorage();
           setCurrentUser(null);
           setPendingGoogleUser(null);
           setIsPasswordRecovery(false);
@@ -529,7 +541,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMounted = false;
       unsubs.forEach((unsub) => unsub());
     };
-  }, [provisionOAuthAccount]);
+  }, [provisionOAuthAccount, clearPrivateCachesFromStorage]);
 
   const switchUserRole = useCallback(
     (userId: string | null) => {
@@ -573,25 +585,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (supabaseConfigured) {
         const authRes = await signInWithSupabase(cleanEmail, password);
         if (!authRes.success) {
-          // If the account exists locally with a verified matching password (e.g. created in localStorage
-          // before Supabase was connected, offline, or awaiting Supabase email confirmation), allow login
-          // and quietly sync/provision the account into Supabase Auth when possible.
-          const hasMatchingLocalPassword = Boolean(found?.password && found.password === password);
-          if (hasMatchingLocalPassword && found) {
-            const errMsg = (authRes.error || '').toLowerCase();
-            if (errMsg.includes('invalid login credentials')) {
-              signUpWithSupabase(cleanEmail, password, {
-                name: found.name,
-                role: found.role,
-              }).catch(() => {});
-            }
-          } else {
-            const rawErr = authRes.error || 'Incorrect email or password. Please try again.';
-            const friendlyErr = /email not confirmed/i.test(rawErr)
-              ? 'Your email address has not been confirmed yet in Supabase. Check your inbox for the confirmation link, or disable "Confirm email" in Supabase Authentication → Providers → Email.'
-              : rawErr;
-            return { success: false, error: friendlyErr };
-          }
+          const rawErr = authRes.error || 'Incorrect email or password. Please try again.';
+          const friendlyErr = /email not confirmed/i.test(rawErr)
+            ? 'Your email address has not been confirmed yet in Supabase. Check your inbox for the confirmation link, or disable "Confirm email" in Supabase Authentication → Providers → Email.'
+            : rawErr;
+          return { success: false, error: friendlyErr };
         }
 
         if (!found) {
@@ -791,8 +789,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isSupabaseConfigured()) {
       signOutWithSupabase().catch(() => {});
     }
+    clearPrivateCachesFromStorage();
+    setPendingGoogleUser(null);
+    setIsPasswordRecovery(false);
+    setPasswordRecoveryEmail('');
     setCurrentUser(null);
-  }, []);
+  }, [clearPrivateCachesFromStorage]);
 
   const otpStore = useRef<Map<string, { code: string; expiresAt: number }>>(new Map());
 
@@ -968,7 +970,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAccountVerified: userData.role === 'admin' ? true : Boolean(userData.isAccountVerified),
         isProfileCompleted: userData.role === 'admin' ? true : false,
         createdAt: new Date().toISOString(),
-        ...(extraProfile?.password ? { password: extraProfile.password } : {}),
+        ...(!isSupabaseConfigured() && extraProfile?.password ? { password: extraProfile.password } : {}),
       };
 
       const { password: _pw, ...userForDb } = newUser as User & { password?: string };

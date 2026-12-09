@@ -1,121 +1,190 @@
-# Post-Merge Production & Code Quality Audit — eHANAP
-**Audited date:** 2026-11-26 (updated post-commit for `445cca2` vs `2d128a4` reconciliation)
-**Git baseline:** Local `faye-updates` and `main` sit at `2d128a4` (`WP-08`–`WP-11` complete over `d630aef`); `origin/main` diverged at `445cca2` (also parented by `d630aef`, authored by Faye Margarette after `84070e6` and `d630aef`).
-**Verification snapshot:** On `2d128a4`, `npm run lint` (`tsc --noEmit`) passes with 0 errors (and the identical pre-commit tree passed `npm run build` + `npm test` 667/667 across 14 suites in the `WP-11` session). On `origin/main` (`445cca2`), `npm run lint` (0 errors) and `npm run build` pass, **but `npm test` fails (`270/329` across 12 suites — 2 passed, 10 failed)**.
+# eHANAP — Architecture, Audit & Hardening Specification
+**Updated:** 2026-12-10 (Round 3 WP-13 completed on `fix/wp-13-auth-privacy-hardening` — 1/5 work packages completed)  
+**Baseline Verified:** `npm run lint` (`tsc --noEmit`: 0 errors); `npx tsx scripts/verify-wp13.ts` (**19/19**); `npx tsx scripts/verify-wp09.ts` (**25/25**); `npm test` (`npx tsx scripts/verify-milestone07.ts`: **669/676** passing across 14 suites — 11 passed, 3 pre-existing failures tracked in WP-16: Milestone 02 `80/82`, Milestone 03 `75/79`, WP-07 `37/38`); `verify-arch01-context-slicing.ts` (**57/57**); `verify-arch07-match-resolver.ts` (**93/93**); `verify-arch05-code-splitting.ts` (**54/60** — 6 failed, tracked in WP-16); `npm run build` (passed).  
+**Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07`, 2026-11-25 @ `55d3e7d`, COMPLETED); Round 2 (`WP-08`–`WP-12`, 2026-11-26 @ `b08ad5b`, COMPLETED); Upstream Feature Wave (11 commits `2e67d00..606e3b6`, 2026-12-05–2026-12-08).  
+**Active Roadmap:** Round 3 — Post-Dec-8 Security, Sync & Regression Hardening (`WP-13`–`WP-17`, `1/5 COMPLETED`)
 
-**What this repo does:** eHANAP is a web job-matching platform built for the Public Employment Service Office (PESO) in Roxas, Oriental Mindoro. Job seekers upload resumes or Philippine Bio-Data sheets, employers post vacancies and review ranked candidates, and PESO administrators verify business permits, run recruitment drives, and issue referral slips. **Assumed load:** a municipal pilot with hundreds to a few thousand local users, a few dozen employers, and one or two PESO staff online at the same time on a single Node/Express server backed by Supabase.
+---
+
+## Executive Summary
+
+**What this repo does:** eHANAP is a Decision Tree-based localized job placement, candidate ranking, and labor market monitoring platform built for the Public Employment Service Office (PESO) in Roxas, Oriental Mindoro. Job seekers upload resumes or Philippine Bio-Data sheets (or build resumes in-app), employers post vacancies and review ranked candidates, and PESO/LGU administrators verify business permits, coordinate Local Recruitment Activities (LRA), and issue official referral slips.  
+**Assumed runtime / load:** A live municipal job portal deployed on Vercel + Supabase + Express (`README.md`, `vercel.json`) with many concurrent job seekers, employers, PESO administrators, and shared public PESO kiosks/browsers.
+
+**Verdict:** Fix Must Fix blockers #1–#7 (and reconcile schema/notification defects #8–#9) before production rollout: stale local password fallbacks, unverified password changes, shared-device PII leaks on `/profile/:userId`, unconstrained remote URL fetches in `/api/ats-check`, automatic 14-table `localStorage` overwrites into Supabase, an open `Host` redirect, and 7 failing `npm test` assertions represent active security, data-integrity, and regression gaps.  
+**Lean Opportunity:** ~-320 lines possible by deleting the dead no-op `PUT /api/profile/:userId` endpoint (`server/app.ts:L227-L282`), merging duplicate camelCase/snake_case column allowlists in `src/services/supabaseService.ts`, and removing duplicate interview notification blocks in `src/context/JobsContext.tsx`.
+
+---
+
+## Architecture & Module Map
+
+| Module / Path | Responsibility & Boundaries |
+| :--- | :--- |
+| `src/App.tsx` | Root shell, SPA path routing (`/`, `/jobs`, `/employers`, `/profile/:userId`, `/privacy-policy`, `/terms-of-use`), lazy-loaded views, and auth/onboarding route gating. |
+| `src/context/*` | Sliced React state contexts (`AuthContext`, `DirectoryContext`, `JobsContext`, `PesoLraContext`, `ChatSocialContext`, `NotificationContext`, `ToastContext`) unified via `AppContext.tsx` and `persistence.ts`. |
+| `src/services/supabaseService.ts` | Supabase Auth/Storage/Realtime wrapper, `toSnakeCase`/`toCamelCase` serialization, column sanitization, and `syncAllLocalStorageToSupabase`. |
+| `src/components/profile/*` & `src/views/PublicProfilePage.tsx` | Minimalist `ProfileHub` settings/security/theme hub, `DetailedProfileView`, and read-only `/profile/:userId` views. |
+| `src/components/SecureDocumentViewer.tsx` | Canvas-rendered PDF/image and DOMPurify-sanitized DOCX viewer with watermarks, anti-capture shields, and inline display (`src/utils/secureDocumentHelper.ts`). |
+| `src/components/AtsResumeModal.tsx` & `ResumeBuilderModal.tsx` | Active-resume ATS evaluation client (`/api/ats-check` + local fallback), 2x2 ID photo upload, live resume preview, and watermarked PDF export (`ResumePDFExportModal.tsx`). |
+| `src/utils/*` | Single Decision Tree scoring engine (`decisionTree.ts`, `matchResolver.ts`), role/verified-employer guards (`routeGuards.ts`), 5-stage tracker helpers (`applicationStatusUtils.ts`), `spamProtection.ts`, and Light/Dark `theme.ts`. |
+| `server/*` | Express app factory (`app.ts`), resume parsing & ATS check controllers (`controllers/resumeController.ts`), Gemini AI + deterministic fallback (`services/aiResumeService.ts`), and `scripts/seedVacancies.ts`. |
+| `supabase/migrations/*` & `supabase_schema.sql` | PostgreSQL schema, CHECK constraints, RLS policies, and Realtime setup (`20261109000001`, `20261205000001`, `20261208000001`). |
+| `scripts/verify-*.ts` | Automated verification runner (`scripts/verify-milestone07.ts` covering 14 suites) plus standalone architecture/WP checks. |
 
 ---
 
 ## Audit Findings
 
-### Must fix
+### Must Fix
 
-1. **Employer onboarding sends statuses and columns that PostgreSQL rejects** (`supabase_schema.sql:L52-102, L680-703`, `src/context/AuthContext.tsx:L127-128, L804-805`, `src/context/DirectoryContext.tsx:L305-306`, `src/views/employer/EmployerProfileSetupWizard.tsx:L242-245, L297-315`, `src/views/employer/EmployerProfilePage.tsx:L141, L162, L268-273`, `src/services/supabaseService.ts:L206-213`)
-   - **What this is:** Saving new or updated employer company profiles and uploaded business permits into Supabase.
-   - **Problem:** The `employer_profiles.status` `CHECK` constraint only allows `'pending'`, `'verified'`, `'for_compliance'`, `'rejected'`, or `'suspended'`, Row Level Security (RLS) requires `status = 'pending'` on new non-admin inserts, and the table has no `documents` column. The merged app writes `status: 'incomplete'`, `status: 'pending_verification'`, and `documents: [...]`, and `sanitizeForTable` only strips `password` on `users`.
-   - **Fix:** Strip frontend-only keys like `documents` in `sanitizeForTable` (`src/services/supabaseService.ts:L206-L213`), and normalize `'incomplete'` / `'pending_verification'` to `'pending'` before calling Supabase (or add a matching SQL migration updating the `CHECK` constraint and RLS policies, synced in `supabase_schema.sql` and `supabase/migrations/20261109000001_initial_ehanap_schema.sql`).
-   - **If we skip it:** Clean-slate employers appear saved in React memory during one session while PostgreSQL rejects every save and loses their record on refresh.
+1. **Local password fallback bypasses Supabase Auth and keeps plaintext passwords in the browser** (`src/context/AuthContext.tsx:L573-L595`, `src/components/profile/ProfileHub.tsx:L247-L254`)
+   - **What this is:** Sign-in authentication (`loginAs`) and password updates (`handleSavePassword`) when Supabase is configured.
+   - **Problem:** When `signInWithSupabase` fails, `loginAs` falls back to comparing `found?.password === password` from browser `localStorage`, and `ProfileHub` writes plaintext `password` back into `storageAdapter.setStoredUsers`. Stale passwords remain valid after remote resets, and fallback logins have no Supabase JWT so protected reads/writes and `/api/ats-check` fail.
+   - **Fix:** Remove the `hasMatchingLocalPassword` fallback when `supabaseConfigured` is true, and stop persisting `password` into `storageAdapter.setStoredUsers` in `ProfileHub.tsx:L247-L254`.
+   - **If we skip it:** Old passwords continue granting access on cached browsers, and affected users enter a broken half-authenticated state where cloud writes fail.
 
-2. **Employer job creation breaks Supabase RLS rules and writes non-existent columns** (`src/context/JobsContext.tsx:L305-314`, `src/views/employer/CreateJobModal.tsx:L1783-1841`, `supabase_schema.sql:L203-L242, L746-754`)
-   - **What this is:** Publishing a new job vacancy from an employer's job modal to the `job_posts` table.
-   - **Problem:** `createJobPost` hardcodes `status: 'active'` (`JobsContext.tsx:L309`), which fails the RLS insert rule requiring non-admin employers to insert `status = 'pending_approval'` (`supabase_schema.sql:L751`) and bypasses PESO vacancy approval (`AGENT.md`). `CreateJobModal.tsx:L1783-1841` also passes unmapped fields (`subCategory`, `department`, `workSetup`, `workSchedule`, `vacancies`, `positionsAvailable`, `minSalary`, `maxSalary`, `payFrequency`, `paySchedule`, `isSalaryNegotiable`, `salaryNegotiable`, `isUrgent`, `deadline`, `requiredEducationLevel`, `acceptedEducationLevels`, `preferredCourses`, `preferredTesdaQualifications`, `anyCourseAllowed`, `careerLevel`, `experienceLevel`, `openToFreshGraduates`, `requiredLicenses`, `skills`, `evaluatedSkills`, `skillsRequired`, `matchWeights`, `benefits`) that are absent from `job_posts` and not stripped by `sanitizeForTable`.
-   - **Fix:** Allow PESO-verified employers (`public.get_employer_status(employer_id) = 'verified'`) to insert `'active'` job postings directly in `job_posts` RLS (while blocking unverified employers) and update `AGENT.md`, and migrate or strip the unmapped `CreateJobModal` fields before upserting.
-   - **If we skip it:** Every vacancy created by an employer fails to persist to Supabase and disappears after page reload.
+2. **Password change skips current-password verification when blank** (`src/components/profile/ProfileHub.tsx:L220-L237`, `src/components/profile/ProfileHub.tsx:L492-L501`)
+   - **What this is:** The "Password & Security" modal form in `ProfileHub`.
+   - **Problem:** The Current Password field is not `required`, and `handleSavePassword` only re-authenticates `if (currentPassword && email)`. Submitting with Current Password empty calls `supabase.auth.updateUser({ password: newPassword })` immediately without proving identity.
+   - **Fix:** Require and verify `currentPassword` via `signInWithPassword` for email/password accounts before calling `updateUser`; skip only when the active Supabase session's `app_metadata.provider === 'google'`.
+   - **If we skip it:** Anyone walking up to an unlocked PESO kiosk or borrowed device can hijack the account password in seconds.
 
-3. **Interview scheduling and rescheduling fail PostgreSQL `CHECK` and column rules** (`src/context/JobsContext.tsx:L871-L890, L950-L965, L1319-L1320`, `supabase_schema.sql:L331-L352`)
-   - **What this is:** Saving scheduled interviews, reschedules, and reminder tracking into the `interviews` table.
-   - **Problem:** `rescheduleInterview` sets `status: 'rescheduled'` (`JobsContext.tsx:L959`), violating `interviews.status CHECK` (`'scheduled'`, `'accepted'`, `'reschedule_requested'`, `'declined'`, `'completed'`, `'cancelled'`), and `scheduleInterview`, `rescheduleInterview`, and the reminder interval write `vacancyId`, `seekerId`, `format`, `notes`, and `remindersSent` (`JobsContext.tsx:L874-884, L955-960, L1319`), which do not exist on `interviews`.
-   - **Fix:** Keep `status: 'scheduled'` on reschedule (storing details in `rescheduleNotes`) and strip UI alias keys (`vacancyId`, `seekerId`, `format`, `notes`, `remindersSent`) in `sanitizeForTable` — or add a SQL migration defining them.
-   - **If we skip it:** Rescheduled interviews and reminder updates error out in Supabase, leaving seeker calendars out of sync on reload.
+3. **Public profile route exposes cached job seeker PII and resumes on shared devices** (`src/views/PublicProfilePage.tsx:L39-L128`, `src/components/profile/DetailedProfileView.tsx:L276-L367`, `src/context/AuthContext.tsx:L790-L795`, `src/utils/routeGuards.ts:L4-L19`)
+   - **What this is:** The unauthenticated `/profile/:userId` public route rendering from `jobSeekers` in memory/`localStorage`.
+   - **Problem:** `logout()` clears only `currentUser` and leaves cached `jobSeekers` and `applications` in `localStorage`. On a shared computer where an admin or employer previously signed in, any guest or other user visiting `/profile/<id>` can view the seeker's phone, email, barangay address, and resume attachments.
+   - **Fix:** Clear private collections (`jobSeekers`, `applications`, `interviews`, `users`) from state and `localStorage` on `logout()`, and restrict `PublicProfilePage.tsx:L116-L128` so `job_seeker` profiles are viewable only by the owner, verified employers, or PESO admins.
+   - **If we skip it:** Job seeker personal information protected under RA 10173 leaks to strangers on shared municipal computers.
 
-4. **Missing employer profiles trap accounts in an onboarding loop, and saves run inside React state updaters** (`src/context/DirectoryContext.tsx:L175-L178, L286-L332`, `src/App.tsx:L186-L190`, `src/views/employer/EmployerProfileSetupWizard.tsx:L100-L119`, `src/views/employer/EmployerProfilePage.tsx:L141, L162`)
-   - **What this is:** Resolving `currentEmployerProfile` and persisting profile updates.
-   - **Problem:** `currentEmployerProfile` returns `null` when no matching profile row exists in memory or `localStorage` (`DirectoryContext.tsx:L175-178`). Because `App.tsx:L186-L190` forces incomplete employers onto `'employer-profile-setup'` while `EmployerProfileSetupWizard.tsx:L100-L119` renders `"Loading Employer Profile"` with only `"Return to Home"` (`'landing'`), affected accounts loop back to onboarding endlessly. Additionally, `updateEmployerProfile` (`DirectoryContext.tsx:L314, L327`) calls `saveDocument` inside `setEmployers(prev => ...)`, and `EmployerProfilePage.tsx:L141, L162` calls `updateEmployerProfile` inside `setUploadedDocs(prev => ...)`.
-   - **Fix:** Synthesize a fallback `EmployerProfile` in `DirectoryContext` when `currentUser.role === 'employer'` (matching `currentSeekerProfile`), and move `saveDocument` / `updateEmployerProfile` side effects out of state-updater callbacks.
-   - **If we skip it:** Employers whose profile record hasn't hydrated yet get stuck on a loading card, and React Strict Mode fires duplicate persistence writes.
+4. **`/api/ats-check` fetches remote `fileUrl` without size cap, timeout, or redirect blocking** (`server/controllers/resumeController.ts:L54-L71`)
+   - **What this is:** Server-side download of Supabase Storage resume URLs inside `handleAtsResumeCheck`.
+   - **Problem:** `fetch(payload.fileUrl)` allows HTTP redirects by default (enabling SSRF if any redirect exists on the target host) and buffers the entire response into memory via `arrayBuffer()` with no timeout or byte-size limit.
+   - **Fix:** Pass `{ redirect: 'error', signal: AbortSignal.timeout(10_000) }` to `fetch`, enforce a 10 MB byte limit on `content-length` and streamed body, and validate the path starts with `/storage/v1/object/`.
+   - **If we skip it:** Large or stalled remote downloads can exhaust server memory or hang Express worker threads.
 
-5. **Forgot-password reset updates only local React state, so Supabase Auth login stays broken** (`src/context/AuthContext.tsx:L367-L371, L680-L713`)
-   - **What this is:** Resetting a forgotten password via `recoverPassword` and signing in again via `loginAs`.
-   - **Problem:** When Supabase is configured, `loginAs` requires `signInWithSupabase(cleanEmail, password)` to pass (`AuthContext.tsx:L367-L371`). `recoverPassword` (`L680-L713`) only assigns `password: newPassword` on the in-memory `User` object and calls `saveRecord('users', updatedUser)` — where `sanitizeForTable` strips `password` — without calling Supabase Auth to update the real credential.
-   - **Fix:** Wire forgot-password reset to Supabase Auth (`supabase.auth.resetPasswordForEmail(...)` and `supabase.auth.updateUser({ password })` on recovery session) when Supabase is configured instead of writing a stripped local `password` property.
-   - **If we skip it:** Users who reset a forgotten password see a success message, then fail to log in with their new password.
+5. **Auto-sync pushes all 14 `localStorage` tables into Supabase on every boot and login** (`src/context/DirectoryContext.tsx:L107-L113`, `src/context/DirectoryContext.tsx:L196-L201`, `src/services/supabaseService.ts:L1528-L1665`)
+   - **What this is:** `syncAllLocalStorageToSupabase()` invoked automatically during `DirectoryProvider` initialization and again on `currentUser?.id` change.
+   - **Problem:** Every anonymous page load triggers failed RLS-blocked upsert batches across 14 tables, and on a shared browser User B signing in pushes User A's stale cached records over newer database rows.
+   - **Fix:** Remove automatic `syncAllLocalStorageToSupabase()` calls from `DirectoryContext.tsx:L108` and `DirectoryContext.tsx:L198`, keeping cloud sync strictly as an explicit user/admin action.
+   - **If we skip it:** Stale `localStorage` silently overwrites newer cloud data and wastes Supabase write quota on every visit.
 
-6. **PESO Admin never sees employer verification alert notifications** (`src/views/employer/EmployerProfileSetupWizard.tsx:L337-L344`, `src/views/employer/EmployerProfilePage.tsx:L285-L292`, `src/utils/notificationUtils.ts:L25-L41`)
-   - **What this is:** Alerting the Admin notification bell and drawer ([Navbar.tsx](file:///home/keil/eHANAP/src/components/Navbar.tsx#L61-L71), [NotificationDrawer.tsx](file:///home/keil/eHANAP/src/components/NotificationDrawer.tsx#L56-L63)) when an employer submits verification documents.
-   - **Problem:** Both onboarding and profile edits send admin alerts with `recipientId: 'admin'` and `recipientRole: 'admin'`. Although `NotificationContext.tsx:L131, L175` was patched for `recipientRole === 'admin'`, `isNotificationValidForUser` (`notificationUtils.ts:L32`) still rejects any notification with a non-empty `recipientId` that does not match the signed-in admin's generated `user-...` ID, email, or `'all'`/`'*'`/`'broadcast'`.
-   - **Fix:** Allow `notif.recipientRole === 'admin' && currentUser.role === 'admin'` in `isNotificationValidForUser`, or look up the admin user's real `id` like `createJobPost` (`JobsContext.tsx:L317-L321`).
-   - **If we skip it:** Employers submit permits for accreditation while the PESO admin sees zero bell alerts.
+6. **Production HTTPS redirect trusts the raw `Host` header (open redirect)** (`server/app.ts:L124-L137`)
+   - **What this is:** Express middleware redirecting `x-forwarded-proto === 'http'` traffic to HTTPS when `NODE_ENV === 'production'`.
+   - **Problem:** `server/app.ts:L133` constructs `https://${req.headers.host}${req.originalUrl}` directly from an untrusted `Host` header, letting a forged `Host` header trigger a `301` redirect to an attacker domain.
+   - **Fix:** Redirect only to an allowlisted `PUBLIC_APP_ORIGIN` env var, or remove the redirect middleware when TLS termination is handled by the hosting proxy.
+   - **If we skip it:** Attackers can abuse the domain for open-redirect phishing links.
 
----
+7. **Broken automated verification suites: 7 failures in `npm test` and 6 in `verify-arch05`** (`scripts/verify-milestone02-auth.ts:L286-L298`, `scripts/verify-milestone03-data-flow.ts:L242-L328`, `scripts/verify-wp07.ts:L224-L225`, `scripts/verify-arch05-code-splitting.ts:L129-L133`, `src/context/AuthContext.tsx:L703-L780`, `src/context/JobsContext.tsx:L1268-L1272`, `src/context/AppContext.tsx:L533-L594`)
+   - **What this is:** The automated test runner (`npm test` -> `669/676` across 14 suites) and code-splitting verifier (`verify-arch05-code-splitting.ts` -> `54/60`).
+   - **Problem:** `continueWithGoogle('employer')` defaults `source` to `'login'` and omits returned profile objects (2 failures in Milestone 02); `applyForJob`, `updateApplicationStatus`, and `scheduleInterview` changed status/history/title strings to the 5-stage tracker without updating contracts or tests (4 failures in Milestone 03); `syncLocalDataToSupabase` grew `AppContext.tsx` to 766 lines exceeding the `<= 650` line WP-07 rule (1 failure in WP-07); and `verify-arch05` still asserts eager imports for lazy-split views and `exportElementToPdf` delegation in modals (6 failures).
+   - **Fix:** Return `{ user, employerProfile, seekerProfile }` from `provisionOAuthAccount`, extract `syncLocalDataToSupabase` out of `AppContext.tsx` (`<= 650` lines), and reconcile the Milestone 02/03 and `verify-arch05` contracts/assertions with the intended behavior.
+   - **If we skip it:** Red verification suites mask real regressions on every future change.
 
-### Should fix
+### Should Fix
 
-7. **Passwordless `switchDemoRole` impersonation helper is still exported and wired into `Navbar`** (`src/context/AuthContext.tsx:L478-L512`, `src/components/Navbar.tsx:L84-L91, L252, L263, L320`)
-   - **What this is:** The legacy quick-role switcher in `AuthContext` and its callback wiring in `Navbar`.
-   - **Problem:** Post-merge `switchDemoRole` sets `currentUser` to any registered `'admin'`, `'employer'`, or `'job_seeker'` without checking a password or Supabase Auth session; even though dropdown buttons were removed, the passwordless helper stays live on context and `Navbar`.
-   - **Fix:** Delete `switchDemoRole` from `AuthContext` / `AppContext` and remove `handleQuickRoleSwitch` + `onSwitchRole` props from `Navbar`.
-   - **If we skip it:** Any caller or regression touching `switchDemoRole('admin')` bypasses authentication.
+8. **SQL schema and RLS drift across `supabase_schema.sql` and migrations** (`supabase_schema.sql:L793-L825`, `supabase/migrations/20261109000001_initial_ehanap_schema.sql:L795-L818`, `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L120`, `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L291`, `supabase/migrations/20261208000001_enforce_verified_employer_job_rls.sql:L84-L87`)
+   - **What this is:** Standalone `supabase_schema.sql` vs incremental migrations in `supabase/migrations/`.
+   - **Problem:** `20261205000001` re-added `'paused'` to `job_posts_status_check` (conflicting with WP-04 and `sanitizeForTable`), `20261208000001` dropped `'paused'` from UPDATE RLS while leaving it in the CHECK, and `supabase_schema.sql` lacks `candidate_invitations`, ~40 new columns, and the strict verified-employer `job_posts` RLS policies.
+   - **Fix:** Remove `'paused'` from `20261205000001` and synchronize `supabase_schema.sql` with all changes from `20261205000001` and `20261208000001`.
+   - **If we skip it:** Fresh environments initialized from `supabase_schema.sql` ship with permissive `job_posts` visibility and missing tables/columns.
 
-8. **Landing page shows two conflicting Decision Tree weight breakdowns** (`src/views/LandingPage.tsx:L27-L32, L57, L295-L315`)
-   - **What this is:** The homepage sections explaining how candidate compatibility percentages are calculated.
-   - **Problem:** Hero cards (`L27-32`) and FAQ (`L57`) state `12%` education, `25%` degree, `35%` skills, `20%` experience, and `8%` certifications, while the Stage 2.0 distribution table (`L295-315`) still displays `25% / 20% / 30% / 15% / 10%`.
-   - **Fix:** Update `LandingPage.tsx:L295-L315` so all sections match `12% / 25% / 35% / 20% / 8%`.
-   - **If we skip it:** Stakeholders and thesis reviewers see conflicting scoring weights on the landing page.
+9. **Every interview schedule, reschedule, and seeker response sends duplicate notifications** (`src/context/JobsContext.tsx:L1268-L1312`, `src/context/JobsContext.tsx:L1363-L1405`, `src/context/JobsContext.tsx:L1482-L1515`)
+   - **What this is:** Interview lifecycle functions (`scheduleInterview`, `rescheduleInterview`, `respondToInterview`) that call `updateApplicationStatus` and also insert a notification.
+   - **Problem:** `updateApplicationStatus` already dispatches a seeker/employer notification (`JobsContext.tsx:L988-L1042`), so each interview action writes two notifications for the same event and recipient.
+   - **Fix:** Add `skipNotification?: boolean` to `UpdateApplicationStatusOptions` and pass `true` from those three interview functions (or drop their redundant notification blocks).
+   - **If we skip it:** Users receive double notifications in the drawer and `notifications` table on every interview update.
 
-9. **Verification suites are broken (`271/329`), leaving clean-slate, auth, and Decision Tree code unverified** (`scripts/verify-milestone07.ts`, `scripts/verify-decision-tree.ts`, `scripts/verify-arch07-match-resolver.ts`, `scripts/verify-wp04.ts`, `scripts/verify-wp07.ts`)
-   - **What this is:** The repository's automated verification runner (`npm test`) and unit/integration check scripts.
-   - **Problem:** While `npm run lint` (exit 0), `npm run build` (exit 0), `verify-wp05.ts` (`29/29`), `verify-ats-engine.ts` (`29/29`), and `verify-arch08-modular-server.ts` (`82/82`) pass, `verify-milestone07.ts` fails 9 of 12 suites (`271/329`): seed-dependent suites crash on empty clean-slate arrays (`verify-phase1-supabase.ts` 30/34, `verify-milestone02-auth.ts` 63/99, `verify-milestone03-data-flow.ts` 0/2, `verify-milestone04-candidate-ranking.ts` 4/5, `verify-milestone05-peso-lra-analytics.ts` 0/1, `verify-e2e-scenarios.ts` 0/1, `verify-wp04.ts` crash at `L38`, `verify-wp07.ts` crash at `L58`); `verify-decision-tree.ts` fails `12/46` assertions (`34/46`); and `verify-arch07-match-resolver.ts` (`58/62`) greps `AppContext.tsx` for code moved to `JobsContext.tsx` (`invalidateMatchCache` IS called at `JobsContext.tsx:L522`).
-   - **Fix:** Supply explicit local test fixtures in those scripts instead of assuming pre-populated global seed arrays, update `verify-arch07-match-resolver.ts` to inspect `JobsContext.tsx`, align `verify-decision-tree.ts` with confirmed Decision Tree rules, and add regression tests covering findings #1–#6.
-   - **If we skip it:** Automated test runs remain permanently red and hide future regressions.
+10. **Dead no-op endpoint `PUT /api/profile/:userId` returns 200 OK without saving** (`server/app.ts:L227-L282`)
+    - **What this is:** An Express route validating bearer token ownership against `:userId` and returning `{ success: true, userId }`.
+    - **Problem:** It performs zero database writes and has zero callers anywhere in `src/` or `server/`.
+    - **Fix:** Delete `PUT /api/profile/:userId` (56 lines) until a genuine server-side profile write handler is implemented.
+    - **If we skip it:** Future callers can hit the route expecting persistence and silently lose profile edits.
 
-10. **Notification recipient matching is duplicated and out of sync** (`src/utils/notificationUtils.ts:L25-L41`, `src/context/NotificationContext.tsx:L128-L190`)
-    - **What this is:** Duplicate recipient checks in `isNotificationValidForUser` and `NotificationContext` (`markAllNotificationsRead` / `clearAllNotifications`).
-    - **Problem:** Both re-implement the same `id` / `email` / `seekerId` / `seekerUserId` / `admin` logic, and an earlier admin fix landed in `NotificationContext.tsx:L131, L175` while missing `notificationUtils.ts` (causing finding #6).
-    - **Fix:** Extract one `isNotificationRecipient` helper in `src/utils/notificationUtils.ts` and reuse it in `NotificationContext.tsx`.
-    - **If we skip it:** Display and mark-read/clear behavior drift apart when recipient formats change.
+11. **Duplicate column-sanitization allowlists in `supabaseService.ts` already disagree** (`src/services/supabaseService.ts:L216-L355`, `src/services/supabaseService.ts:L424-L798`)
+    - **What this is:** Two separate column allowlists applied sequentially on every write: `sanitizeForTable` (camelCase) and `sanitizeSnakeRowForTable` (`TABLE_ALLOWED_COLUMNS`, snake_case).
+    - **Problem:** `TABLE_ALLOWED_COLUMNS.job_posts` allows aliases (`department`, `vacancies`, `deadline`) already stripped by `sanitizeForTable`, and updating only one list silently drops fields.
+    - **Fix:** Consolidate onto a single canonical column allowlist while keeping `sanitizeForTable` strictly for alias mapping and status normalization.
+    - **If we skip it:** Schema additions remain error-prone and prone to silent field drops.
 
-11. **Dead celebration modal in Seeker Wizard and unused `Navbar` quick-switch props** (`src/views/seeker/SeekerProfileSetupWizard.tsx:L47, L558-L609`, `src/components/Navbar.tsx:L84-L91, L252, L263, L320`)
-    - **What this is:** Unreachable modal JSX and leftover role-switcher callbacks.
-    - **Problem:** `setIsCelebrationOpen` is only ever called as `setIsCelebrationOpen(false)` (`L585, L597`), leaving lines `47` and `558–609` (53 lines) unreachable; `Navbar.tsx` also wires `handleQuickRoleSwitch` at `L252`, `L263`, and `L320` with no active dropdown buttons calling it.
-    - **Fix:** Delete `isCelebrationOpen` and the `AnimatePresence` modal block in `SeekerProfileSetupWizard.tsx`, and remove `handleQuickRoleSwitch` + `onSwitchRole` wiring in `Navbar.tsx`.
-    - **If we skip it:** Unreachable code stays around to confuse future maintenance.
+12. **No automated tests cover `/api/ats-check`, `isJobVisibleToSeekers`, or Google OAuth role selection** (`server/controllers/resumeController.ts:L49-L112`, `src/utils/routeGuards.ts:L166-L191`, `src/context/AuthContext.tsx:L216-L273`)
+    - **What this is:** Critical Dec-8 security and auth paths added without dedicated regression tests.
+    - **Problem:** No test fails if `/api/ats-check` accepts empty payloads or bypasses auth, if unverified active jobs leak to seekers, or if `completeGoogleRoleSelection` breaks.
+    - **Fix:** Add targeted regression tests in `scripts/verify-arch08-modular-server.ts`, `scripts/verify-wp08.ts`, and `scripts/verify-milestone02-auth.ts`.
+    - **If we skip it:** Regressions in verified-employer gating or ATS validation go undetected.
 
----
+### Nice to Have
 
-## Upstream Reconciliation Findings (`origin/main` `445cca2` vs `faye-updates` `2d128a4`)
+13. **`LoginSuccessToast` fires on every page refresh for already-signed-in users** (`src/App.tsx:L239-L247`)
+    - **What this is:** `useEffect` in `AppContent` watching `prevAuthUserIdRef` transition from `null` to `currentUser.id`.
+    - **Problem:** On a browser reload, `prevAuthUserIdRef` initializes to `null`, so restoring an existing Supabase session shows `"Successfully logged in!"` again.
+    - **Fix:** Trigger `showLoginSuccessToast()` only from explicit login and Google role-completion callbacks (ignoring initial session hydration).
+    - **If we skip it:** Signed-in users see a login toast every time they reload the page.
 
-12. **`PesoLraContext` referral status string bug and LRA `NOT NULL` defaults fixed in `445cca2`, missing in `2d128a4`** (`src/context/PesoLraContext.tsx:L27, L30, L128-141, L315-350`, `src/views/admin/AdminJobMatchingPage.tsx:L548-L556`, `src/views/admin/AdminLraPage.tsx:L109-L128`, `src/types.ts:L467-L505`, `supabase_schema.sql:L395-L408, L477`)
-    - **What this is:** Updating PESO referral slip statuses from `AdminJobMatchingPage`, creating LRA events from `AdminLraPage`, and keeping referral/LRA statuses aligned with `supabase_schema.sql`.
-    - **Problem:** In `2d128a4`, `AdminJobMatchingPage.tsx:L548` calls `updateReferralSlipStatus(slip.id, e.target.value as any, 'Status updated by PESO officer.')`, passing a truthy string into `isHots?: boolean` and erroneously tagging every status change as `[Hired On The Spot]`. `AdminLraPage.tsx:L109-L128` also calls `createLraEvent` without `industry`, `letterOfIntentStatus`, or `mayorsApprovalVerified`, which are `NOT NULL` in `lra_events` (`supabase_schema.sql:L395-L400`). Additionally, `AdminJobMatchingPage.tsx:L552-L556` renders `<option>` values (`presented_to_employer`, `interviewed`, `declined`) that `445cca2` added to `src/types.ts` (`PesoReferralSlip['status']`) and that are missing from `peso_referral_slips.status CHECK` (`supabase_schema.sql:L477`).
-    - **Fix:** Port `445cca2`'s `updateReferralSlipStatus(..., isHotsOrRemarks?: boolean | string)` and `createLraEvent` relaxed signature + `companyOrigin`/`industry`/`letterOfIntentStatus`/`mayorsApprovalVerified` defaults into `PesoLraContext.tsx` and `AppContext.tsx`; align `src/types.ts` compatibility fields (`PesoReferralSlip['status']`, `LocalRecruitmentActivity['status']`, `ResumeFile.isDefault`, `JobSeekerProfile`/`JobPost`/`Interview` aliases) and update `peso_referral_slips.status CHECK` / `sanitizeForTable` identically in `supabase_schema.sql` and `supabase/migrations/20261109000001_initial_ehanap_schema.sql`.
-    - **If we skip it:** Every referral status update in the Admin UI appends a false HOTS tag, LRA creations fail `lra_events` `NOT NULL` inserts in Supabase, and new referral statuses fail PostgreSQL `CHECK` constraints.
+14. **Vercel production deployment excludes `/api/*` with no `api/` serverless functions** (`vercel.json:L25-L30`, `README.md:L5`)
+    - **What this is:** SPA rewrite exclusion for `/api/` on Vercel while client code calls `/api/ats-check` and `/api/parse-resume`.
+    - **Problem:** Without an `api/` serverless entry or an external `VITE_API_BASE_URL`, Vercel production calls to `/api/*` return `404` before falling back to client heuristics (Gemini AI never runs in prod).
+    - **Fix:** Add a Vercel serverless adapter under `api/` or support `VITE_API_BASE_URL` (and document static fallback behavior in `README.md` if intentional).
+    - **If we skip it:** Production Vercel users generate `404` network errors on resume parsing and ATS checks and never reach Gemini AI.
 
-13. **Diverged `origin/main` (`445cca2`) vs `faye-updates` (`2d128a4`) blocks fast-forward push** (`origin/main` at `445cca2`, local `faye-updates` & `main` at `2d128a4`, 15 overlapping files over `d630aef`)
-    - **What this is:** Reconciling Faye's conflict-resolution commit (`445cca2`) with `WP-08`–`WP-11` (`2d128a4`) so `main` can push to `origin/main` cleanly.
-    - **Problem:** `445cca2` cleared `d630aef`'s conflict markers across 16 files, **but** left `npm test` broken (`270/329`, 10/12 suites failing), omitted `WP-08` schema/RLS/sanitization, retained passwordless `switchDemoRole` and `Date.now()` IDs, lacked `WP-09` Supabase password recovery / pure state updaters / admin alert routing, and did not repair clean-slate tests (`WP-11`).
-    - **Fix:** After porting Finding #12 (and optionally `445cca2`'s Register-tab `Continue with Google` button in `src/views/AuthModal.tsx`), merge or rebase `faye-updates` onto `origin/main` (`445cca2`) while preserving all `WP-08`–`WP-11` changes on the 15 overlapping files; verify `npm run lint`, `npm run build`, and `npm test`, then fast-forward `main` and push to `origin/main`.
-    - **If we skip it:** `git push origin main` stays rejected, while overwriting `2d128a4` with `445cca2` would regress `WP-08`–`WP-11` and re-break 10 of 12 test suites.
+### Not Checked
 
----
-
-## Audit Summary
-- **Verdict:** `WP-08` through `WP-12` are complete; `origin/main` (`445cca2`) is reconciled with `2d128a4` on `faye-updates` and `main`.
-- **Not checked:** Live Supabase writes/reads against a real project (`.env` credentials and live RLS evaluation), running `npm run dev` in a browser, and manual interactive UI flows.
-
----
-
-## Remediation Work Packages
-
-| Work Package | Audit Findings | Scope Summary | Priority |
-| :--- | :---: | :--- | :---: |
-| **WP-08: Supabase Schema, RLS & Payload Alignment** | #1, #2, #3 | Normalize or migrate employer statuses/documents, enforce/align `job_posts` RLS & `CreateJobModal` columns, and fix `interviews` `CHECK`/column writes; keep `supabase_schema.sql` and `supabase/migrations/` identical. | ✅ Done |
-| **WP-09: Auth Recovery, Employer Profile Fallback & Admin Alerts** | #4, #5, #6, #10 | Synthesize fallback `EmployerProfile` in `DirectoryContext`, move persistence side effects out of state updaters, wire `recoverPassword` to Supabase Auth, and unify admin notification filtering (`isNotificationRecipient`). | ✅ Done |
-| **WP-10: Auth Surface Cleanup, Homepage Consistency & Dead Code Removal** | #7, #8, #11 | Remove passwordless `switchDemoRole` & `Navbar` switch props, align `LandingPage` Stage 2.0 weight table (`12/25/35/20/8`), and delete dead `SeekerProfileSetupWizard` celebration modal (`-53` lines). | ✅ Done |
-| **WP-11: Test Suite & Verification Repair for Clean-Slate + Sliced Architecture** | #9 | Update seed-dependent scripts with explicit fixtures, point `verify-arch07-match-resolver.ts` at `JobsContext.tsx`, align `verify-decision-tree.ts`, add regression tests for #1–#6, and restore passing `npm test`. | ✅ Done |
-| **WP-12: Upstream Reconciliation & `origin/main` Sync (`445cca2` ↔ `2d128a4`)** | #12, #13 | Port `445cca2`'s `PesoLraContext` referral/LRA fixes + `types.ts`/schema status parity (and optional Register Google button), reconcile `faye-updates` onto `origin/main` preserving `WP-08`–`WP-11`, verify green gates, fast-forward `main`, and push. | ✅ Done |
+- `npm run build` execution on `606e3b6` (read-only audit left existing `dist/` untouched).
+- Live PostgreSQL execution of `20261205000001_sync_all_ehanap_fields.sql` and `20261208000001_enforce_verified_employer_job_rls.sql` against a live Supabase project.
+- Live Gemini AI responses, Google OAuth browser redirects, and visual/accessibility rendering of `SecureDocumentViewer` and Light/Dark mode.
 
 ---
 
-## Prior Remediation Baseline (Completed Pre-Merge)
-Phase 1 remediation packages `WP-01` through `WP-07` (2026-11-25 audit, 19 findings) were completed up to commit `55d3e7d` before upstream owner commits `84070e6` and `d630aef` introduced clean-slate state, `CreateJobModal`/interview extensions, and merge conflicts. `PROGRESS.md` tracks the active post-merge packages `WP-08` through `WP-11`.
+## Design Constraints
+
+- **Approved Tech Stack:** React 19, Vite 6, Tailwind CSS v4, Motion, Lucide React, Recharts, `dompurify`, `pdfjs-dist`, `html2canvas`, `jspdf`, `@vercel/analytics`, `@vercel/speed-insights`; Express + Node.js (`server.ts` via `tsx`); Supabase (PostgreSQL, Auth, RLS, Storage); `@google/genai`, `pdf-parse`, `mammoth`. No new dependencies without approval.
+- **Database & Schema Parity:** Supabase-only persistence (Firebase retired); keep `supabase_schema.sql` and `supabase/migrations/*` in sync on every DDL/RLS/CHECK change; maintain clean-slate empty arrays in `src/data/mockData.ts`.
+- **Single Decision Tree & PESO Gatekeeping:** Keep Decision Tree formulas exclusively in `src/utils/decisionTree.ts` and `src/utils/matchResolver.ts`; enforce verified-employer gating (`isJobVisibleToSeekers` + `job_posts` RLS).
+- **Modularity & Purity:** Never trigger network persistence inside React `setState(prev => ...)` updaters; keep `src/context/AppContext.tsx <= 650` lines.
+- **Session Boundary:** Implement **one milestone per session**, stopping at each milestone boundary after full verification.
+
+---
+
+## Round 3 — Post-Dec-8 Security, Sync & Regression Hardening Work Packages
+
+| Priority | ID | Work Package | Findings Covered | Effort | Status | Branch |
+| :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| **1** | **WP-13** | **Auth Hardening, Password Security & Shared-Device Privacy** | #1, #2, #3 | M | `COMPLETED` | `fix/wp-13-auth-privacy-hardening` |
+| **2** | **WP-14** | **Server Security Hardening & Dead Route Removal** | #4, #6, #10 | S | `PLANNED` | `fix/wp-14-server-hardening` |
+| **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication** | #5, #8, #11 | M | `PLANNED` | `fix/wp-15-schema-sync-cleanup` |
+| **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair** | #7, #9, #12 | M | `PLANNED` | `fix/wp-16-notifications-test-repair` |
+| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity** | #13, #14 | S | `PLANNED` | `chore/wp-17-toast-vercel-parity` |
+
+### WP-13: Auth Hardening, Password Security & Shared-Device Privacy
+- [x] Remove `hasMatchingLocalPassword` fallback in `src/context/AuthContext.tsx:L573-L595` when Supabase is configured, and stop writing plaintext `password` into `storageAdapter.setStoredUsers` in `src/components/profile/ProfileHub.tsx:L247-L254`.
+- [x] Enforce mandatory `currentPassword` verification (`signInWithPassword`) for email/password accounts in `ProfileHub.tsx:L220-L237, L492-L501` (skipping only for OAuth providers).
+- [x] Clear private user/seeker/application/interview caches from React state and `localStorage` on `logout()` (`src/context/AuthContext.tsx:L790-L795`).
+- [x] Restrict `job_seeker` profiles on `src/views/PublicProfilePage.tsx:L116-L128` to authenticated owners, verified employers, or PESO admins.
+- **Verified (2026-12-10):** `npm run lint` (0 errors); `npx tsx scripts/verify-wp13.ts` (`19/19`); `npx tsx scripts/verify-wp09.ts` (`25/25`); `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`); `npm test` (`669/676`, 11/14 suites, 0 new regressions); `npm run build` (passed).
+
+### WP-14: Server Security Hardening & Dead Route Removal
+- [ ] Harden `handleAtsResumeCheck` remote `fileUrl` fetch in `server/controllers/resumeController.ts:L54-L71` (`redirect: 'error'`, `AbortSignal.timeout(10_000)`, 10 MB cap, `/storage/v1/object/` path check).
+- [ ] Replace raw `req.headers.host` HTTPS redirect in `server/app.ts:L124-L137` with an allowlisted `PUBLIC_APP_ORIGIN` check (or remove when proxy-terminated).
+- [ ] Delete dead no-op `PUT /api/profile/:userId` endpoint in `server/app.ts:L227-L282`.
+
+### WP-15: Supabase Schema Parity, Sync Guard & Allowlist Deduplication
+- [ ] Remove automatic `syncAllLocalStorageToSupabase()` calls on boot and login in `src/context/DirectoryContext.tsx:L107-L113, L196-L201`, keeping sync strictly manual/explicit.
+- [ ] Remove `'paused'` from `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L120, L291` and synchronize `supabase_schema.sql` with `20261205000001` and `20261208000001`.
+- [ ] Consolidate duplicate `sanitizeForTable` and `TABLE_ALLOWED_COLUMNS` allowlists in `src/services/supabaseService.ts:L216-L355, L424-L798` into one canonical allowlist.
+
+### WP-16: Interview Notification Deduplication & Verification Suite Repair
+- [ ] Add `skipNotification?: boolean` to `UpdateApplicationStatusOptions` in `src/context/JobsContext.tsx` and eliminate duplicate notifications from `scheduleInterview`, `rescheduleInterview`, and `respondToInterview`.
+- [ ] Return `{ user, employerProfile, seekerProfile }` from `provisionOAuthAccount` in `src/context/AuthContext.tsx` and extract `syncLocalDataToSupabase` out of `src/context/AppContext.tsx` so `AppContext.tsx <= 650` lines.
+- [ ] Reconcile `scripts/verify-milestone02-auth.ts`, `scripts/verify-milestone03-data-flow.ts`, and `scripts/verify-arch05-code-splitting.ts` with current contracts and restore 0 failures across `npm test` and `verify-arch05`.
+- [ ] Add regression tests covering `POST /api/ats-check` (401/400/200), `isJobVisibleToSeekers`, and `completeGoogleRoleSelection` / `cancelGoogleRoleSelection`.
+
+### WP-17: Login Toast Hydration Polish & Vercel API Parity
+- [ ] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247`.
+- [ ] Add a Vercel `/api/*` serverless entry or `VITE_API_BASE_URL` configuration (and update `README.md` to match production API behavior).
+
+---
+
+## Prior Cycles (Completed)
+
+| Cycle | Scope | Baseline Commit | Status |
+| :--- | :--- | :---: | :---: |
+| **Round 1 (`WP-01`–`WP-07`)** | Clean-slate defaults, Decision Tree & match resolver isolation (`ARCH-07`), context slicing (`ARCH-01`), code splitting (`ARCH-05`), modular Express server (`ARCH-08`), server hardening (`WP-05`), and Seeker Wizard decomposition (`WP-07`). | `55d3e7d` (2026-11-25) | `COMPLETED` |
+| **Round 2 (`WP-08`–`WP-12`)** | Supabase schema/RLS/payload alignment (`WP-08`), auth recovery & admin alert routing (`WP-09`), auth surface cleanup & dead code removal (`WP-10`), clean-slate test suite repair (`WP-11`), and `origin/main` reconciliation (`WP-12`). | `b08ad5b` (2026-11-26) | `COMPLETED` |

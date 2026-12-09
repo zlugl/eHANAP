@@ -1,74 +1,64 @@
-# eHANAP — Audit Remediation Progress
+# eHANAP — Architecture, Hardening & Feature Progress
 
-Tracking remediation of the post-merge production and code quality findings documented in [SPEC.md](SPEC.md).
-
----
-
-## Baseline & Current Divergence (2026-11-26)
-- **Git State**: Local `faye-updates` and `main` reconcile `2d128a4` (`WP-08`–`WP-11`) with `origin/main` (`445cca2`) via a `WP-12` merge commit.
-- **WP-12 Verification Status**: `npm run lint` (`tsc --noEmit`, 0 errors), `npm run build`, `npm test` (**14/14 suites, 676/676 assertions**), `verify-arch07-match-resolver.ts` (**93/93**), `verify-arch01-context-slicing.ts` (**57/57**), and `verify-arch05-code-splitting.ts` (**60/60**) all pass on the reconciled tree.
-- **Upstream `445cca2` (`origin/main`) Status**: `npm run lint` (0 errors) and `npm run build` pass, **but `npm test` fails (`270/329` across 12 suites — 2 passed, 10 failed)** due to unpatched clean-slate fixtures, `Date.now()` reminder IDs, and missing `WP-08`–`WP-11` fixes.
-- **Reconciliation Audit**: Findings `#1`–`#13` are resolved across `WP-08`–`WP-12`.
+Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) rules.
 
 ---
 
-## Remediation Roadmap (from SPEC.md)
-
-| Work Package | Findings | Title & Scope | Status | Verification Target |
-| :--- | :---: | :--- | :---: | :--- |
-| **WP-08** | #1, #2, #3 | **Supabase Schema, RLS & Payload Alignment** | **DONE** | `npm run lint`, `npm run build`, `scripts/verify-wp08.ts` (29/29) |
-| **WP-09** | #4, #5, #6, #10 | **Auth Recovery, Employer Profile Fallback & Admin Alerts** | **DONE** | `npm run lint`, `npm run build`, `scripts/verify-wp09.ts` (25/25) |
-| **WP-10** | #7, #8, #11 | **Auth Surface Cleanup, Homepage Consistency & Dead Code Removal** | **DONE** | `npm run lint`, `npm run build`, auth/grep checks, `verify-arch01-context-slicing.ts` (57/57) |
-| **WP-11** | #9 | **Test Suite & Verification Repair (Clean-Slate + Sliced Contexts)** | **DONE** | `npm run lint`, `npm run build`, `npm test` (14/14, 665/665), `verify-arch07-match-resolver.ts` (93/93) |
-| **WP-12** | #12, #13 | **Upstream Reconciliation & `origin/main` Sync (`445cca2` ↔ `2d128a4`)** | **DONE** | `npm run lint`, `npm run build`, `npm test` (14/14, 676/676), `verify-arch07` (93/93), `verify-arch01` (57/57), `verify-arch05` (60/60) |
+## Baseline Verification
+- **Test Regression Baseline:** 669/676 tests passing across 14 suites (`npm test` -> `npx tsx scripts/verify-milestone07.ts` — 11 suites passed; 3 failed: Milestone 02 `80/82`, Milestone 03 `75/79`, WP-07 `37/38`).
+- **Lint / Build Status:** `npm run lint` (`tsc --noEmit`) passes with 0 errors; `verify-arch01-context-slicing.ts` passes (`57/57`); `verify-arch07-match-resolver.ts` passes (`93/93`); `verify-arch05-code-splitting.ts` fails 6 assertions (`54/60`); `npm run build` not re-run during read-only audit at `606e3b6`.
+- **Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07` @ `55d3e7d`, `COMPLETED`); Round 2 (`WP-08`–`WP-12` @ `b08ad5b`, `COMPLETED`); Upstream Feature Wave (`2e67d00..606e3b6`, 2026-12-05–2026-12-08).
+- **Active Roadmap (Round 3 — Post-Dec-8 Security, Sync & Regression Hardening):** **1/5 COMPLETED** (`WP-13` `COMPLETED`, `WP-14` `PLANNED`, `WP-15` `PLANNED`, `WP-16` `PLANNED`, `WP-17` `PLANNED`).
 
 ---
 
-## Work Package Checklists
+## Work Package Roadmap (from SPEC.md)
 
-### WP-08: Supabase Schema, RLS & Payload Alignment
-- **Status:** [x] **DONE** (2026-11-26)
-- **Targets:** `supabase_schema.sql`, `supabase/migrations/20261109000001_initial_ehanap_schema.sql`, `src/services/supabaseService.ts`, `src/context/JobsContext.tsx`, `src/views/employer/EmployerProfilePage.tsx`, `src/views/employer/CreateJobModal.tsx`, `scripts/verify-wp08.ts`
-- **Deliverables:**
-  - [x] Aligned `employer_profiles` schema, `CHECK` constraints, and RLS (`'incomplete'` / `'pending_verification'` / `'pending'`, `documents JSONB`, non-admin self-verification blocked), mapped `bir2303No`/`bir2303File`, and cleared `complianceRemarks` (`''`) on resubmission.
-  - [x] Allowed PESO-verified employers to publish `JobsContext.createJobPost` directly to `status: 'active'` with immediate candidate matching and Admin alerts (aligned with `job_posts` RLS checking `get_employer_status(employer_id) = 'verified'`), kept non-admin `updateJobVacancyStatus` moderation guards, updated `CreateJobModal` publication toast, expanded `job_posts` `employment_type` `CHECK` + feature columns, and stripped duplicate aliases/unmapped fields via `sanitizeForTable`.
-  - [x] Added `'rescheduled'` status `CHECK` and `reminders_sent JSONB` to `interviews`, stopped emitting duplicate UI aliases (`vacancyId`, `seekerId`, `format`, `notes`) in `scheduleInterview` / `rescheduleInterview`, and enforced `sanitizeForTable` column allowlists.
-  - [x] Kept `supabase_schema.sql` and `supabase/migrations/20261109000001_initial_ehanap_schema.sql` DDL, idempotent upgrade statements, and RLS policies strictly identical.
-  - [x] Verified with `npm run lint`, `npm run build`, `npx tsx scripts/verify-wp08.ts` (29/29), `npx tsx scripts/verify-wp05.ts` (29/29), `npx tsx scripts/verify-ats-engine.ts` (29/29), and `npx tsx scripts/verify-arch08-modular-server.ts` (82/82).
+| Priority | ID | Work Package | Findings | Status | Target Deliverables | Verification Target |
+| :---: | :---: | :--- | :---: | :---: | :--- | :--- |
+| **1** | **WP-13** | **Auth Hardening, Password Security & Shared-Device Privacy (Effort: M)** | #1, #2, #3 | `COMPLETED` | `src/context/AuthContext.tsx`<br>`src/context/DirectoryContext.tsx`<br>`src/context/JobsContext.tsx`<br>`src/components/profile/ProfileHub.tsx`<br>`src/utils/routeGuards.ts`<br>`src/views/PublicProfilePage.tsx`<br>`scripts/verify-wp13.ts` | `npm run lint`, `verify-wp13.ts` (19/19), `verify-wp09.ts` (25/25), `npm test` (669/676, 0 regressions), `npm run build`; branch `fix/wp-13-auth-privacy-hardening` |
+| **2** | **WP-14** | **Server Security Hardening & Dead Route Removal (Effort: S)** | #4, #6, #10 | `PLANNED` | `server/controllers/resumeController.ts`<br>`server/app.ts` | `npm run lint`, `verify-arch08-modular-server.ts`, `verify-wp05.ts`; branch `fix/wp-14-server-hardening` |
+| **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication (Effort: M)** | #5, #8, #11 | `PLANNED` | `src/context/DirectoryContext.tsx`<br>`src/services/supabaseService.ts`<br>`supabase_schema.sql`<br>`supabase/migrations/20261205000001_sync_all_ehanap_fields.sql` | `npm run lint`, `verify-wp08.ts`, `verify-phase1-supabase.ts`; branch `fix/wp-15-schema-sync-cleanup` |
+| **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair (Effort: M)** | #7, #9, #12 | `PLANNED` | `src/context/JobsContext.tsx`<br>`src/context/AuthContext.tsx`<br>`src/context/AppContext.tsx`<br>`scripts/verify-*.ts` | `npm run lint`, `npm run build`, `npm test` (14/14), `verify-arch05-code-splitting.ts` (60/60); branch `fix/wp-16-notifications-test-repair` |
+| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity (Effort: S)** | #13, #14 | `PLANNED` | `src/App.tsx`<br>`vercel.json` / `api/` / `README.md` | `npm run lint`, `npm run build`, `npm test`; branch `chore/wp-17-toast-vercel-parity` |
 
-### WP-09: Auth Recovery, Employer Profile Fallback & Admin Alerts
-- **Status:** [x] **DONE** (2026-11-26)
-- **Targets:** `src/context/DirectoryContext.tsx`, `src/views/employer/EmployerProfilePage.tsx`, `src/context/AuthContext.tsx`, `src/context/AppContext.tsx`, `src/services/supabaseService.ts`, `src/views/AuthModal.tsx`, `src/App.tsx`, `src/utils/notificationUtils.ts`, `src/context/NotificationContext.tsx`, `src/components/NotificationDrawer.tsx`, `scripts/verify-milestone02-auth.ts`, `scripts/verify-wp09.ts`
-- **Deliverables:**
-  - [x] Returned a synthesized fallback `EmployerProfile` in `DirectoryContext` when `currentUser.role === 'employer'` and no row is loaded yet (and respected `isEmployerProfileComplete` storage flags), eliminating the `EmployerProfileSetupWizard` redirect loop.
-  - [x] Moved `saveDocument`, `updateEmployerProfile`, `updateRecord`, and `deleteRecord` side effects out of React `setState(prev => ...)` updater callbacks across `DirectoryContext.tsx`, `EmployerProfilePage.tsx`, and `NotificationContext.tsx`.
-  - [x] Wired `requestPasswordReset` and `recoverPassword` in `AuthContext.tsx`, `supabaseService.ts`, `AuthModal.tsx`, and `App.tsx` to real Supabase Auth (`resetPasswordForEmail`, `PASSWORD_RECOVERY` listener, `verifyOtp` recovery token, and `updateUser({ password })`), removing stripped local `users.password` writes in Supabase mode while keeping offline OTP recovery parity.
-  - [x] Extracted `isNotificationRecipient` in `src/utils/notificationUtils.ts`, reused it in `NotificationContext.tsx` (`markAllNotificationsRead` and `clearAllNotifications`), updated `NotificationDrawer.tsx` to pass role context, and verified `recipientRole === 'admin'` alerts reach clean-slate PESO admins.
-  - [x] Verified with `npm run lint`, `npm run build`, `npx tsx scripts/verify-wp09.ts` (25/25), `npx tsx scripts/verify-wp08.ts` (29/29), `npx tsx scripts/verify-wp05.ts` (29/29), `npx tsx scripts/verify-ats-engine.ts` (29/29), `npx tsx scripts/verify-arch08-modular-server.ts` (82/82), and `npx tsx scripts/verify-arch01-context-slicing.ts` (57/57).
+---
 
-### WP-10: Auth Surface Cleanup, Homepage Consistency & Dead Code Removal
-- **Status:** [x] **DONE** (2026-11-26)
-- **Targets:** `src/context/AuthContext.tsx`, `src/context/AppContext.tsx`, `src/components/Navbar.tsx`, `src/components/navbar/DemoPersonaPill.tsx`, `src/components/navbar/UserProfileDropdown.tsx`, `src/components/navbar/MobileNavDrawer.tsx`, `src/views/LandingPage.tsx`, `src/views/seeker/SeekerProfileSetupWizard.tsx`, `scripts/verify-arch01-context-slicing.ts`, `scripts/verify-milestone02-auth.ts`
-- **Deliverables:**
-  - [x] Deleted passwordless `switchDemoRole` from `AuthContext` / `AppContext`, removed `handleQuickRoleSwitch`, unused `Key` import, and `onSwitchRole` wiring from `Navbar.tsx` plus `onSwitchRole` / dead `handleRoleSwitch` handlers in `DemoPersonaPill.tsx`, `UserProfileDropdown.tsx`, and `MobileNavDrawer.tsx`, and updated `verify-arch01-context-slicing.ts` and `verify-milestone02-auth.ts` to verify removal.
-  - [x] Updated the Stage 2.0 weight breakdown table in `LandingPage.tsx:L295-315` to match `12%` education, `25%` degree, `35%` skills, `20%` experience, and `8%` certifications.
-  - [x] Deleted dead `isCelebrationOpen` state, `AnimatePresence` celebration modal JSX, and unused imports (`User`, `PartyPopper`, `motion`, `AnimatePresence`) in `SeekerProfileSetupWizard.tsx`.
-  - [x] Verified with `npm run lint` (0 errors), `npm run build`, grep cleanliness checks across `src/`, `npx tsx scripts/verify-wp09.ts` (25/25), `npx tsx scripts/verify-wp08.ts` (29/29), `npx tsx scripts/verify-wp05.ts` (29/29), `npx tsx scripts/verify-ats-engine.ts` (29/29), `npx tsx scripts/verify-arch08-modular-server.ts` (82/82), `npx tsx scripts/verify-arch01-context-slicing.ts` (57/57), and `npx tsx scripts/verify-arch05-code-splitting.ts` (60/60).
+## Detailed Work Package Checklists
 
-### WP-11: Test Suite & Verification Repair for Clean-Slate + Sliced Architecture
-- **Status:** [x] **DONE** (2026-11-26)
-- **Targets:** `scripts/testFixtures.ts`, `scripts/verify-milestone07.ts`, `scripts/verify-phase1-supabase.ts`, `scripts/verify-milestone02-auth.ts`, `scripts/verify-milestone03-data-flow.ts`, `scripts/verify-decision-tree.ts`, `scripts/verify-milestone04-candidate-ranking.ts`, `scripts/verify-milestone05-peso-lra-analytics.ts`, `scripts/verify-e2e-scenarios.ts`, `scripts/verify-arch07-match-resolver.ts`, `scripts/verify-wp04.ts`, `scripts/verify-wp07.ts`, `scripts/verify-wp08.ts`, `scripts/verify-wp09.ts`
-- **Deliverables:**
-  - [x] Extracted shared clean-slate test fixtures (`scripts/testFixtures.ts`, non-legacy IDs avoiding `storageAdapter.filterOutLegacyDemoRecords`) and updated `verify-phase1-supabase.ts`, `verify-milestone02-auth.ts`, `verify-milestone03-data-flow.ts`, `verify-milestone04-candidate-ranking.ts`, `verify-milestone05-peso-lra-analytics.ts`, `verify-e2e-scenarios.ts`, `verify-wp04.ts`, and `verify-wp07.ts` to inject local fixtures and assert clean-slate defaults (`seed.sql`, `demoAccounts.ts`, `resetToDemoData`).
-  - [x] Updated `verify-arch07-match-resolver.ts` to inspect `JobsContext.tsx` for `SUPABASE_TABLES.CANDIDATE_MATCHES`, `subscribeToSupabaseTable`, `setCandidateMatches`, and `updateJobPost` cache invalidation, and verify 15 pairwise score-parity calculations against `TEST_JOB_SEEKERS` and `TEST_JOB_POSTS`.
-  - [x] Aligned `verify-decision-tree.ts` with confirmed `src/utils/decisionTree.ts` scoring rules (`College Undergraduate` rank `3.5` -> `85%`, `BS IT` synonym `100%` vs `BS CS`/`BS IS` related `84%`, 80/20 license/location weighting `20%`, updated rationale strings) and added `verify-wp08.ts` (#1–#3) + `verify-wp09.ts` (#4–#6, #10) as Suites 13–14 in `scripts/verify-milestone07.ts`.
-  - [x] Verified with `npm run lint` (0 errors), `npm run build`, `npm test` (**14/14 suites, 665/665 assertions passed**), `npx tsx scripts/verify-arch07-match-resolver.ts` (**93/93**), `npx tsx scripts/verify-arch01-context-slicing.ts` (**57/57**), and `npx tsx scripts/verify-arch05-code-splitting.ts` (**60/60**).
+### Work Package 1: WP-13 — Auth Hardening, Password Security & Shared-Device Privacy
+- **Status:** [x] **COMPLETED** (Priority 1 • Effort: M • Branch: `fix/wp-13-auth-privacy-hardening`)
+- **Tasks**:
+  - [x] Remove `hasMatchingLocalPassword` fallback in `src/context/AuthContext.tsx:L573-L595` when Supabase is configured, and stop writing plaintext `password` into `storageAdapter.setStoredUsers` in `src/components/profile/ProfileHub.tsx:L247-L254`.
+  - [x] Enforce mandatory `currentPassword` verification (`signInWithPassword`) for email/password accounts in `ProfileHub.tsx:L220-L237, L492-L501` (skipping only for OAuth providers).
+  - [x] Clear private user/seeker/application/interview caches from React state and `localStorage` on `logout()` (`src/context/AuthContext.tsx:L790-L795`).
+  - [x] Restrict `job_seeker` profiles on `src/views/PublicProfilePage.tsx:L116-L128` to authenticated owners, verified employers, or PESO admins.
+- **Verification (2026-12-10)**: `npm run lint` (`0` errors), `npx tsx scripts/verify-wp13.ts` (`19/19`), `npx tsx scripts/verify-wp09.ts` (`25/25`), `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`), `npm test` (`669/676` across 14 suites; 11 passed, 3 pre-existing failures tracked in WP-16), `npm run build` (passed).
 
-### WP-12: Upstream Reconciliation & `origin/main` Sync (`445cca2` ↔ `2d128a4`)
-- **Status:** [x] **DONE** (2026-11-26)
-- **Targets:** `src/context/PesoLraContext.tsx`, `src/context/AppContext.tsx`, `src/types.ts`, `supabase_schema.sql`, `supabase/migrations/20261109000001_initial_ehanap_schema.sql`, `src/services/supabaseService.ts`, `scripts/verify-wp08.ts`, `scripts/verify-milestone05-peso-lra-analytics.ts`
-- **Deliverables:**
-  - [x] Ported `445cca2`'s `updateReferralSlipStatus(..., isHotsOrRemarks?: boolean | string)` fix (preventing string remarks from `AdminJobMatchingPage.tsx` from falsely flagging `[Hired On The Spot]`, while moving seeker `saveDocument` outside the `setJobSeekers` updater) and `createLraEvent` relaxed signature + `NOT NULL` defaults (`companyOrigin`, `industry`, `letterOfIntentStatus`, `mayorsApprovalVerified`) into `src/context/PesoLraContext.tsx` and `src/context/AppContext.tsx`.
-  - [x] Aligned `src/types.ts` compatibility fields (`DecisionTreeOutcome` underscore aliases, `PesoReferralSlip['status']`, `LocalRecruitmentActivity['status']` `'approved'`, `ResumeFile.isDefault`, `JobSeekerProfile`/`JobPost`/`Application`/`Interview` aliases), updated `lra_events.status` and `peso_referral_slips.status` `CHECK` constraints + idempotent `ALTER TABLE` statements identically across `supabase_schema.sql` and `supabase/migrations/20261109000001_initial_ehanap_schema.sql`, added `LRA_EVENTS` / `REFERRAL_SLIPS` validation allowlists to `sanitizeForTable` in `src/services/supabaseService.ts`, and kept `Continue with Google` on the Sign In tab only in `src/views/AuthModal.tsx`.
-  - [x] Merged `origin/main` (`445cca2`) into `faye-updates` preserving all `WP-08`–`WP-11` fixes, fast-forwarded `main`, and pushed to `origin/main`.
-  - [x] Added regression tests in `scripts/verify-wp08.ts` (and enum sync in `scripts/verify-milestone05-peso-lra-analytics.ts`) covering string remarks vs boolean HOTS in `updateReferralSlipStatus`, `createLraEvent` `NOT NULL` defaults, SQL `CHECK` parity, and `sanitizeForTable` allowlists; verified `npm run lint` (0 errors), `npm run build`, `npm test` (**14/14 suites, 676/676 assertions**), `verify-arch07-match-resolver.ts` (**93/93**), `verify-arch01-context-slicing.ts` (**57/57**), and `verify-arch05-code-splitting.ts` (**60/60**).
+### Work Package 2: WP-14 — Server Security Hardening & Dead Route Removal
+- **Status:** [ ] **PLANNED** (Priority 2 • Effort: S • Branch: `fix/wp-14-server-hardening`)
+- **Tasks**:
+  - [ ] Harden `handleAtsResumeCheck` remote `fileUrl` fetch in `server/controllers/resumeController.ts:L54-L71` (`redirect: 'error'`, `AbortSignal.timeout(10_000)`, 10 MB cap, `/storage/v1/object/` path check).
+  - [ ] Replace raw `req.headers.host` HTTPS redirect in `server/app.ts:L124-L137` with an allowlisted `PUBLIC_APP_ORIGIN` check (or remove when proxy-terminated).
+  - [ ] Delete dead no-op `PUT /api/profile/:userId` endpoint in `server/app.ts:L227-L282`.
+
+### Work Package 3: WP-15 — Supabase Schema Parity, Sync Guard & Allowlist Deduplication
+- **Status:** [ ] **PLANNED** (Priority 3 • Effort: M • Branch: `fix/wp-15-schema-sync-cleanup`)
+- **Tasks**:
+  - [ ] Remove automatic `syncAllLocalStorageToSupabase()` calls on boot and login in `src/context/DirectoryContext.tsx:L107-L113, L196-L201`, keeping sync strictly manual/explicit.
+  - [ ] Remove `'paused'` from `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L120, L291` and synchronize `supabase_schema.sql` with `20261205000001` and `20261208000001`.
+  - [ ] Consolidate duplicate `sanitizeForTable` and `TABLE_ALLOWED_COLUMNS` allowlists in `src/services/supabaseService.ts:L216-L355, L424-L798` into one canonical allowlist.
+
+### Work Package 4: WP-16 — Interview Notification Deduplication & Verification Suite Repair
+- **Status:** [ ] **PLANNED** (Priority 4 • Effort: M • Branch: `fix/wp-16-notifications-test-repair`)
+- **Tasks**:
+  - [ ] Add `skipNotification?: boolean` to `UpdateApplicationStatusOptions` in `src/context/JobsContext.tsx` and eliminate duplicate notifications from `scheduleInterview`, `rescheduleInterview`, and `respondToInterview`.
+  - [ ] Return `{ user, employerProfile, seekerProfile }` from `provisionOAuthAccount` in `src/context/AuthContext.tsx` and extract `syncLocalDataToSupabase` out of `src/context/AppContext.tsx` so `AppContext.tsx <= 650` lines.
+  - [ ] Reconcile `scripts/verify-milestone02-auth.ts`, `scripts/verify-milestone03-data-flow.ts`, and `scripts/verify-arch05-code-splitting.ts` with current contracts and restore 0 failures across `npm test` and `verify-arch05`.
+  - [ ] Add regression tests covering `POST /api/ats-check` (401/400/200), `isJobVisibleToSeekers`, and `completeGoogleRoleSelection` / `cancelGoogleRoleSelection`.
+
+### Work Package 5: WP-17 — Login Toast Hydration Polish & Vercel API Parity
+- **Status:** [ ] **PLANNED** (Priority 5 • Effort: S • Branch: `chore/wp-17-toast-vercel-parity`)
+- **Tasks**:
+  - [ ] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247`.
+  - [ ] Add a Vercel `/api/*` serverless entry or `VITE_API_BASE_URL` configuration (and update `README.md` to match production API behavior).

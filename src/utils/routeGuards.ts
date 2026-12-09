@@ -252,6 +252,30 @@ export function isJobVisibleToSeekers(
   return job.status === 'active' && isJobFromVerifiedEmployer(job, employers);
 }
 
+/**
+ * Enforces privacy for job seeker profiles viewed on /profile/:userId:
+ * viewable only by the authenticated profile owner, PESO-verified employers, or PESO admins.
+ */
+export function canViewSeekerProfile(
+  viewer?: Partial<User> | null,
+  seeker?: Partial<JobSeekerProfile> | null,
+  viewerEmployerProfile?: Partial<EmployerProfile> | null,
+  viewerSeekerProfile?: Partial<JobSeekerProfile> | null
+): boolean {
+  if (!viewer || !seeker) return false;
+  if (viewer.role === 'admin') return true;
+  if (viewer.role === 'employer') {
+    return viewerEmployerProfile?.status === 'verified';
+  }
+  if (viewer.role === 'job_seeker') {
+    return Boolean(
+      (viewer.id && (viewer.id === seeker.userId || viewer.id === seeker.id)) ||
+        (viewerSeekerProfile?.id && viewerSeekerProfile.id === seeker.id)
+    );
+  }
+  return false;
+}
+
 
 /**
  * Persists profile completion state across multiple identifiers (ID, email, profile ID) in storage.

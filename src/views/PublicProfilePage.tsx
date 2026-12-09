@@ -1,8 +1,8 @@
 import React from 'react';
-import { ArrowLeft, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Lock, User as UserIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DetailedProfileView } from '../components/profile/DetailedProfileView';
-import { isJobVisibleToSeekers } from '../utils/routeGuards';
+import { canViewSeekerProfile, isJobVisibleToSeekers } from '../utils/routeGuards';
 
 export interface PublicProfilePageProps {
   params?: {
@@ -114,6 +114,33 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       : false;
 
   if (resolvedType === 'job_seeker' && matchedSeeker) {
+    if (!canViewSeekerProfile(currentUser, matchedSeeker, currentEmployerProfile, currentSeekerProfile)) {
+      return (
+        <div className="min-h-screen bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-10 px-4">
+          <div className="max-w-lg mx-auto space-y-4">
+            <button
+              type="button"
+              onClick={onGoBack}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+
+            <div className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-10 text-center space-y-2">
+              <div className="w-11 h-11 rounded-full bg-[#F7F7F8] border border-[#EAEAEA] flex items-center justify-center mx-auto text-[#6B7280]">
+                <Lock className="w-5 h-5" />
+              </div>
+              <h1 className="text-base font-semibold text-[#111111]">Profile Restricted</h1>
+              <p className="text-xs text-[#6B7280]">
+                Job seeker profiles are private and viewable only by the profile owner, PESO-verified employers, or PESO administrators.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <DetailedProfileView
         profileType="job_seeker"

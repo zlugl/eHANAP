@@ -89,6 +89,14 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     storageAdapter.setStoredAnnouncements(announcements);
   }, [announcements]);
 
+  const prevAuthUserIdRef = useRef<string | null>(currentUser?.id ?? null);
+  useEffect(() => {
+    if (prevAuthUserIdRef.current && !currentUser) {
+      setJobSeekers([]);
+    }
+    prevAuthUserIdRef.current = currentUser?.id ?? null;
+  }, [currentUser]);
+
   // Initialize Supabase connection and directory/system table subscriptions
   useEffect(() => {
     const unsubs: Array<() => void> = [];
