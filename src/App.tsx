@@ -1,5 +1,6 @@
 import React, { useState, Suspense, lazy } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { consumePendingOAuthLoginToast } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { JobMatchToastContainer } from './components/JobMatchToastContainer';
@@ -242,8 +243,10 @@ function AppContent() {
     prevAuthUserIdRef.current = nextId;
 
     if (!prevId && nextId && currentUser) {
-      dismissToast();
-      showLoginSuccessToast();
+      if (consumePendingOAuthLoginToast()) {
+        dismissToast();
+        showLoginSuccessToast();
+      }
 
       if (currentView === 'landing') {
         setAuthModalOpen(false);
@@ -770,6 +773,8 @@ function AppContent() {
               handleNavigate(view, params);
             }}
             onSuccessRole={(role, loggedInUser, isCompletedArg) => {
+              dismissToast();
+              showLoginSuccessToast();
               if (role === 'job_seeker') {
                 const userEmail = loggedInUser?.email?.toLowerCase() || '';
                 const userId = loggedInUser?.id || '';
@@ -824,6 +829,8 @@ function AppContent() {
       {/* First-Time Google Login Role Selection Prompt (Job Seeker vs Employer) */}
       <GoogleRolePromptModal
         onRoleSelected={(selectedRole, createdUser) => {
+          dismissToast();
+          showLoginSuccessToast();
           setAuthModalOpen(false);
           handleNavigate(
             selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup',

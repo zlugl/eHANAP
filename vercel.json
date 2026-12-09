@@ -24,6 +24,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
       "source": "/((?!assets/|api/|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|apple-touch-icon\\.png|og-image\\.png).*)",
       "destination": "/index.html"
     }

@@ -1,8 +1,8 @@
 # eHANAP — Architecture, Audit & Hardening Specification
-**Updated:** 2026-12-10 (Round 3 WP-16 completed on `fix/wp-16-notifications-test-repair` — 4/5 work packages completed)  
-**Baseline Verified:** `npm run lint` (`tsc --noEmit`: 0 errors); `npx tsx scripts/verify-wp15.ts` (**23/23**); `npx tsx scripts/verify-wp08.ts` (**48/48**); `npx tsx scripts/verify-phase1-supabase.ts` (**42/42**); `npx tsx scripts/verify-wp04.ts` (**19/19**); `npx tsx scripts/verify-wp14.ts` (**15/15**); `npx tsx scripts/verify-arch08-modular-server.ts` (**88/88**); `npx tsx scripts/verify-wp05.ts` (**29/29**); `npx tsx scripts/verify-wp13.ts` (**19/19**); `npx tsx scripts/verify-wp09.ts` (**25/25**); `npm test` (`npx tsx scripts/verify-milestone07.ts`: **697/697** passing across **14/14** suites — 0 failures); `verify-arch01-context-slicing.ts` (**57/57**); `verify-arch07-match-resolver.ts` (**93/93**); `verify-arch05-code-splitting.ts` (**60/60**); `npm run build` (passed).  
+**Updated:** 2026-12-10 (Round 3 WP-17 completed on `chore/wp-17-toast-vercel-parity` — 5/5 work packages completed)  
+**Baseline Verified:** `npm run lint` (`tsc --noEmit`: 0 errors); `npx tsx scripts/verify-wp17.ts` (**19/19**); `npx tsx scripts/verify-wp15.ts` (**23/23**); `npx tsx scripts/verify-wp08.ts` (**48/48**); `npx tsx scripts/verify-phase1-supabase.ts` (**42/42**); `npx tsx scripts/verify-wp04.ts` (**19/19**); `npx tsx scripts/verify-wp14.ts` (**15/15**); `npx tsx scripts/verify-arch08-modular-server.ts` (**88/88**); `npx tsx scripts/verify-wp05.ts` (**29/29**); `npx tsx scripts/verify-wp13.ts` (**19/19**); `npx tsx scripts/verify-wp09.ts` (**25/25**); `npm test` (`npx tsx scripts/verify-milestone07.ts`: **697/697** passing across **14/14** suites — 0 failures); `verify-arch01-context-slicing.ts` (**57/57**); `verify-arch07-match-resolver.ts` (**93/93**); `verify-arch05-code-splitting.ts` (**60/60**); `npm run build` (passed).  
 **Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07`, 2026-11-25 @ `55d3e7d`, COMPLETED); Round 2 (`WP-08`–`WP-12`, 2026-11-26 @ `b08ad5b`, COMPLETED); Upstream Feature Wave (11 commits `2e67d00..606e3b6`, 2026-12-05–2026-12-08).  
-**Active Roadmap:** Round 3 — Post-Dec-8 Security, Sync & Regression Hardening (`WP-13`–`WP-17`, `4/5 COMPLETED`)
+**Active Roadmap:** Round 3 — Post-Dec-8 Security, Sync & Regression Hardening (`WP-13`–`WP-17`, `5/5 COMPLETED`)
 
 ---
 
@@ -151,7 +151,7 @@
 | **2** | **WP-14** | **Server Security Hardening & Dead Route Removal** | #4, #6, #10 | S | `COMPLETED` | `fix/wp-14-server-hardening` |
 | **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication** | #5, #8, #11 | M | `COMPLETED` | `fix/wp-15-schema-sync-cleanup` |
 | **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair** | #7, #9, #12 | M | `COMPLETED` | `fix/wp-16-notifications-test-repair` |
-| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity** | #13, #14 | S | `PLANNED` | `chore/wp-17-toast-vercel-parity` |
+| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity** | #13, #14 | S | `COMPLETED` | `chore/wp-17-toast-vercel-parity` |
 
 ### WP-13: Auth Hardening, Password Security & Shared-Device Privacy
 - [x] Remove `hasMatchingLocalPassword` fallback in `src/context/AuthContext.tsx:L573-L595` when Supabase is configured, and stop writing plaintext `password` into `storageAdapter.setStoredUsers` in `src/components/profile/ProfileHub.tsx:L247-L254`.
@@ -180,8 +180,9 @@
 - **Verified (2026-12-10):** `npm run lint` (0 errors); `npm run build` (passed); `npm test` (`697/697`, 14/14 suites); `npx tsx scripts/verify-arch05-code-splitting.ts` (`60/60`); `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`); `npx tsx scripts/verify-arch07-match-resolver.ts` (`93/93`); `npx tsx scripts/verify-wp15.ts` (`23/23`); `npx tsx scripts/verify-wp14.ts` (`15/15`); `npx tsx scripts/verify-wp13.ts` (`19/19`).
 
 ### WP-17: Login Toast Hydration Polish & Vercel API Parity
-- [ ] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247`.
-- [ ] Add a Vercel `/api/*` serverless entry or `VITE_API_BASE_URL` configuration (and update `README.md` to match production API behavior).
+- [x] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247` (`AuthModal.onSuccessRole`, `GoogleRolePromptModal.onRoleSelected`, and one-shot `consumePendingOAuthLoginToast()` in `src/context/AuthContext.tsx`).
+- [x] Add a Vercel `/api/*` serverless entry (`api/index.ts`, `vercel.json` rewrite) and `VITE_API_BASE_URL` configuration (`src/utils/apiBase.ts` wired into `src/utils/resumeParser.ts` and `src/components/AtsResumeModal.tsx`), and update `README.md` to match production API behavior.
+- **Verified (2026-12-10):** `npm run lint` (0 errors); `npx tsx scripts/verify-wp17.ts` (`19/19`); `npm test` (`697/697`, 14/14 suites); `npx tsx scripts/verify-arch05-code-splitting.ts` (`60/60`); `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`); `npx tsx scripts/verify-arch07-match-resolver.ts` (`93/93`); `npm run build` (passed).
 
 ---
 

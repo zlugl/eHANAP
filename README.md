@@ -43,7 +43,7 @@
 - **In-App Document Viewing & Parsing**: `pdfjs-dist`, `mammoth`, `dompurify`, `pdf-parse`, `@google/genai` (Gemini API with deterministic fallback)
 - **Backend**: Node.js, Express (`server.ts` / `server/app.ts`)
 - **Database & Realtime**: Supabase (PostgreSQL, Row Level Security, Supabase Auth, Supabase Realtime) paired with browser `localStorage` caching and automatic + one-click `localStorage` → Supabase sync
-- **Hosting & Deployment**: Vercel (Vite production bundle + `vercel.json` SPA routing)
+- **Hosting & Deployment**: Vercel (Vite production bundle + `api/index.ts` Express Serverless Function + `vercel.json` routing)
 
 ---
 
@@ -65,7 +65,9 @@ VITE_SUPABASE_URL="https://your-project-id.supabase.co"
 VITE_SUPABASE_ANON_KEY="your-supabase-anon-key"
 SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-key"
 DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.your-project-id.supabase.co:5432/postgres"
-GEMINI_API_KEY="your-gemini-api-key" # Optional: falls back to deterministic parser if omitted
+GEMINI_API_KEY="your-gemini-api-key" # Optional: falls back to deterministic parser/ATS if omitted
+VITE_API_BASE_URL="" # Optional: set only if /api/* is hosted on an external Express server
+PUBLIC_APP_ORIGIN="" # Optional: allowlisted https:// origin for proxy HTTP->HTTPS redirect
 ```
 
 ### 3. Initialize & Migrate the Supabase Database
@@ -96,8 +98,9 @@ eHANAP runs with **Supabase PostgreSQL** as its primary database and browser `lo
 
 - **Framework Preset:** Vite
 - **Build Command:** `npm run build`
-- **SPA Routing:** Configured in [`vercel.json`](./vercel.json) so direct client routes (such as `/profile/:userId`) resolve cleanly to `/index.html`.
-- **Required Vercel Environment Variables:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Vercel → Project Settings → Environment Variables**.
+- **API & SPA Routing:** Configured in [`vercel.json`](./vercel.json) so `/api/*` requests route to the Express Vercel Serverless Function at [`api/index.ts`](./api/index.ts) (serving `/api/health`, `/api/parse-resume`, `/api/extract-resume`, and `/api/ats-check`), while all client routes (such as `/profile/:userId`) resolve cleanly to `/index.html`.
+- **External API Override & Fallback:** Set optional `VITE_API_BASE_URL` if hosting the Express backend separately from the static frontend. Client-side deterministic extraction and ATS scoring automatically take over if `/api/*` is unreachable or a payload exceeds serverless limits.
+- **Required Vercel Environment Variables:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Vercel → Project Settings → Environment Variables**. Add optional `GEMINI_API_KEY` to enable Gemini AI resume parsing and ATS evaluation (falls back deterministically when omitted or rate-limited), plus optional `VITE_API_BASE_URL` or `PUBLIC_APP_ORIGIN`.
 
 ---
 
@@ -116,6 +119,8 @@ eHANAP runs with **Supabase PostgreSQL** as its primary database and browser `lo
 ## Project Structure
 
 ```text
+├── api/
+│   └── index.ts               # Vercel serverless adapter wrapping server/app.ts
 ├── server.ts                  # Express + Vite server entry point
 ├── server/                    # Modular backend routes, document parser, profile owner guards & AI service
 ├── src/

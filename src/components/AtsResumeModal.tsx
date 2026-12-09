@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { evaluateResumeForAts } from '../utils/atsEngine';
 import { isJobVisibleToSeekers } from '../utils/routeGuards';
 import { getBuiltResume, getUploadedResumes } from '../utils/resumeSourceHelpers';
+import { resolveApiUrl } from '../utils/apiBase';
 
 type ExtendedAtsResult = AtsScanResult & {
   strengths?: string[];
@@ -265,7 +266,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
           headers.Authorization = `Bearer ${token}`;
         }
 
-        const response = await fetch('/api/ats-check', {
+        const response = await fetch(resolveApiUrl('/api/ats-check'), {
           method: 'POST',
           headers,
           body: JSON.stringify(requestBody),

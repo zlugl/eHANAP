@@ -6,9 +6,9 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 
 ## Baseline Verification
 - **Test Regression Baseline:** 697/697 tests passing across 14 suites (`npm test` -> `npx tsx scripts/verify-milestone07.ts` — all 14 suites passed, 0 failures).
-- **Lint / Build Status:** `npm run lint` (`tsc --noEmit`) passes with 0 errors; `verify-arch01-context-slicing.ts` passes (`57/57`); `verify-arch07-match-resolver.ts` passes (`93/93`); `verify-arch05-code-splitting.ts` passes (`60/60`); `verify-wp13.ts` (`19/19`), `verify-wp14.ts` (`15/15`), `verify-wp15.ts` (`23/23`); `npm run build` passes cleanly (`vite build` + `dist/server.cjs`).
+- **Lint / Build Status:** `npm run lint` (`tsc --noEmit`) passes with 0 errors; `verify-arch01-context-slicing.ts` passes (`57/57`); `verify-arch07-match-resolver.ts` passes (`93/93`); `verify-arch05-code-splitting.ts` passes (`60/60`); `verify-wp13.ts` (`19/19`), `verify-wp14.ts` (`15/15`), `verify-wp15.ts` (`23/23`), `verify-wp17.ts` (`19/19`); `npm run build` passes cleanly (`vite build` + `dist/server.cjs`).
 - **Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07` @ `55d3e7d`, `COMPLETED`); Round 2 (`WP-08`–`WP-12` @ `b08ad5b`, `COMPLETED`); Upstream Feature Wave (`2e67d00..606e3b6`, 2026-12-05–2026-12-08).
-- **Active Roadmap (Round 3 — Post-Dec-8 Security, Sync & Regression Hardening):** **4/5 COMPLETED** (`WP-13` `COMPLETED`, `WP-14` `COMPLETED`, `WP-15` `COMPLETED`, `WP-16` `COMPLETED`, `WP-17` `PLANNED`).
+- **Active Roadmap (Round 3 — Post-Dec-8 Security, Sync & Regression Hardening):** **5/5 COMPLETED** (`WP-13` `COMPLETED`, `WP-14` `COMPLETED`, `WP-15` `COMPLETED`, `WP-16` `COMPLETED`, `WP-17` `COMPLETED`).
 
 ---
 
@@ -20,7 +20,7 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 | **2** | **WP-14** | **Server Security Hardening & Dead Route Removal (Effort: S)** | #4, #6, #10 | `COMPLETED` | `server/controllers/resumeController.ts`<br>`server/app.ts`<br>`scripts/verify-wp14.ts` | `npm run lint`, `verify-wp14.ts` (15/15), `verify-arch08-modular-server.ts` (82/82), `verify-wp05.ts` (29/29), `npm test` (669/676, 0 regressions), `npm run build`; branch `fix/wp-14-server-hardening` |
 | **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication (Effort: M)** | #5, #8, #11 | `COMPLETED` | `src/context/DirectoryContext.tsx`<br>`src/services/supabaseService.ts`<br>`supabase_schema.sql`<br>`supabase/migrations/20261205000001_sync_all_ehanap_fields.sql`<br>`scripts/verify-wp15.ts` | `npm run lint`, `verify-wp15.ts` (23/23), `verify-wp08.ts` (40/40), `verify-phase1-supabase.ts` (42/42), `verify-wp04.ts` (19/19), `npm test` (669/676, 0 regressions), `npm run build`; branch `fix/wp-15-schema-sync-cleanup` |
 | **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair (Effort: M)** | #7, #9, #12 | `COMPLETED` | `src/context/JobsContext.tsx`<br>`src/context/AuthContext.tsx`<br>`src/context/AppContext.tsx`<br>`src/context/persistence.ts`<br>`scripts/verify-*.ts` | `npm run lint`, `npm run build`, `npm test` (697/697, 14/14), `verify-arch05-code-splitting.ts` (60/60); branch `fix/wp-16-notifications-test-repair` |
-| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity (Effort: S)** | #13, #14 | `PLANNED` | `src/App.tsx`<br>`vercel.json` / `api/` / `README.md` | `npm run lint`, `npm run build`, `npm test`; branch `chore/wp-17-toast-vercel-parity` |
+| **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity (Effort: S)** | #13, #14 | `COMPLETED` | `src/App.tsx`<br>`src/context/AuthContext.tsx`<br>`src/utils/apiBase.ts`<br>`src/utils/resumeParser.ts`<br>`src/components/AtsResumeModal.tsx`<br>`api/index.ts`<br>`vercel.json`<br>`README.md`<br>`scripts/verify-wp17.ts` | `npm run lint`, `verify-wp17.ts` (19/19), `npm test` (697/697, 14/14), `verify-arch05-code-splitting.ts` (60/60), `verify-arch01-context-slicing.ts` (57/57), `verify-arch07-match-resolver.ts` (93/93), `npm run build`; branch `chore/wp-17-toast-vercel-parity` |
 
 ---
 
@@ -61,7 +61,8 @@ Tracking Round 3 milestones from [SPEC.md](SPEC.md) under [AGENT.md](AGENT.md) r
 - **Verification (2026-12-10)**: `npm run lint` (`0` errors), `npm run build` (passed), `npm test` (`697/697` across 14/14 suites), `npx tsx scripts/verify-arch05-code-splitting.ts` (`60/60`), `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`), `npx tsx scripts/verify-arch07-match-resolver.ts` (`93/93`), `npx tsx scripts/verify-wp15.ts` (`23/23`), `npx tsx scripts/verify-wp14.ts` (`15/15`), `npx tsx scripts/verify-wp13.ts` (`19/19`).
 
 ### Work Package 5: WP-17 — Login Toast Hydration Polish & Vercel API Parity
-- **Status:** [ ] **PLANNED** (Priority 5 • Effort: S • Branch: `chore/wp-17-toast-vercel-parity`)
+- **Status:** [x] **COMPLETED** (Priority 5 • Effort: S • Branch: `chore/wp-17-toast-vercel-parity`)
 - **Tasks**:
-  - [ ] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247`.
-  - [ ] Add a Vercel `/api/*` serverless entry or `VITE_API_BASE_URL` configuration (and update `README.md` to match production API behavior).
+  - [x] Fire `showLoginSuccessToast()` only from explicit login and Google role-completion flows rather than initial session hydration in `src/App.tsx:L239-L247` (`AuthModal.onSuccessRole`, `GoogleRolePromptModal.onRoleSelected`, and one-shot `consumePendingOAuthLoginToast()` in `src/context/AuthContext.tsx`).
+  - [x] Add a Vercel `/api/*` serverless entry (`api/index.ts`, `vercel.json` rewrite) and `VITE_API_BASE_URL` configuration (`src/utils/apiBase.ts` wired into `src/utils/resumeParser.ts` and `src/components/AtsResumeModal.tsx`), and update `README.md` to match production API behavior.
+- **Verification (2026-12-10)**: `npm run lint` (`0` errors), `npx tsx scripts/verify-wp17.ts` (`19/19`), `npm test` (`697/697` across 14/14 suites), `npx tsx scripts/verify-arch05-code-splitting.ts` (`60/60`), `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`), `npx tsx scripts/verify-arch07-match-resolver.ts` (`93/93`), `npm run build` (passed).

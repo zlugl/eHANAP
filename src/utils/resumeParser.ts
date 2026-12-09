@@ -1,5 +1,6 @@
 import { extractResumeInfoFromText, ExtractedResumePayload } from './resumeExtractorCore';
 import { getSupabaseSession } from '../services/supabaseService';
+import { resolveApiUrl } from './apiBase';
 
 export type { ExtractedResumePayload, ExtractedEducationItem, ExtractedWorkExperienceItem } from './resumeExtractorCore';
 
@@ -47,7 +48,7 @@ export async function parseResumeFile(file: File): Promise<ExtractedResumePayloa
     }
 
     // Call server API route `/api/parse-resume`
-    const response = await fetch('/api/parse-resume', {
+    const response = await fetch(resolveApiUrl('/api/parse-resume'), {
       method: 'POST',
       headers,
       body: JSON.stringify({

@@ -121,6 +121,33 @@ function setOAuthSignupRoleInSession(role: 'seeker' | 'employer' | null): void {
   }
 }
 
+const OAUTH_LOGIN_PENDING_SESSION_KEY = 'ehanap_oauth_login_pending';
+
+function setPendingOAuthLoginToast(pending: boolean): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (pending) {
+      window.sessionStorage.setItem(OAUTH_LOGIN_PENDING_SESSION_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(OAUTH_LOGIN_PENDING_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function consumePendingOAuthLoginToast(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    const raw = window.sessionStorage.getItem(OAUTH_LOGIN_PENDING_SESSION_KEY);
+    if (raw === null) return false;
+    window.sessionStorage.removeItem(OAUTH_LOGIN_PENDING_SESSION_KEY);
+    return raw === '1';
+  } catch {
+    return false;
+  }
+}
+
 function extractOAuthErrorFromUrl(): string | null {
   try {
     if (typeof window === 'undefined') return null;
@@ -348,6 +375,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: 'No pending Google sign-in session found.' };
       }
       try {
+        setPendingOAuthLoginToast(false);
         const { user: createdUser, employerProfile, seekerProfile } = await provisionOAuthAccount(
           pendingGoogleUser.rawUser,
           selectedRole
@@ -365,6 +393,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const cancelGoogleRoleSelection = useCallback(async () => {
+    setPendingOAuthLoginToast(false);
     setPendingGoogleUser(null);
     setOAuthSignupRoleInSession(null);
     if (isSupabaseConfigured()) {
@@ -388,6 +417,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Surface any OAuth redirect error parameters cleanly to the user
     const oauthUrlError = extractOAuthErrorFromUrl();
     if (oauthUrlError) {
+      setPendingOAuthLoginToast(false);
       cleanOAuthCallbackUrl();
       toastContext?.showToast?.({
         title: 'Google Sign-In Failed',
@@ -730,11 +760,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           typeof window !== 'undefined' ? window.location.origin : undefined;
         const res = await signInWithSupabaseOAuth('google', { redirectTo });
         if (!res.success) {
+          setPendingOAuthLoginToast(false);
           setOAuthSignupRoleInSession(null);
           return { success: false, error: res.error || 'Failed to authenticate with Google.' };
         }
 
         if (res.data?.url && typeof window !== 'undefined') {
+          setPendingOAuthLoginToast(true);
           window.location.href = res.data.url;
           return { success: true };
         }
@@ -800,6 +832,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           seekerProfile,
         };
       } catch (err: any) {
+        setPendingOAuthLoginToast(false);
         setOAuthSignupRoleInSession(null);
         console.warn('Google sign-in notice:', err?.message || err);
         return { success: false, error: err?.message || 'Failed to authenticate with Google.' };
@@ -809,6 +842,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(() => {
+    setPendingOAuthLoginToast(false);
     if (isSupabaseConfigured()) {
       signOutWithSupabase().catch(() => {});
     }
