@@ -1,8 +1,8 @@
 # eHANAP — Architecture, Audit & Hardening Specification
-**Updated:** 2026-12-10 (Round 3 WP-14 completed on `fix/wp-14-server-hardening` — 2/5 work packages completed)  
-**Baseline Verified:** `npm run lint` (`tsc --noEmit`: 0 errors); `npx tsx scripts/verify-wp14.ts` (**15/15**); `npx tsx scripts/verify-arch08-modular-server.ts` (**82/82**); `npx tsx scripts/verify-wp05.ts` (**29/29**); `npx tsx scripts/verify-wp13.ts` (**19/19**); `npx tsx scripts/verify-wp09.ts` (**25/25**); `npm test` (`npx tsx scripts/verify-milestone07.ts`: **669/676** passing across 14 suites — 11 passed, 3 pre-existing failures tracked in WP-16: Milestone 02 `80/82`, Milestone 03 `75/79`, WP-07 `37/38`); `verify-arch01-context-slicing.ts` (**57/57**); `verify-arch07-match-resolver.ts` (**93/93**); `verify-arch05-code-splitting.ts` (**54/60** — 6 failed, tracked in WP-16); `npm run build` (passed).  
+**Updated:** 2026-12-10 (Round 3 WP-15 completed on `fix/wp-15-schema-sync-cleanup` — 3/5 work packages completed)  
+**Baseline Verified:** `npm run lint` (`tsc --noEmit`: 0 errors); `npx tsx scripts/verify-wp15.ts` (**23/23**); `npx tsx scripts/verify-wp08.ts` (**40/40**); `npx tsx scripts/verify-phase1-supabase.ts` (**42/42**); `npx tsx scripts/verify-wp04.ts` (**19/19**); `npx tsx scripts/verify-wp14.ts` (**15/15**); `npx tsx scripts/verify-arch08-modular-server.ts` (**82/82**); `npx tsx scripts/verify-wp05.ts` (**29/29**); `npx tsx scripts/verify-wp13.ts` (**19/19**); `npx tsx scripts/verify-wp09.ts` (**25/25**); `npm test` (`npx tsx scripts/verify-milestone07.ts`: **669/676** passing across 14 suites — 11 passed, 3 pre-existing failures tracked in WP-16: Milestone 02 `80/82`, Milestone 03 `75/79`, WP-07 `37/38`); `verify-arch01-context-slicing.ts` (**57/57**); `verify-arch07-match-resolver.ts` (**93/93**); `verify-arch05-code-splitting.ts` (**54/60** — 6 failed, tracked in WP-16); `npm run build` (passed).  
 **Prior Releases / Cycles:** Round 1 (`WP-01`–`WP-07`, 2026-11-25 @ `55d3e7d`, COMPLETED); Round 2 (`WP-08`–`WP-12`, 2026-11-26 @ `b08ad5b`, COMPLETED); Upstream Feature Wave (11 commits `2e67d00..606e3b6`, 2026-12-05–2026-12-08).  
-**Active Roadmap:** Round 3 — Post-Dec-8 Security, Sync & Regression Hardening (`WP-13`–`WP-17`, `2/5 COMPLETED`)
+**Active Roadmap:** Round 3 — Post-Dec-8 Security, Sync & Regression Hardening (`WP-13`–`WP-17`, `3/5 COMPLETED`)
 
 ---
 
@@ -149,7 +149,7 @@
 | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
 | **1** | **WP-13** | **Auth Hardening, Password Security & Shared-Device Privacy** | #1, #2, #3 | M | `COMPLETED` | `fix/wp-13-auth-privacy-hardening` |
 | **2** | **WP-14** | **Server Security Hardening & Dead Route Removal** | #4, #6, #10 | S | `COMPLETED` | `fix/wp-14-server-hardening` |
-| **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication** | #5, #8, #11 | M | `PLANNED` | `fix/wp-15-schema-sync-cleanup` |
+| **3** | **WP-15** | **Supabase Schema Parity, Sync Guard & Allowlist Deduplication** | #5, #8, #11 | M | `COMPLETED` | `fix/wp-15-schema-sync-cleanup` |
 | **4** | **WP-16** | **Interview Notification Deduplication & Verification Suite Repair** | #7, #9, #12 | M | `PLANNED` | `fix/wp-16-notifications-test-repair` |
 | **5** | **WP-17** | **Login Toast Hydration Polish & Vercel API Parity** | #13, #14 | S | `PLANNED` | `chore/wp-17-toast-vercel-parity` |
 
@@ -167,9 +167,10 @@
 - **Verified (2026-12-10):** `npm run lint` (0 errors); `npx tsx scripts/verify-wp14.ts` (`15/15`); `npx tsx scripts/verify-arch08-modular-server.ts` (`82/82`); `npx tsx scripts/verify-wp05.ts` (`29/29`); `npm test` (`669/676`, 11/14 suites, 0 new regressions); `npm run build` (passed).
 
 ### WP-15: Supabase Schema Parity, Sync Guard & Allowlist Deduplication
-- [ ] Remove automatic `syncAllLocalStorageToSupabase()` calls on boot and login in `src/context/DirectoryContext.tsx:L107-L113, L196-L201`, keeping sync strictly manual/explicit.
-- [ ] Remove `'paused'` from `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L120, L291` and synchronize `supabase_schema.sql` with `20261205000001` and `20261208000001`.
-- [ ] Consolidate duplicate `sanitizeForTable` and `TABLE_ALLOWED_COLUMNS` allowlists in `src/services/supabaseService.ts:L216-L355, L424-L798` into one canonical allowlist.
+- [x] Remove automatic `syncAllLocalStorageToSupabase()` calls on boot and login in `src/context/DirectoryContext.tsx:L107-L113, L196-L201`, keeping sync strictly manual/explicit.
+- [x] Remove `'paused'` from `supabase/migrations/20261205000001_sync_all_ehanap_fields.sql:L120, L291` and synchronize `supabase_schema.sql` with `20261205000001` and `20261208000001`.
+- [x] Consolidate duplicate `sanitizeForTable` and `TABLE_ALLOWED_COLUMNS` allowlists in `src/services/supabaseService.ts:L216-L355, L424-L798` into one canonical allowlist.
+- **Verified (2026-12-10):** `npm run lint` (0 errors); `npx tsx scripts/verify-wp15.ts` (`23/23`); `npx tsx scripts/verify-wp08.ts` (`40/40`); `npx tsx scripts/verify-phase1-supabase.ts` (`42/42`); `npx tsx scripts/verify-wp04.ts` (`19/19`); `npx tsx scripts/verify-arch01-context-slicing.ts` (`57/57`); `npm test` (`669/676`, 11/14 suites, 0 new regressions); `npm run build` (passed).
 
 ### WP-16: Interview Notification Deduplication & Verification Suite Repair
 - [ ] Add `skipNotification?: boolean` to `UpdateApplicationStatusOptions` in `src/context/JobsContext.tsx` and eliminate duplicate notifications from `scheduleInterview`, `rescheduleInterview`, and `respondToInterview`.

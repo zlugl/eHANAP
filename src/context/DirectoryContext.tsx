@@ -19,7 +19,6 @@ import {
   subscribeToSupabaseTable,
   ensureDemoAccountsExistInSupabase,
   testSupabaseConnection,
-  syncAllLocalStorageToSupabase,
 } from '../services/supabaseService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { storageAdapter } from '../lib/storageAdapter';
@@ -108,17 +107,9 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         try {
           const conn = await testSupabaseConnection();
           if (conn.connected) {
-            console.log(`[Supabase] Connected to Roxas PostgreSQL database (${conn.latencyMs}ms). Syncing localStorage and initializing real-time listeners...`);
+            console.log(`[Supabase] Connected to Roxas PostgreSQL database (${conn.latencyMs}ms). Initializing real-time listeners...`);
             setIsSupabaseConnected(true);
             await ensureDemoAccountsExistInSupabase();
-
-            // Push any existing localStorage records to Supabase first before subscribing
-            const syncRes = await syncAllLocalStorageToSupabase();
-            if (syncRes.totalSynced > 0) {
-              console.log(`[Supabase] Auto-synced ${syncRes.totalSynced} localStorage record(s) to Supabase.`);
-            } else if (syncRes.errors.length > 0) {
-              console.warn('[Supabase] Startup localStorage sync notices:', syncRes.errors);
-            }
 
             unsubs.push(
               subscribeToSupabaseTable<EmployerProfile>(SUPABASE_TABLES.EMPLOYERS, (data) => {
@@ -196,18 +187,12 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
-  // Re-hydrate RLS-protected Supabase tables and sync localStorage after a user authenticates
+  // Re-hydrate RLS-protected Supabase tables after a user authenticates
   useEffect(() => {
     if (!isSupabaseConnected || !currentUser?.id) return;
     let cancelled = false;
 
     async function hydrateAfterLogin() {
-      try {
-        await syncAllLocalStorageToSupabase();
-      } catch (err) {
-        console.warn('[Supabase] Post-login localStorage sync notice:', err);
-      }
-
       try {
         const [remoteUsers, remoteEmployers, remoteSeekers, remoteLogs, remoteAnnouncements] =
           await Promise.all([

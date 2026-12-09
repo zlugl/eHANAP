@@ -117,7 +117,7 @@ SELECT public._ehanap_drop_column_checks('job_posts', 'status');
 
 ALTER TABLE public.job_posts
     ADD CONSTRAINT job_posts_status_check
-    CHECK (status IN ('active', 'closed', 'paused', 'pending_approval', 'for_compliance', 'rejected', 'archived'));
+    CHECK (status IN ('active', 'closed', 'pending_approval', 'for_compliance', 'rejected', 'archived'));
 
 -- ==============================================================================
 -- 4. APPLICATIONS — Tracking reference ID, interview/offer payloads, all statuses
@@ -288,7 +288,7 @@ CREATE POLICY "Job posts update employer non-approve or admin" ON public.job_pos
             AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
             AND (
                 status = COALESCE(public.get_job_post_status(id), 'pending_approval')
-                OR status IN ('paused', 'closed', 'archived')
+                OR status IN ('closed', 'archived')
             )
         )
     );

@@ -213,7 +213,7 @@ export async function fetchUserByEmail(email: string): Promise<User | null> {
   }
 }
 
-const TABLE_ALLOWED_COLUMNS: Record<SupabaseTableName, Set<string>> = {
+export const TABLE_ALLOWED_COLUMNS: Record<SupabaseTableName, Set<string>> = {
   users: new Set([
     'id', 'email', 'role', 'name', 'avatar', 'phone',
     'is_account_verified', 'is_profile_completed', 'created_at', 'updated_at',
@@ -257,21 +257,21 @@ const TABLE_ALLOWED_COLUMNS: Record<SupabaseTableName, Set<string>> = {
   ]),
   job_posts: new Set([
     'id', 'employer_id', 'company_name', 'company_logo', 'company_municipality',
-    'company_verified', 'title', 'category', 'sub_category', 'department',
+    'company_verified', 'title', 'category', 'sub_category',
     'industry', 'description', 'responsibilities', 'employment_type',
     'work_setup', 'work_schedule', 'work_location', 'municipality', 'barangay',
-    'vacancies_count', 'vacancies', 'positions_available', 'salary_range',
-    'min_salary', 'max_salary', 'pay_frequency', 'pay_schedule',
-    'is_salary_negotiable', 'salary_negotiable', 'is_urgent',
-    'application_deadline', 'deadline', 'posted_date', 'status', 'review_notes',
+    'vacancies_count', 'salary_range',
+    'min_salary', 'max_salary', 'pay_schedule',
+    'is_salary_negotiable', 'is_urgent',
+    'application_deadline', 'posted_date', 'status', 'review_notes',
     'compliance_remarks', 'target_applicant_type', 'deployment_location_type',
     'lra_event_id', 'min_educational_attainment', 'required_education_level',
     'accepted_education_levels', 'preferred_degree', 'preferred_courses',
     'preferred_tesda_qualifications', 'any_course_allowed', 'degree_importance',
-    'degree_weight', 'career_level', 'experience_level', 'required_skills',
+    'degree_weight', 'career_level', 'required_skills',
     'preferred_skills', 'min_experience_years', 'open_to_fresh_graduates',
     'experience_importance', 'required_licenses', 'required_certifications',
-    'skills', 'evaluated_skills', 'skills_required', 'technical_skills',
+    'skills', 'evaluated_skills', 'technical_skills',
     'soft_skills', 'match_weights', 'benefits', 'other_qualifications',
     'requirements', 'created_at', 'updated_at',
   ]),
@@ -294,10 +294,10 @@ const TABLE_ALLOWED_COLUMNS: Record<SupabaseTableName, Set<string>> = {
     'note', 'status', 'sent_at', 'responded_at', 'created_at', 'updated_at',
   ]),
   interviews: new Set([
-    'id', 'application_id', 'job_id', 'vacancy_id', 'job_title', 'employer_id',
-    'company_name', 'job_seeker_id', 'seeker_id', 'applicant_name',
-    'interview_type', 'format', 'date', 'time', 'scheduled_date',
-    'scheduled_time', 'location_or_link', 'instructions', 'notes',
+    'id', 'application_id', 'job_id', 'job_title', 'employer_id',
+    'company_name', 'job_seeker_id', 'applicant_name',
+    'interview_type', 'date', 'time',
+    'location_or_link', 'instructions',
     'contact_person', 'contact_phone', 'status', 'proposed_slots',
     'reschedule_notes', 'reminders_sent', 'created_at', 'updated_at',
   ]),
@@ -421,223 +421,6 @@ function extractMissingColumnFromPostgrestError(errorMessage?: string): string |
   return null;
 }
 
-const EMPLOYER_PROFILE_ALLOWED_KEYS = new Set([
-  'id',
-  'userId',
-  'companyName',
-  'representativeName',
-  'contactNumber',
-  'email',
-  'address',
-  'municipality',
-  'barangay',
-  'industry',
-  'companyDescription',
-  'description',
-  'website',
-  'logoUrl',
-  'status',
-  'isProfileCompleted',
-  'profileSetupCompletedAt',
-  'establishmentType',
-  'authorizedBranchManager',
-  'hrContactPerson',
-  'hrContactNumber',
-  'branchLocation',
-  'mayorsPermitFile',
-  'dtiSecFile',
-  'dtiSecRegistration',
-  'sanitaryPermitFile',
-  'letterOfIntentFile',
-  'aitrFile',
-  'sedulaFile',
-  'barangayClearanceFile',
-  'environmentCertFile',
-  'zoningClearanceFile',
-  'buildingPermitFile',
-  'tourismClearanceFile',
-  'paymentReceiptFile',
-  'fireSafetyFile',
-  'businessPermitNo',
-  'businessPermitFile',
-  'bir2303No',
-  'bir2303File',
-  'documentUrl',
-  'documents',
-  'submittedRequirements',
-  'requirementsSubmitted',
-  'complianceRemarks',
-  'verificationNotes',
-  'accreditationSubmittedAt',
-  'dataPrivacyConsent',
-  'createdAt',
-  'updatedAt',
-]);
-
-const JOB_POST_ALLOWED_KEYS = new Set([
-  'id',
-  'employerId',
-  'companyName',
-  'companyLogo',
-  'companyMunicipality',
-  'companyVerified',
-  'title',
-  'category',
-  'subCategory',
-  'industry',
-  'description',
-  'responsibilities',
-  'employmentType',
-  'workSetup',
-  'workSchedule',
-  'workLocation',
-  'municipality',
-  'barangay',
-  'vacanciesCount',
-  'salaryRange',
-  'minSalary',
-  'maxSalary',
-  'paySchedule',
-  'isSalaryNegotiable',
-  'isUrgent',
-  'applicationDeadline',
-  'postedDate',
-  'status',
-  'reviewNotes',
-  'complianceRemarks',
-  'targetApplicantType',
-  'deploymentLocationType',
-  'lraEventId',
-  'minEducationalAttainment',
-  'requiredEducationLevel',
-  'acceptedEducationLevels',
-  'preferredDegree',
-  'preferredCourses',
-  'preferredTesdaQualifications',
-  'anyCourseAllowed',
-  'degreeImportance',
-  'careerLevel',
-  'requiredSkills',
-  'preferredSkills',
-  'minExperienceYears',
-  'openToFreshGraduates',
-  'experienceImportance',
-  'requiredLicenses',
-  'requiredCertifications',
-  'skills',
-  'evaluatedSkills',
-  'technicalSkills',
-  'softSkills',
-  'matchWeights',
-  'benefits',
-  'otherQualifications',
-  'requirements',
-  'createdAt',
-  'updatedAt',
-]);
-
-const INTERVIEW_ALLOWED_KEYS = new Set([
-  'id',
-  'applicationId',
-  'jobId',
-  'jobTitle',
-  'employerId',
-  'companyName',
-  'jobSeekerId',
-  'applicantName',
-  'interviewType',
-  'date',
-  'time',
-  'locationOrLink',
-  'instructions',
-  'contactPerson',
-  'contactPhone',
-  'status',
-  'proposedSlots',
-  'rescheduleNotes',
-  'remindersSent',
-  'createdAt',
-  'updatedAt',
-]);
-
-const LRA_EVENT_ALLOWED_KEYS = new Set([
-  'id',
-  'companyName',
-  'companyOrigin',
-  'industry',
-  'letterOfIntentStatus',
-  'letterOfIntentDate',
-  'mayorsApprovalVerified',
-  'mayorsPermitNo',
-  'eventTitle',
-  'eventDate',
-  'eventVenue',
-  'targetPositions',
-  'totalVacancies',
-  'targetApplicantTypes',
-  'willingnessToRelocateRequired',
-  'status',
-  'announcementPublished',
-  'registeredApplicantsCount',
-  'hotsCount',
-  'interviewsConductedCount',
-  'notes',
-  'nominatedCandidateIds',
-  'nominatedCandidates',
-  'eventName',
-  'startDate',
-  'endDate',
-  'venue',
-  'vacancies',
-  'totalSlotsAvailable',
-  'targetApplicantType',
-  'coordinatorName',
-  'coordinatorContact',
-  'hasLetterOfIntent',
-  'hasMayorsPermit',
-  'hasDoleRegistration',
-  'isDmwPoeaLicensed',
-  'isPubliclyAnnounced',
-  'remarks',
-  'hotsApplicantsCount',
-  'createdAt',
-  'updatedAt',
-]);
-
-const REFERRAL_SLIP_ALLOWED_KEYS = new Set([
-  'id',
-  'referralNumber',
-  'slipNumber',
-  'dateIssued',
-  'validUntil',
-  'jobSeekerId',
-  'jobSeekerName',
-  'jobSeekerContact',
-  'jobSeekerAddress',
-  'educationalAttainment',
-  'educationCategory',
-  'tradeCertifications',
-  'geographicMobility',
-  'jobPostId',
-  'jobTitle',
-  'employerId',
-  'employerName',
-  'employerAddress',
-  'authorizedContactPerson',
-  'authorizedContactNumber',
-  'matchingScore',
-  'matchingTier',
-  'decisionTreeRationale',
-  'interviewDate',
-  'interviewVenue',
-  'issuedByOfficerName',
-  'issuedByOfficerPosition',
-  'status',
-  'remarks',
-  'createdAt',
-  'updatedAt',
-]);
-
 const VALID_EMPLOYER_STATUSES = new Set([
   'incomplete',
   'pending_verification',
@@ -696,10 +479,13 @@ const VALID_REFERRAL_SLIP_STATUSES = new Set([
   'expired',
 ]);
 
-function pickAllowedFields(source: Record<string, any>, allowedKeys: Set<string>): Record<string, any> {
+function pickAllowedCamelFields(table: SupabaseTableName, source: Record<string, any>): Record<string, any> {
+  const allowed = TABLE_ALLOWED_COLUMNS[table];
   const clean: Record<string, any> = {};
   for (const [key, value] of Object.entries(source)) {
-    if (allowedKeys.has(key) && value !== undefined) {
+    if (value === undefined) continue;
+    const snakeKey = camelToSnake(key);
+    if (!allowed || allowed.has(snakeKey)) {
       clean[key] = value;
     }
   }
@@ -713,17 +499,12 @@ export function sanitizeForTable<T>(table: SupabaseTableName, record: T): T {
   if (!record || typeof record !== 'object') return record;
   const raw = record as Record<string, any>;
 
-  if (table === SUPABASE_TABLES.USERS) {
-    const { password: _password, ...rest } = raw;
-    return rest as T;
-  }
-
   if (table === SUPABASE_TABLES.EMPLOYERS) {
     const normalized: Record<string, any> = { ...raw };
     if ('status' in normalized && !VALID_EMPLOYER_STATUSES.has(normalized.status)) {
       normalized.status = 'pending';
     }
-    return pickAllowedFields(normalized, EMPLOYER_PROFILE_ALLOWED_KEYS) as T;
+    return pickAllowedCamelFields(table, normalized) as T;
   }
 
   if (table === SUPABASE_TABLES.JOB_POSTS) {
@@ -752,7 +533,7 @@ export function sanitizeForTable<T>(table: SupabaseTableName, record: T): T {
     if ('status' in normalized && !VALID_JOB_STATUSES.has(normalized.status)) {
       normalized.status = normalized.status === 'paused' ? 'archived' : 'pending_approval';
     }
-    return pickAllowedFields(normalized, JOB_POST_ALLOWED_KEYS) as T;
+    return pickAllowedCamelFields(table, normalized) as T;
   }
 
   if (table === SUPABASE_TABLES.INTERVIEWS) {
@@ -766,13 +547,19 @@ export function sanitizeForTable<T>(table: SupabaseTableName, record: T): T {
     if (normalized.interviewType === undefined && normalized.format !== undefined) {
       normalized.interviewType = normalized.format;
     }
+    if (normalized.date === undefined && normalized.scheduledDate !== undefined) {
+      normalized.date = normalized.scheduledDate;
+    }
+    if (normalized.time === undefined && normalized.scheduledTime !== undefined) {
+      normalized.time = normalized.scheduledTime;
+    }
     if (normalized.instructions === undefined && normalized.notes !== undefined) {
       normalized.instructions = normalized.notes;
     }
     if ('status' in normalized && !VALID_INTERVIEW_STATUSES.has(normalized.status)) {
       normalized.status = 'scheduled';
     }
-    return pickAllowedFields(normalized, INTERVIEW_ALLOWED_KEYS) as T;
+    return pickAllowedCamelFields(table, normalized) as T;
   }
 
   if (table === SUPABASE_TABLES.LRA_EVENTS) {
@@ -783,7 +570,7 @@ export function sanitizeForTable<T>(table: SupabaseTableName, record: T): T {
     if ('letterOfIntentStatus' in normalized && !VALID_LOI_STATUSES.has(normalized.letterOfIntentStatus)) {
       normalized.letterOfIntentStatus = 'received';
     }
-    return pickAllowedFields(normalized, LRA_EVENT_ALLOWED_KEYS) as T;
+    return pickAllowedCamelFields(table, normalized) as T;
   }
 
   if (table === SUPABASE_TABLES.REFERRAL_SLIPS) {
@@ -791,10 +578,10 @@ export function sanitizeForTable<T>(table: SupabaseTableName, record: T): T {
     if ('status' in normalized && !VALID_REFERRAL_SLIP_STATUSES.has(normalized.status)) {
       normalized.status = 'issued';
     }
-    return pickAllowedFields(normalized, REFERRAL_SLIP_ALLOWED_KEYS) as T;
+    return pickAllowedCamelFields(table, normalized) as T;
   }
 
-  return record;
+  return pickAllowedCamelFields(table, raw) as T;
 }
 
 async function upsertSingleWithSchemaFallback<T extends { id: string }>(

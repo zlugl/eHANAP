@@ -26,7 +26,7 @@ function assert(condition: boolean, label: string, detail?: string) {
 
 function extractSqlTableColumns(sql: string): Record<string, string[]> {
   const tables: Record<string, string[]> = {};
-  const tableRegex = /CREATE TABLE IF NOT EXISTS (\w+)\s*\(([\s\S]*?)\n\);/g;
+  const tableRegex = /CREATE TABLE IF NOT EXISTS (?:public\.)?(\w+)\s*\(([\s\S]*?)\n\);/g;
   let match: RegExpExecArray | null;
   while ((match = tableRegex.exec(sql)) !== null) {
     const columns = match[2]
@@ -38,9 +38,38 @@ function extractSqlTableColumns(sql: string): Record<string, string[]> {
           !/^(CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK)\b/i.test(line)
       )
       .map((line) => line.split(/\s+/)[0]);
-    tables[match[1]] = columns;
+    tables[match[1]] = Array.from(new Set(columns));
+  }
+
+  const alterRegex = /ALTER TABLE (?:public\.)?(\w+)([\s\S]*?);/g;
+  let alterMatch: RegExpExecArray | null;
+  while ((alterMatch = alterRegex.exec(sql)) !== null) {
+    const tableName = alterMatch[1];
+    const body = alterMatch[2];
+    const colRegex = /ADD COLUMN IF NOT EXISTS (\w+)/g;
+    let colMatch: RegExpExecArray | null;
+    while ((colMatch = colRegex.exec(body)) !== null) {
+      const cols = tables[tableName] || (tables[tableName] = []);
+      if (!cols.includes(colMatch[1])) {
+        cols.push(colMatch[1]);
+      }
+    }
   }
   return tables;
+}
+
+function extractCumulativeMigrationColumns(migrationsDir: string): Record<string, string[]> {
+  const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+  const combinedSql = files.map((f) => fs.readFileSync(path.join(migrationsDir, f), 'utf-8')).join('\n');
+  return extractSqlTableColumns(combinedSql);
+}
+
+function sortSchemaMap(tables: Record<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.keys(tables)
+      .sort()
+      .map((t) => [t, [...tables[t]].sort()])
+  );
 }
 
 function useCombined() {
@@ -58,18 +87,17 @@ async function run() {
   console.log('--- eHANAP WP-08: Supabase Schema, RLS & Payload Alignment ---');
 
   const schemaSql = fs.readFileSync(path.join(rootDir, 'supabase_schema.sql'), 'utf-8');
-  const migrationSql = fs.readFileSync(
-    path.join(rootDir, 'supabase/migrations/20261109000001_initial_ehanap_schema.sql'),
-    'utf-8'
-  );
+  const migrationsDir = path.join(rootDir, 'supabase/migrations');
+  const migrationFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+  const migrationSql = migrationFiles.map((f) => fs.readFileSync(path.join(migrationsDir, f), 'utf-8')).join('\n');
 
   // 1. SQL schema & migration parity + CHECK / RLS assertions
   const schemaTables = extractSqlTableColumns(schemaSql);
-  const migrationTables = extractSqlTableColumns(migrationSql);
+  const migrationTables = extractCumulativeMigrationColumns(migrationsDir);
 
   assert(
-    JSON.stringify(schemaTables) === JSON.stringify(migrationTables),
-    'supabase_schema.sql and initial migration have identical table columns'
+    JSON.stringify(sortSchemaMap(schemaTables)) === JSON.stringify(sortSchemaMap(migrationTables)),
+    'supabase_schema.sql and cumulative migrations have identical table columns'
   );
 
   const empCols = new Set(schemaTables.employer_profiles || []);

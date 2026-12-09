@@ -61,7 +61,7 @@ type AppApi = ReturnType<typeof useApp>;
 
 function extractSqlTableColumns(sql: string): Record<string, string[]> {
   const tables: Record<string, string[]> = {};
-  const tableRegex = /CREATE TABLE IF NOT EXISTS (\w+)\s*\(([\s\S]*?)\n\);/g;
+  const tableRegex = /CREATE TABLE IF NOT EXISTS (?:public\.)?(\w+)\s*\(([\s\S]*?)\n\);/g;
   let match: RegExpExecArray | null;
   while ((match = tableRegex.exec(sql)) !== null) {
     const columns = match[2]
@@ -74,6 +74,21 @@ function extractSqlTableColumns(sql: string): Record<string, string[]> {
       )
       .map((line) => line.split(/\s+/)[0]);
     tables[match[1]] = columns;
+  }
+
+  const alterRegex = /ALTER TABLE (?:public\.)?(\w+)([\s\S]*?);/g;
+  let alterMatch: RegExpExecArray | null;
+  while ((alterMatch = alterRegex.exec(sql)) !== null) {
+    const tableName = alterMatch[1];
+    const body = alterMatch[2];
+    const colRegex = /ADD COLUMN IF NOT EXISTS (\w+)/g;
+    let colMatch: RegExpExecArray | null;
+    while ((colMatch = colRegex.exec(body)) !== null) {
+      const cols = tables[tableName] || (tables[tableName] = []);
+      if (!cols.includes(colMatch[1])) {
+        cols.push(colMatch[1]);
+      }
+    }
   }
   return tables;
 }
@@ -469,22 +484,25 @@ async function runMilestone03Tests() {
     console.log('\n[Suite 7] Regression — RLS Policies & Schema Column Alignment');
 
     const schemaSql = fs.readFileSync(path.join(rootDir, 'supabase_schema.sql'), 'utf-8');
-    const migrationSql = fs.readFileSync(
-      path.join(rootDir, 'supabase/migrations/20261109000001_initial_ehanap_schema.sql'),
-      'utf-8'
-    );
+    const migrationsDir = path.join(rootDir, 'supabase/migrations');
+    const migrationSql = fs
+      .readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .map((f) => fs.readFileSync(path.join(migrationsDir, f), 'utf-8'))
+      .join('\n');
 
     const schemaTables = extractSqlTableColumns(schemaSql);
     const migrationTables = extractSqlTableColumns(migrationSql);
     const tableNames = Object.keys(schemaTables);
 
-    assert(tableNames.length === 13, `supabase_schema.sql defines all 13 tables (found ${tableNames.length})`);
+    assert(tableNames.length === 14, `supabase_schema.sql defines all 14 tables (found ${tableNames.length})`);
     assert(
-      Object.keys(migrationTables).length === 13,
-      `Migration SQL defines all 13 tables (found ${Object.keys(migrationTables).length})`
+      Object.keys(migrationTables).length === 14,
+      `Cumulative migrations define all 14 tables (found ${Object.keys(migrationTables).length})`
     );
 
-    let allColumnsAligned = true;
+    let allColumnsAligned = tableNames.length === Object.keys(migrationTables).length;
     for (const table of tableNames) {
       const sCols = schemaTables[table] || [];
       const mCols = migrationTables[table] || [];
@@ -492,7 +510,7 @@ async function runMilestone03Tests() {
         allColumnsAligned = false;
       }
     }
-    assert(allColumnsAligned, 'All 13 table columns are aligned between supabase_schema.sql and initial migration');
+    assert(allColumnsAligned, 'All 14 table columns are aligned between supabase_schema.sql and cumulative migrations');
 
     assert(
       !schemaTables.users?.includes('password') && !migrationTables.users?.includes('password'),
@@ -508,17 +526,19 @@ async function runMilestone03Tests() {
 
     for (const sqlLabel of [
       { name: 'supabase_schema.sql', text: schemaSql },
-      { name: 'migration SQL', text: migrationSql },
+      { name: 'cumulative migrations SQL', text: migrationSql },
     ]) {
       const permissiveAll = /FOR ALL\s+USING\s*\(\s*true\s*\)/i.test(sqlLabel.text);
       const permissiveCheck = /WITH CHECK\s*\(\s*true\s*\)/i.test(sqlLabel.text);
       assert(!permissiveAll && !permissiveCheck, `${sqlLabel.name} contains zero permissive USING(true)/WITH CHECK(true) write policies`);
 
-      const rlsCount = (sqlLabel.text.match(/ENABLE ROW LEVEL SECURITY;/g) || []).length;
-      assert(rlsCount === 13, `${sqlLabel.name} enables RLS on all 13 tables (found ${rlsCount})`);
+      const rlsTables = new Set(
+        Array.from(sqlLabel.text.matchAll(/ALTER TABLE (?:public\.)?(\w+) ENABLE ROW LEVEL SECURITY;/g)).map((m) => m[1])
+      );
+      assert(rlsTables.size === 14, `${sqlLabel.name} enables RLS on all 14 tables (found ${rlsTables.size})`);
 
       const policyCount = (sqlLabel.text.match(/CREATE POLICY\s+/g) || []).length;
-      assert(policyCount >= 38, `${sqlLabel.name} defines scoped RLS policies across tables (found ${policyCount})`);
+      assert(policyCount >= 42, `${sqlLabel.name} defines scoped RLS policies across tables (found ${policyCount})`);
     }
 
     const seedTablePairs: Array<{ table: string; rows: any[]; ignored?: string[] }> = [

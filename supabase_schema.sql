@@ -53,13 +53,13 @@ CREATE TABLE IF NOT EXISTS employer_profiles (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     company_name TEXT NOT NULL,
-    representative_name TEXT NOT NULL,
-    contact_number TEXT NOT NULL,
+    representative_name TEXT NOT NULL DEFAULT '',
+    contact_number TEXT NOT NULL DEFAULT '',
     email TEXT NOT NULL,
-    address TEXT NOT NULL,
+    address TEXT NOT NULL DEFAULT '',
     municipality TEXT NOT NULL DEFAULT 'Roxas',
     barangay TEXT,
-    industry TEXT NOT NULL,
+    industry TEXT NOT NULL DEFAULT '',
     company_description TEXT,
     description TEXT,
     website TEXT,
@@ -120,23 +120,31 @@ CREATE TRIGGER trg_employer_profiles_updated_at
 CREATE TABLE IF NOT EXISTS seeker_profiles (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    first_name TEXT NOT NULL,
+    first_name TEXT NOT NULL DEFAULT '',
     middle_name TEXT,
-    last_name TEXT NOT NULL,
+    last_name TEXT NOT NULL DEFAULT '',
     date_of_birth TEXT,
     email TEXT NOT NULL,
-    contact_number TEXT NOT NULL,
-    address TEXT NOT NULL,
+    contact_number TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
     barangay TEXT,
     municipality TEXT NOT NULL DEFAULT 'Roxas',
     civil_status TEXT,
     sex TEXT,
     age INTEGER,
     profile_picture TEXT,
+    avatar_url TEXT,
+    job_title TEXT,
+    preferred_job_title TEXT,
+    phone TEXT,
+    city_municipality TEXT,
+    province TEXT,
+    bio TEXT,
+    years_of_experience NUMERIC(5,2),
     professional_summary TEXT,
     summary TEXT,
-    educational_attainment TEXT NOT NULL,
-    primary_degree TEXT NOT NULL,
+    educational_attainment TEXT NOT NULL DEFAULT '',
+    primary_degree TEXT NOT NULL DEFAULT '',
     technical_skills TEXT[] DEFAULT '{}',
     soft_skills TEXT[] DEFAULT '{}',
     trade_skills TEXT[] DEFAULT '{}',
@@ -211,23 +219,29 @@ CREATE TABLE IF NOT EXISTS job_posts (
     title TEXT NOT NULL,
     category TEXT NOT NULL,
     sub_category TEXT,
+    department TEXT,
     industry TEXT,
     description TEXT NOT NULL,
     responsibilities TEXT[] DEFAULT '{}',
     employment_type TEXT NOT NULL CHECK (employment_type IN ('Full-time', 'Part-time', 'Contract', 'Contractual / Project-Based', 'Probationary', 'Seasonal', 'Seasonal / Temporary', 'Temporary', 'Internship', 'Internship / OJT', 'Freelance')),
     work_setup TEXT,
     work_schedule TEXT,
-    work_location TEXT NOT NULL,
+    work_location TEXT NOT NULL DEFAULT '',
     municipality TEXT NOT NULL DEFAULT 'Roxas',
     barangay TEXT,
     vacancies_count INTEGER NOT NULL DEFAULT 1,
+    vacancies INTEGER,
+    positions_available INTEGER,
     salary_range TEXT,
     min_salary NUMERIC(12,2),
     max_salary NUMERIC(12,2),
+    pay_frequency TEXT,
     pay_schedule TEXT,
     is_salary_negotiable BOOLEAN DEFAULT FALSE,
+    salary_negotiable BOOLEAN DEFAULT FALSE,
     is_urgent BOOLEAN DEFAULT FALSE,
     application_deadline TEXT,
+    deadline TEXT,
     posted_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending_approval' CHECK (status IN ('active', 'closed', 'pending_approval', 'for_compliance', 'rejected', 'archived')),
     review_notes TEXT,
@@ -235,15 +249,17 @@ CREATE TABLE IF NOT EXISTS job_posts (
     target_applicant_type TEXT CHECK (target_applicant_type IN ('College Graduate', 'High School Graduate', 'Out-of-School Youth', 'Any')),
     deployment_location_type TEXT CHECK (deployment_location_type IN ('local', 'out_of_town')),
     lra_event_id TEXT,
-    min_educational_attainment TEXT NOT NULL,
+    min_educational_attainment TEXT NOT NULL DEFAULT '',
     required_education_level TEXT,
     accepted_education_levels TEXT[] DEFAULT '{}',
-    preferred_degree TEXT NOT NULL,
+    preferred_degree TEXT NOT NULL DEFAULT '',
     preferred_courses TEXT[] DEFAULT '{}',
     preferred_tesda_qualifications TEXT[] DEFAULT '{}',
     any_course_allowed BOOLEAN DEFAULT FALSE,
     degree_importance TEXT DEFAULT 'required' CHECK (degree_importance IN ('required', 'preferred', 'optional')),
+    degree_weight NUMERIC(5,2),
     career_level TEXT,
+    experience_level TEXT,
     required_skills TEXT[] DEFAULT '{}',
     preferred_skills TEXT[] DEFAULT '{}',
     min_experience_years INTEGER DEFAULT 0,
@@ -253,6 +269,7 @@ CREATE TABLE IF NOT EXISTS job_posts (
     required_certifications TEXT[] DEFAULT '{}',
     skills JSONB DEFAULT '[]'::jsonb,
     evaluated_skills JSONB DEFAULT '[]'::jsonb,
+    skills_required TEXT[] DEFAULT '{}',
     technical_skills TEXT[] DEFAULT '{}',
     soft_skills TEXT[] DEFAULT '{}',
     match_weights JSONB,
@@ -281,26 +298,37 @@ CREATE TRIGGER trg_job_posts_updated_at
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS applications (
     id TEXT PRIMARY KEY,
+    reference_id TEXT,
     job_id TEXT NOT NULL REFERENCES job_posts(id) ON DELETE CASCADE,
+    job_title TEXT,
     job_seeker_id TEXT NOT NULL REFERENCES seeker_profiles(id) ON DELETE CASCADE,
     employer_id TEXT NOT NULL REFERENCES employer_profiles(id) ON DELETE CASCADE,
     applied_date TEXT NOT NULL,
     resume_id TEXT,
     current_status TEXT NOT NULL DEFAULT 'applied' CHECK (
         current_status IN (
-            'applied', 'submitted', 'ats_screened', 'under_review', 'reviewed',
+            'applied', 'submitted', 'received', 'ats_screened', 'under_review', 'reviewed',
             'qualified', 'shortlisted', 'for_interview', 'interview_scheduled',
-            'interview_completed', 'for_final_review', 'hired', 'rejected',
-            'not_selected', 'withdrawn'
+            'interview_confirmed', 'reschedule_requested', 'interview_completed',
+            'for_final_review', 'offer_sent', 'offer_accepted', 'offer_declined',
+            'hired', 'rejected', 'not_selected', 'withdrawn'
         )
     ),
     match_result JSONB NOT NULL,
     status_history JSONB DEFAULT '[]'::jsonb,
+    interview_details JSONB,
+    offer_details JSONB,
     notes TEXT,
     cover_note TEXT,
     match_score NUMERIC(5,2),
     applicant_name TEXT,
-    decision_tree_outcome TEXT CHECK (decision_tree_outcome IN ('HIGHLY QUALIFIED', 'QUALIFIED', 'MODERATELY QUALIFIED', 'LOW MATCH', 'NOT QUALIFIED')),
+    decision_tree_outcome TEXT CHECK (decision_tree_outcome IN (
+        'HIGHLY QUALIFIED', 'HIGHLY_QUALIFIED',
+        'QUALIFIED',
+        'MODERATELY QUALIFIED', 'MODERATELY_QUALIFIED',
+        'LOW MATCH', 'LOW_MATCH',
+        'NOT QUALIFIED', 'NOT_QUALIFIED'
+    )),
     ats_score NUMERIC(5,2),
     ats_result JSONB,
     feedback JSONB,
@@ -308,6 +336,7 @@ CREATE TABLE IF NOT EXISTS applications (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_applications_reference_id ON applications(reference_id);
 CREATE INDEX IF NOT EXISTS idx_applications_job_id ON applications(job_id);
 CREATE INDEX IF NOT EXISTS idx_applications_seeker_id ON applications(job_seeker_id);
 CREATE INDEX IF NOT EXISTS idx_applications_employer_id ON applications(employer_id);
@@ -329,7 +358,13 @@ CREATE TABLE IF NOT EXISTS candidate_matches (
     job_id TEXT NOT NULL REFERENCES job_posts(id) ON DELETE CASCADE,
     job_seeker_id TEXT NOT NULL REFERENCES seeker_profiles(id) ON DELETE CASCADE,
     overall_match NUMERIC(5,2) NOT NULL,
-    outcome TEXT NOT NULL CHECK (outcome IN ('HIGHLY QUALIFIED', 'QUALIFIED', 'MODERATELY QUALIFIED', 'LOW MATCH', 'NOT QUALIFIED')),
+    outcome TEXT NOT NULL CHECK (outcome IN (
+        'HIGHLY QUALIFIED', 'HIGHLY_QUALIFIED',
+        'QUALIFIED',
+        'MODERATELY QUALIFIED', 'MODERATELY_QUALIFIED',
+        'LOW MATCH', 'LOW_MATCH',
+        'NOT QUALIFIED', 'NOT_QUALIFIED'
+    )),
     education_match_score NUMERIC(5,2) DEFAULT 0,
     degree_alignment_score NUMERIC(5,2) DEFAULT 0,
     skills_match_score NUMERIC(5,2) DEFAULT 0,
@@ -347,6 +382,40 @@ CREATE INDEX IF NOT EXISTS idx_candidate_matches_seeker_id ON candidate_matches(
 CREATE INDEX IF NOT EXISTS idx_candidate_matches_score ON candidate_matches(overall_match DESC);
 
 -- ==============================================================================
+-- 6B. CANDIDATE INVITATIONS TABLE
+-- Employer Scout Invitations sent to top-matching candidates
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS candidate_invitations (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL REFERENCES job_posts(id) ON DELETE CASCADE,
+    vacancy_id TEXT,
+    employer_id TEXT NOT NULL REFERENCES employer_profiles(id) ON DELETE CASCADE,
+    company_name TEXT NOT NULL,
+    job_title TEXT NOT NULL,
+    job_seeker_id TEXT NOT NULL REFERENCES seeker_profiles(id) ON DELETE CASCADE,
+    seeker_id TEXT,
+    seeker_name TEXT NOT NULL,
+    match_score NUMERIC(5,2) NOT NULL DEFAULT 0,
+    message TEXT,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+    sent_at TEXT NOT NULL,
+    responded_at TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_invitations_job_id ON candidate_invitations(job_id);
+CREATE INDEX IF NOT EXISTS idx_candidate_invitations_employer_id ON candidate_invitations(employer_id);
+CREATE INDEX IF NOT EXISTS idx_candidate_invitations_seeker_id ON candidate_invitations(job_seeker_id);
+
+DROP TRIGGER IF EXISTS trg_candidate_invitations_updated_at ON candidate_invitations;
+CREATE TRIGGER trg_candidate_invitations_updated_at
+    BEFORE UPDATE ON candidate_invitations
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- ==============================================================================
 -- 7. INTERVIEWS TABLE
 -- Multi-party interview scheduling pipeline
 -- ==============================================================================
@@ -354,16 +423,22 @@ CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY,
     application_id TEXT REFERENCES applications(id) ON DELETE SET NULL,
     job_id TEXT NOT NULL REFERENCES job_posts(id) ON DELETE CASCADE,
+    vacancy_id TEXT,
     job_title TEXT NOT NULL,
     employer_id TEXT NOT NULL REFERENCES employer_profiles(id) ON DELETE CASCADE,
     company_name TEXT NOT NULL,
     job_seeker_id TEXT NOT NULL REFERENCES seeker_profiles(id) ON DELETE CASCADE,
+    seeker_id TEXT,
     applicant_name TEXT NOT NULL,
     interview_type TEXT NOT NULL CHECK (interview_type IN ('face_to_face', 'in_person', 'phone', 'video')),
+    format TEXT,
     date TEXT NOT NULL,
     time TEXT NOT NULL,
+    scheduled_date TEXT,
+    scheduled_time TEXT,
     location_or_link TEXT NOT NULL,
     instructions TEXT,
+    notes TEXT,
     contact_person TEXT NOT NULL,
     contact_phone TEXT,
     status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'rescheduled', 'accepted', 'reschedule_requested', 'declined', 'completed', 'cancelled')),
@@ -559,33 +634,68 @@ CREATE TABLE IF NOT EXISTS job_alert_subscriptions (
 
 -- Idempotent column & constraint alignment for pre-existing deployments
 ALTER TABLE employer_profiles ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS job_title TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS preferred_job_title TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS city_municipality TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS province TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE seeker_profiles ADD COLUMN IF NOT EXISTS years_of_experience NUMERIC(5,2);
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS sub_category TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS department TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS barangay TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS work_setup TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS work_schedule TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS vacancies INTEGER;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS positions_available INTEGER;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS min_salary NUMERIC(12,2);
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS max_salary NUMERIC(12,2);
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS pay_frequency TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS pay_schedule TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS is_salary_negotiable BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS salary_negotiable BOOLEAN DEFAULT FALSE;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS is_urgent BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS deadline TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS required_education_level TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS accepted_education_levels TEXT[] DEFAULT '{}';
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS preferred_courses TEXT[] DEFAULT '{}';
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS preferred_tesda_qualifications TEXT[] DEFAULT '{}';
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS any_course_allowed BOOLEAN DEFAULT FALSE;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS degree_weight NUMERIC(5,2);
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS career_level TEXT;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS experience_level TEXT;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS open_to_fresh_graduates BOOLEAN DEFAULT FALSE;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS required_licenses TEXT[] DEFAULT '{}';
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS skills JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS evaluated_skills JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS skills_required TEXT[] DEFAULT '{}';
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS match_weights JSONB;
 ALTER TABLE job_posts ADD COLUMN IF NOT EXISTS benefits TEXT[] DEFAULT '{}';
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS reference_id TEXT;
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS job_title TEXT;
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS interview_details JSONB;
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS offer_details JSONB;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS vacancy_id TEXT;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS seeker_id TEXT;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS format TEXT;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS scheduled_date TEXT;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS scheduled_time TEXT;
+ALTER TABLE interviews ADD COLUMN IF NOT EXISTS notes TEXT;
 ALTER TABLE interviews ADD COLUMN IF NOT EXISTS reminders_sent JSONB DEFAULT '{}'::jsonb;
 
 ALTER TABLE employer_profiles DROP CONSTRAINT IF EXISTS employer_profiles_status_check;
 ALTER TABLE employer_profiles ADD CONSTRAINT employer_profiles_status_check CHECK (status IN ('incomplete', 'pending_verification', 'pending', 'verified', 'for_compliance', 'rejected', 'suspended'));
 ALTER TABLE job_posts DROP CONSTRAINT IF EXISTS job_posts_employment_type_check;
 ALTER TABLE job_posts ADD CONSTRAINT job_posts_employment_type_check CHECK (employment_type IN ('Full-time', 'Part-time', 'Contract', 'Contractual / Project-Based', 'Probationary', 'Seasonal', 'Seasonal / Temporary', 'Temporary', 'Internship', 'Internship / OJT', 'Freelance'));
+ALTER TABLE job_posts DROP CONSTRAINT IF EXISTS job_posts_status_check;
+ALTER TABLE job_posts ADD CONSTRAINT job_posts_status_check CHECK (status IN ('active', 'closed', 'pending_approval', 'for_compliance', 'rejected', 'archived'));
+ALTER TABLE applications DROP CONSTRAINT IF EXISTS applications_current_status_check;
+ALTER TABLE applications ADD CONSTRAINT applications_current_status_check CHECK (current_status IN ('applied', 'submitted', 'received', 'ats_screened', 'under_review', 'reviewed', 'qualified', 'shortlisted', 'for_interview', 'interview_scheduled', 'interview_confirmed', 'reschedule_requested', 'interview_completed', 'for_final_review', 'offer_sent', 'offer_accepted', 'offer_declined', 'hired', 'rejected', 'not_selected', 'withdrawn'));
+ALTER TABLE applications DROP CONSTRAINT IF EXISTS applications_decision_tree_outcome_check;
+ALTER TABLE applications ADD CONSTRAINT applications_decision_tree_outcome_check CHECK (decision_tree_outcome IN ('HIGHLY QUALIFIED', 'HIGHLY_QUALIFIED', 'QUALIFIED', 'MODERATELY QUALIFIED', 'MODERATELY_QUALIFIED', 'LOW MATCH', 'LOW_MATCH', 'NOT QUALIFIED', 'NOT_QUALIFIED'));
+ALTER TABLE candidate_matches DROP CONSTRAINT IF EXISTS candidate_matches_outcome_check;
+ALTER TABLE candidate_matches ADD CONSTRAINT candidate_matches_outcome_check CHECK (outcome IN ('HIGHLY QUALIFIED', 'HIGHLY_QUALIFIED', 'QUALIFIED', 'MODERATELY QUALIFIED', 'MODERATELY_QUALIFIED', 'LOW MATCH', 'LOW_MATCH', 'NOT QUALIFIED', 'NOT_QUALIFIED'));
 ALTER TABLE interviews DROP CONSTRAINT IF EXISTS interviews_status_check;
 ALTER TABLE interviews ADD CONSTRAINT interviews_status_check CHECK (status IN ('scheduled', 'rescheduled', 'accepted', 'reschedule_requested', 'declined', 'completed', 'cancelled'));
 ALTER TABLE lra_events DROP CONSTRAINT IF EXISTS lra_events_status_check;
@@ -602,6 +712,7 @@ ALTER TABLE seeker_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job_posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE candidate_matches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE candidate_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE interviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lra_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE peso_referral_slips ENABLE ROW LEVEL SECURITY;
@@ -793,13 +904,17 @@ CREATE POLICY "Seekers delete admin only" ON seeker_profiles
     FOR DELETE USING (public.is_peso_admin());
 
 DROP POLICY IF EXISTS "Public read access to active job posts" ON job_posts;
+DROP POLICY IF EXISTS "Public read access to active job posts from verified employers" ON job_posts;
 DROP POLICY IF EXISTS "Job posts insert employer pending or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts insert verified employer or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts update employer non-approve or admin" ON job_posts;
 DROP POLICY IF EXISTS "Job posts delete employer own or admin" ON job_posts;
-CREATE POLICY "Public read access to active job posts" ON job_posts
+CREATE POLICY "Public read access to active job posts from verified employers" ON job_posts
     FOR SELECT USING (
-        status = 'active'
+        (
+            status = 'active'
+            AND public.get_employer_status(employer_id) = 'verified'
+        )
         OR public.is_peso_admin()
         OR (
             auth.uid() IS NOT NULL
@@ -812,13 +927,7 @@ CREATE POLICY "Job posts insert verified employer or admin" ON job_posts
         OR (
             auth.uid() IS NOT NULL
             AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
-            AND (
-                status = 'pending_approval'
-                OR (
-                    status = 'active'
-                    AND public.get_employer_status(employer_id) = 'verified'
-                )
-            )
+            AND public.get_employer_status(employer_id) = 'verified'
         )
     );
 CREATE POLICY "Job posts update employer non-approve or admin" ON job_posts
@@ -939,6 +1048,81 @@ CREATE POLICY "Candidate matches write participant or admin" ON candidate_matche
             )
         )
     );
+
+DROP POLICY IF EXISTS "Candidate invitations select participant or admin" ON candidate_invitations;
+DROP POLICY IF EXISTS "Candidate invitations insert employer or admin" ON candidate_invitations;
+DROP POLICY IF EXISTS "Candidate invitations update participant or admin" ON candidate_invitations;
+DROP POLICY IF EXISTS "Candidate invitations delete employer or admin" ON candidate_invitations;
+CREATE POLICY "Candidate invitations select participant or admin" ON candidate_invitations
+    FOR SELECT USING (
+        public.is_peso_admin()
+        OR (
+            auth.uid() IS NOT NULL
+            AND (
+                job_seeker_id IN (SELECT id FROM public.seeker_profiles WHERE user_id = public.current_app_user_id())
+                OR employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+            )
+        )
+    );
+CREATE POLICY "Candidate invitations insert employer or admin" ON candidate_invitations
+    FOR INSERT WITH CHECK (
+        public.is_peso_admin()
+        OR (
+            auth.uid() IS NOT NULL
+            AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+        )
+    );
+CREATE POLICY "Candidate invitations update participant or admin" ON candidate_invitations
+    FOR UPDATE USING (
+        public.is_peso_admin()
+        OR (
+            auth.uid() IS NOT NULL
+            AND (
+                job_seeker_id IN (SELECT id FROM public.seeker_profiles WHERE user_id = public.current_app_user_id())
+                OR employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+            )
+        )
+    ) WITH CHECK (
+        public.is_peso_admin()
+        OR (
+            auth.uid() IS NOT NULL
+            AND (
+                job_seeker_id IN (SELECT id FROM public.seeker_profiles WHERE user_id = public.current_app_user_id())
+                OR employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+            )
+        )
+    );
+CREATE POLICY "Candidate invitations delete employer or admin" ON candidate_invitations
+    FOR DELETE USING (
+        public.is_peso_admin()
+        OR (
+            auth.uid() IS NOT NULL
+            AND employer_id IN (SELECT id FROM public.employer_profiles WHERE user_id = public.current_app_user_id())
+        )
+    );
+
+-- Keep job_posts.company_verified automatically synchronized with employer_profiles.status
+CREATE OR REPLACE FUNCTION public.sync_job_posts_company_verified()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+        UPDATE public.job_posts
+        SET company_verified = (NEW.status = 'verified')
+        WHERE employer_id = NEW.id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_job_posts_company_verified ON public.employer_profiles;
+CREATE TRIGGER trg_sync_job_posts_company_verified
+    AFTER UPDATE OF status ON public.employer_profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_job_posts_company_verified();
 
 DROP POLICY IF EXISTS "Interviews select participant or admin" ON interviews;
 DROP POLICY IF EXISTS "Interviews insert employer or admin" ON interviews;
@@ -1076,6 +1260,7 @@ DECLARE
         'job_posts',
         'applications',
         'candidate_matches',
+        'candidate_invitations',
         'interviews',
         'lra_events',
         'peso_referral_slips',
