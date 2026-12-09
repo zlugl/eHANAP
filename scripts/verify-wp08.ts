@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { AppProvider, useApp, useAuth, useDirectory, useJobs, useNotification, usePesoLra } from '../src/context';
 import { sanitizeForTable, SUPABASE_TABLES, toSnakeCase } from '../src/services/supabaseService';
 import { EmployerProfile, JobSeekerProfile, User } from '../src/types';
+import { isJobVisibleToSeekers } from '../src/utils/routeGuards';
 import { mountWithProvider } from './testContextHarness';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -580,6 +581,32 @@ async function run() {
         createdLra.mayorsApprovalVerified === true &&
         Object.keys(createdLraSnake).every((col) => lraCols.has(col)),
       'createLraEvent populates lra_events NOT NULL defaults and passes SQL column alignment'
+    );
+
+    // Finding #12: direct regression tests for isJobVisibleToSeekers verified-employer gating
+    assert(isJobVisibleToSeekers(null, [empProfile]) === false, 'isJobVisibleToSeekers returns false for null job');
+    assert(
+      isJobVisibleToSeekers({ id: 'j-v', employerId: empProfile.id, status: 'active', companyVerified: false }, [empProfile]) === true,
+      'isJobVisibleToSeekers returns true for active job from verified employer'
+    );
+    assert(
+      isJobVisibleToSeekers({ id: 'j-p', employerId: pendingEmpProfile.id, status: 'active', companyVerified: true }, [pendingEmpProfile]) === false,
+      'isJobVisibleToSeekers blocks active job when live employer is pending even if companyVerified is stale true'
+    );
+    assert(
+      isJobVisibleToSeekers({ id: 'j-fc', employerId: 'emp-fc', status: 'active', companyVerified: true }, [{ ...empProfile, id: 'emp-fc', status: 'for_compliance' }]) === false,
+      'isJobVisibleToSeekers blocks active job when employer is for_compliance'
+    );
+    for (const nonActiveStatus of ['pending_approval', 'closed', 'archived'] as const) {
+      assert(
+        isJobVisibleToSeekers({ id: `j-${nonActiveStatus}`, employerId: empProfile.id, status: nonActiveStatus, companyVerified: true }, [empProfile]) === false,
+        `isJobVisibleToSeekers blocks ${nonActiveStatus} job even from verified employer`
+      );
+    }
+    assert(
+      isJobVisibleToSeekers({ id: 'j-fb1', employerId: 'emp-missing', status: 'active', companyVerified: true }, []) === true &&
+        isJobVisibleToSeekers({ id: 'j-fb2', employerId: 'emp-missing', status: 'active', companyVerified: false }, []) === false,
+      'isJobVisibleToSeekers falls back to job.companyVerified when employers list is empty'
     );
   } finally {
     await mounted.unmount();

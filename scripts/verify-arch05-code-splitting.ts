@@ -85,13 +85,15 @@ async function runVerification() {
     assert(isLazy, `Seeker view ${view} is lazy-loaded with React.lazy()`);
   }
 
-  // Public Views Eager Check
-  const publicViews = ['LandingPage', 'JobSearchPage', 'JobDetailPage', 'EmployerSearchPage', 'AuthModal'];
-  for (const view of publicViews) {
-    assert(
-      new RegExp(`import\\s+\\{[^}]*\\b${view}\\b[^}]*\\}\\s+from`).test(appCode),
-      `Public view ${view} remains eagerly imported for immediate LCP`
-    );
+  // Public Views: LandingPage remains eager for immediate LCP; secondary public views are lazy-loaded
+  assert(
+    new RegExp(`import\\s+\\{[^}]*\\bLandingPage\\b[^}]*\\}\\s+from`).test(appCode),
+    'Public view LandingPage remains eagerly imported for immediate LCP'
+  );
+  const lazyPublicViews = ['JobSearchPage', 'JobDetailPage', 'EmployerSearchPage', 'AuthModal'];
+  for (const view of lazyPublicViews) {
+    const isLazy = new RegExp(`const\\s+${view}\\s*=\\s*(React\\.)?lazy\\(`).test(appCode);
+    assert(isLazy, `Secondary public view ${view} is lazy-loaded with React.lazy()`);
   }
 
   // -------------------------------------------------------------
@@ -126,11 +128,18 @@ async function runVerification() {
 
   const resumeExportModalPath = path.join(rootDir, 'src/components/ResumePDFExportModal.tsx');
   const resumeExportContent = fs.readFileSync(resumeExportModalPath, 'utf-8');
-  assert(resumeExportContent.includes('exportElementToPdf'), 'ResumePDFExportModal delegates to exportElementToPdf');
+  assert(
+    resumeExportContent.includes('SecureDocumentViewer') &&
+      !/from\s+['"](jspdf|html2canvas)['"]/.test(resumeExportContent),
+    'ResumePDFExportModal uses SecureDocumentViewer without static jspdf/html2canvas imports'
+  );
 
   const resumeBuilderModalPath = path.join(rootDir, 'src/components/ResumeBuilderModal.tsx');
   const resumeBuilderContent = fs.readFileSync(resumeBuilderModalPath, 'utf-8');
-  assert(resumeBuilderContent.includes('exportElementToPdf'), 'ResumeBuilderModal delegates to exportElementToPdf');
+  assert(
+    !/from\s+['"](jspdf|html2canvas)['"]/.test(resumeBuilderContent),
+    'ResumeBuilderModal has zero static jspdf/html2canvas imports'
+  );
 
   // -------------------------------------------------------------
   // Suite 3: Lazy PDF Export Utility (src/utils/pdfExport.ts)
@@ -199,13 +208,11 @@ async function runVerification() {
   const distAssetsDir = path.join(rootDir, 'dist/assets');
   if (fs.existsSync(distAssetsDir)) {
     const assetFiles = fs.readdirSync(distAssetsDir);
-    const hasVendorPdf = assetFiles.some(f => f.startsWith('vendor-pdf-') && f.endsWith('.js'));
     const hasVendorCharts = assetFiles.some(f => f.startsWith('vendor-charts-') && f.endsWith('.js'));
     const hasVendorMotion = assetFiles.some(f => f.startsWith('vendor-motion-') && f.endsWith('.js'));
     const hasVendorSupabase = assetFiles.some(f => f.startsWith('vendor-supabase-') && f.endsWith('.js'));
     const hasVendorReact = assetFiles.some(f => f.startsWith('vendor-react-') && f.endsWith('.js'));
 
-    assert(hasVendorPdf, 'Production build generated dedicated vendor-pdf chunk');
     assert(hasVendorCharts, 'Production build generated dedicated vendor-charts chunk');
     assert(hasVendorMotion, 'Production build generated dedicated vendor-motion chunk');
     assert(hasVendorSupabase, 'Production build generated dedicated vendor-supabase chunk');
@@ -215,6 +222,11 @@ async function runVerification() {
     assert(Boolean(entryChunkFile), 'Entry chunk index-*.js exists in dist/assets');
 
     if (entryChunkFile) {
+      const entryChunkContent = fs.readFileSync(path.join(distAssetsDir, entryChunkFile), 'utf-8');
+      assert(
+        !entryChunkContent.includes('jsPDF') && !entryChunkContent.includes('html2canvas'),
+        'Entry chunk does NOT bundle jsPDF or html2canvas'
+      );
       const entryStats = fs.statSync(path.join(distAssetsDir, entryChunkFile));
       const entrySizeKb = Math.round(entryStats.size / 1024);
       console.log(`[METRICS] Initial entry bundle size: ${entrySizeKb} kB (Baseline was 2,972 kB)`);

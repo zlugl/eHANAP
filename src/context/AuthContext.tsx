@@ -40,7 +40,13 @@ export interface AuthContextType {
   pendingGoogleUser: { id: string; email: string; name: string; rawUser: any } | null;
   completeGoogleRoleSelection: (
     selectedRole: 'job_seeker' | 'employer'
-  ) => Promise<{ success: boolean; user?: User; error?: string }>;
+  ) => Promise<{
+    success: boolean;
+    user?: User;
+    seekerProfile?: JobSeekerProfile;
+    employerProfile?: EmployerProfile;
+    error?: string;
+  }>;
   cancelGoogleRoleSelection: () => Promise<void>;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   setUsers: React.Dispatch<React.SetStateAction<User[]>>;
@@ -296,7 +302,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const provisionOAuthAccount = useCallback(
-    async (oauthUser: any, selectedRole: 'job_seeker' | 'employer'): Promise<User> => {
+    async (
+      oauthUser: any,
+      selectedRole: 'job_seeker' | 'employer'
+    ): Promise<{ user: User; employerProfile?: EmployerProfile; seekerProfile?: JobSeekerProfile }> => {
       const safeRole: 'job_seeker' | 'employer' = selectedRole === 'employer' ? 'employer' : 'job_seeker';
       const sessionEmail = (oauthUser.email || '').toLowerCase().trim();
       const { newUser, employerProfile, seekerProfile, profileTable } = buildOAuthUserAndProfile(
@@ -320,7 +329,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPendingGoogleUser(null);
       setCurrentUser(newUser);
 
-      return newUser;
+      return { user: newUser, employerProfile, seekerProfile };
     },
     []
   );
@@ -328,14 +337,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const completeGoogleRoleSelection = useCallback(
     async (
       selectedRole: 'job_seeker' | 'employer'
-    ): Promise<{ success: boolean; user?: User; error?: string }> => {
+    ): Promise<{
+      success: boolean;
+      user?: User;
+      seekerProfile?: JobSeekerProfile;
+      employerProfile?: EmployerProfile;
+      error?: string;
+    }> => {
       if (!pendingGoogleUser?.rawUser) {
         return { success: false, error: 'No pending Google sign-in session found.' };
       }
       try {
-        const createdUser = await provisionOAuthAccount(pendingGoogleUser.rawUser, selectedRole);
+        const { user: createdUser, employerProfile, seekerProfile } = await provisionOAuthAccount(
+          pendingGoogleUser.rawUser,
+          selectedRole
+        );
         setOAuthSignupRoleInSession(null);
-        return { success: true, user: createdUser };
+        return { success: true, user: createdUser, employerProfile, seekerProfile };
       } catch (err: any) {
         return {
           success: false,
@@ -769,12 +787,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const safeRole: 'job_seeker' | 'employer' = intendedRole === 'employer' ? 'employer' : 'job_seeker';
-        const createdUser = await provisionOAuthAccount(googleUser, safeRole);
+        const { user: createdUser, employerProfile, seekerProfile } = await provisionOAuthAccount(
+          googleUser,
+          safeRole
+        );
         return {
           success: true,
           isNewUser: true,
           isProfileCompleted: false,
           user: createdUser,
+          employerProfile,
+          seekerProfile,
         };
       } catch (err: any) {
         setOAuthSignupRoleInSession(null);

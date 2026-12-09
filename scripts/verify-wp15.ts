@@ -74,13 +74,15 @@ console.log('--- eHANAP WP-15: Supabase Schema Parity, Sync Guard & Allowlist De
 // 1. Sync Guard: DirectoryContext no longer auto-pushes localStorage to Supabase
 const dirCtxSrc = fs.readFileSync(path.join(rootDir, 'src/context/DirectoryContext.tsx'), 'utf-8');
 const appCtxSrc = fs.readFileSync(path.join(rootDir, 'src/context/AppContext.tsx'), 'utf-8');
+const persistenceSrc = fs.readFileSync(path.join(rootDir, 'src/context/persistence.ts'), 'utf-8');
 
 assert(
   !dirCtxSrc.includes('syncAllLocalStorageToSupabase'),
   'DirectoryContext neither imports nor calls syncAllLocalStorageToSupabase'
 );
 assert(
-  appCtxSrc.includes('const syncLocalDataToSupabase =') && appCtxSrc.includes('syncAllLocalStorageToSupabase('),
+  appCtxSrc.includes('const syncLocalDataToSupabase =') &&
+    (appCtxSrc.includes('syncAllLocalStorageToSupabase(') || persistenceSrc.includes('syncAllLocalStorageToSupabase(')),
   'AppContext preserves explicit manual syncLocalDataToSupabase action'
 );
 

@@ -283,18 +283,74 @@ async function runMilestone02Tests() {
     );
     assert(empLoginRes.isProfileCompleted === false, 'Newly registered employer starts with isProfileCompleted: false');
 
+    // Login-originated Google OAuth with unknown email prompts for role selection
+    let oauthLoginRes!: Awaited<ReturnType<AuthContextType['continueWithGoogle']>>;
+    await mounted.act(async () => {
+      oauthLoginRes = await mounted.getApi().continueWithGoogle(undefined, 'login');
+    });
+    assert(
+      oauthLoginRes.success === true &&
+        oauthLoginRes.isNewUser === true &&
+        oauthLoginRes.needsRoleSelection === true &&
+        mounted.getApi().pendingGoogleUser?.email === 'google.user@example.com',
+      'continueWithGoogle(undefined, "login") pauses for role selection on new Google user'
+    );
+
+    await mounted.act(async () => {
+      await mounted.getApi().cancelGoogleRoleSelection();
+    });
+    assert(
+      mounted.getApi().pendingGoogleUser === null &&
+        !mounted.getApi().users.some((u) => u.email.toLowerCase() === 'google.user@example.com'),
+      'cancelGoogleRoleSelection clears pendingGoogleUser without creating an account'
+    );
+
+    let noPendingRoleRes!: Awaited<ReturnType<AuthContextType['completeGoogleRoleSelection']>>;
+    await mounted.act(async () => {
+      noPendingRoleRes = await mounted.getApi().completeGoogleRoleSelection('job_seeker');
+    });
+    assert(
+      noPendingRoleRes.success === false,
+      'completeGoogleRoleSelection rejects when no pending Google session exists'
+    );
+
+    await mounted.act(async () => {
+      await mounted.getApi().continueWithGoogle(undefined, 'login');
+    });
+    let completedGoogleSeekerRes!: Awaited<ReturnType<AuthContextType['completeGoogleRoleSelection']>>;
+    await mounted.act(async () => {
+      completedGoogleSeekerRes = await mounted.getApi().completeGoogleRoleSelection('job_seeker');
+    });
+    assert(
+      completedGoogleSeekerRes.success === true &&
+        completedGoogleSeekerRes.user?.role === 'job_seeker' &&
+        completedGoogleSeekerRes.seekerProfile?.userId === completedGoogleSeekerRes.user?.id &&
+        mounted.getApi().pendingGoogleUser === null &&
+        mounted.getApi().currentUser?.id === completedGoogleSeekerRes.user?.id,
+      'completeGoogleRoleSelection("job_seeker") provisions user, linked JobSeekerProfile, and active session'
+    );
+    assert(
+      storageAdapter.getStoredJobSeekers([]).some((s) => s.userId === completedGoogleSeekerRes.user?.id),
+      'completeGoogleRoleSelection("job_seeker") persists new JobSeekerProfile to storageAdapter'
+    );
+
+    // Clear the test Google user so signup-originated employer OAuth can also exercise provisioning
+    await mounted.act(async () => {
+      mounted.getApi().setUsers((prev) => prev.filter((u) => u.email.toLowerCase() !== 'google.user@example.com'));
+    });
+
     let oauthEmpRes!: Awaited<ReturnType<AuthContextType['continueWithGoogle']>>;
     await mounted.act(async () => {
-      oauthEmpRes = await mounted.getApi().continueWithGoogle('employer');
+      oauthEmpRes = await mounted.getApi().continueWithGoogle('employer', 'signup');
     });
-    assert(oauthEmpRes.success === true && oauthEmpRes.isNewUser === true, 'continueWithGoogle("employer") creates new OAuth employer');
+    assert(oauthEmpRes.success === true && oauthEmpRes.isNewUser === true, 'continueWithGoogle("employer", "signup") creates new OAuth employer');
     assert(
       Boolean(oauthEmpRes.employerProfile && oauthEmpRes.employerProfile.userId === oauthEmpRes.user?.id),
-      'continueWithGoogle("employer") creates linked EmployerProfile'
+      'continueWithGoogle("employer", "signup") creates linked EmployerProfile'
     );
     assert(
       storageAdapter.getStoredEmployers([]).some((e) => e.userId === oauthEmpRes.user?.id),
-      'continueWithGoogle("employer") persists new EmployerProfile to storageAdapter'
+      'continueWithGoogle("employer", "signup") persists new EmployerProfile to storageAdapter'
     );
 
     // OTP bypass removal & password recovery persistence

@@ -7,45 +7,21 @@ import { ChatSocialProvider, useChatSocial } from './ChatSocialContext';
 import { JobsProvider, useJobs, UpdateApplicationStatusOptions } from './JobsContext';
 import { PesoLraProvider, usePesoLra } from './PesoLraContext';
 import {
-  User,
-  UserRole,
-  EmployerProfile,
-  JobSeekerProfile,
-  JobPost,
-  Application,
-  Interview,
-  NotificationItem,
-  AuditLog,
-  SystemAnnouncement,
-  ApplicationStatus,
-  EmployerStatus,
-  MatchResult,
-  JobAlertSubscription,
-  ToastNotification,
-  AssessmentResult,
-  JobStatus,
-  PesoReferralSlip,
-  LocalRecruitmentActivity,
-  LraCandidate,
-  ChatMessage,
-  ChatConversation,
-  CompanyReview,
-  ProfileViewEvent,
-  CandidateInvitation,
-  CandidateMatch,
+  User, UserRole, EmployerProfile, JobSeekerProfile, JobPost, Application,
+  Interview, NotificationItem, AuditLog, SystemAnnouncement, ApplicationStatus,
+  EmployerStatus, MatchResult, JobAlertSubscription, ToastNotification, AssessmentResult,
+  JobStatus, PesoReferralSlip, LocalRecruitmentActivity, LraCandidate, ChatMessage,
+  ChatConversation, CompanyReview, ProfileViewEvent, CandidateInvitation, CandidateMatch,
   MatchResolverOptions,
 } from '../types';
 import { getOrCalculateMatch, invalidateMatchCache } from '../utils/matchResolver';
-import {
-  COLLECTIONS,
-  syncAllLocalStorageToSupabase,
-  LocalToSupabaseSyncResult,
-} from '../services/supabaseService';
+import { COLLECTIONS, LocalToSupabaseSyncResult } from '../services/supabaseService';
 import { markProfileCompletedInStorage, isJobVisibleToSeekers } from '../utils/routeGuards';
 import { storageAdapter } from '../lib/storageAdapter';
 import {
   saveDocument,
   saveDocuments,
+  executeManualSupabaseSync,
   normalizeSeekerProfileToUpperCase,
   normalizeEmployerProfileToUpperCase,
 } from './persistence';
@@ -78,7 +54,7 @@ export interface AppContextType {
   passwordRecoveryEmail: string;
   clearPasswordRecovery: () => void;
   pendingGoogleUser: { id: string; email: string; name: string; rawUser: any } | null;
-  completeGoogleRoleSelection: (selectedRole: 'job_seeker' | 'employer') => Promise<{ success: boolean; user?: User; error?: string }>;
+  completeGoogleRoleSelection: (selectedRole: 'job_seeker' | 'employer') => Promise<{ success: boolean; user?: User; seekerProfile?: JobSeekerProfile; employerProfile?: EmployerProfile; error?: string }>;
   cancelGoogleRoleSelection: () => Promise<void>;
 
   // Actions
@@ -531,8 +507,8 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   );
 
   const syncLocalDataToSupabase = useCallback(async (): Promise<LocalToSupabaseSyncResult> => {
-    const result = await syncAllLocalStorageToSupabase({
-      snapshot: {
+    const result = await executeManualSupabaseSync(
+      {
         users,
         employers,
         jobSeekers,
@@ -550,64 +526,19 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         bookmarks: chatSocial.bookmarkedJobIds,
         activeSeekerId: currentSeekerProfile?.id || null,
       },
-    });
+      showToast
+    );
 
     if (result.totalSynced > 0 || result.success) {
       setLastSupabaseSyncAt(result.syncedAt);
     }
 
-    if (!result.configured) {
-      showToast({
-        title: 'Supabase Not Configured',
-        message: 'Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file to enable cloud sync.',
-        type: 'alert',
-      });
-    } else if (!result.connected) {
-      showToast({
-        title: 'Supabase Connection Failed',
-        message: result.errors[0] || 'Could not reach your Supabase database. Check your internet connection and credentials.',
-        type: 'alert',
-      });
-    } else if (result.success) {
-      showToast({
-        title: 'Synced to Supabase',
-        message:
-          result.totalLocal === 0
-            ? 'No local records found to sync. Your database is up to date.'
-            : `Saved ${result.totalSynced} of ${result.totalLocal} local record(s) to Supabase.`,
-        type: 'success',
-      });
-    } else {
-      const hint = result.requiresAuthHint
-        ? ' Sign in with your Supabase Auth account to sync protected tables.'
-        : result.requiresMigrationHint
-        ? ' Run the latest SQL migration in Supabase SQL Editor to sync newly added fields.'
-        : '';
-      showToast({
-        title: result.totalSynced > 0 ? 'Partial Sync Completed' : 'Sync Needs Attention',
-        message: `Saved ${result.totalSynced}/${result.totalLocal} record(s).${hint}`,
-        type: 'alert',
-      });
-    }
-
     return result;
   }, [
-    users,
-    employers,
-    jobSeekers,
-    jobs.jobPosts,
-    jobs.applications,
-    jobs.candidateMatches,
-    jobs.invitations,
-    jobs.interviews,
-    jobs.jobSubscriptions,
-    pesoLra.localRecruitmentActivities,
-    pesoLra.referralSlips,
-    notifications,
-    auditLogs,
-    announcements,
-    chatSocial.bookmarkedJobIds,
-    currentSeekerProfile?.id,
+    users, employers, jobSeekers, jobs.jobPosts, jobs.applications,
+    jobs.candidateMatches, jobs.invitations, jobs.interviews, jobs.jobSubscriptions,
+    pesoLra.localRecruitmentActivities, pesoLra.referralSlips, notifications,
+    auditLogs, announcements, chatSocial.bookmarkedJobIds, currentSeekerProfile?.id,
     showToast,
   ]);
 
@@ -631,100 +562,47 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return (
     <AppCoreContext.Provider
       value={{
-        currentUser,
-        currentEmployerProfile,
-        currentSeekerProfile,
-        users,
-        employers,
-        jobSeekers,
-        jobPosts: jobs.jobPosts,
-        applications: jobs.applications,
-        interviews: jobs.interviews,
-        notifications,
-        auditLogs,
-        announcements,
+        currentUser, currentEmployerProfile, currentSeekerProfile,
+        users, employers, jobSeekers,
+        jobPosts: jobs.jobPosts, applications: jobs.applications, interviews: jobs.interviews,
+        notifications, auditLogs, announcements,
         jobSubscriptions: jobs.jobSubscriptions,
         referralSlips: pesoLra.referralSlips,
         localRecruitmentActivities: pesoLra.localRecruitmentActivities,
         candidateMatches: jobs.candidateMatches,
-        activeToast,
-        isSupabaseConnected,
-        isSyncing,
-        lastSupabaseSyncAt,
-        syncLocalDataToSupabase,
-        isPasswordRecovery,
-        passwordRecoveryEmail,
-        clearPasswordRecovery,
-        pendingGoogleUser,
-        completeGoogleRoleSelection,
-        cancelGoogleRoleSelection,
+        activeToast, showToast, dismissToast,
+        isSupabaseConnected, isSyncing, lastSupabaseSyncAt, syncLocalDataToSupabase,
+        isPasswordRecovery, passwordRecoveryEmail, clearPasswordRecovery,
+        pendingGoogleUser, completeGoogleRoleSelection, cancelGoogleRoleSelection,
         getMatch: jobs.getMatch,
-        switchUserRole,
-        loginAs,
-        continueWithGoogle,
-        logout,
-        sendOtp,
-        verifyOtp,
-        requestPasswordReset,
-        recoverPassword,
+        switchUserRole, loginAs, continueWithGoogle, logout,
+        sendOtp, verifyOtp, requestPasswordReset, recoverPassword,
         verifyEmployer,
-        createJobPost: jobs.createJobPost,
-        reviewJobVacancy: jobs.reviewJobVacancy,
-        updateJobVacancyStatus: jobs.updateJobVacancyStatus,
-        updateJobPost: jobs.updateJobPost,
-        deleteJobPost: jobs.deleteJobPost,
-        applyForJob: jobs.applyForJob,
-        updateApplicationStatus: jobs.updateApplicationStatus,
-        markApplicationReceived: jobs.markApplicationReceived,
-        upsertCandidateApplicationStatus: jobs.upsertCandidateApplicationStatus,
-        submitApplicationFeedback: jobs.submitApplicationFeedback,
-        scheduleInterview: jobs.scheduleInterview,
-        rescheduleInterview: jobs.rescheduleInterview,
-        cancelInterview: jobs.cancelInterview,
-        respondToInterview: jobs.respondToInterview,
-        updateJobSeekerProfile,
-        saveAssessmentResult,
-        updateEmployerProfile,
-        issueReferralSlip: pesoLra.issueReferralSlip,
-        updateReferralSlipStatus: pesoLra.updateReferralSlipStatus,
-        encodeWalkInJobSeeker,
-        assessJobSeekerWalkIn: pesoLra.assessJobSeekerWalkIn,
-        createLraEvent: pesoLra.createLraEvent,
-        updateLraEvent: pesoLra.updateLraEvent,
-        logHotsApplicant: pesoLra.logHotsApplicant,
-        nominateCandidateToLra: pesoLra.nominateCandidateToLra,
-        removeCandidateFromLra: pesoLra.removeCandidateFromLra,
-        updateLraCandidateStatus: pesoLra.updateLraCandidateStatus,
-        addNotification,
-        markNotificationRead,
-        markAllNotificationsRead,
-        deleteNotification,
-        clearAllNotifications,
-        registerUser,
-        resetToDemoData,
-        addJobSubscription: jobs.addJobSubscription,
-        updateJobSubscription: jobs.updateJobSubscription,
-        deleteJobSubscription: jobs.deleteJobSubscription,
-        showToast,
-        dismissToast,
-        simulateJobMatch: jobs.simulateJobMatch,
-        bookmarkedJobIds: chatSocial.bookmarkedJobIds,
-        toggleBookmarkJob: chatSocial.toggleBookmarkJob,
-        isJobBookmarked: chatSocial.isJobBookmarked,
-        conversations: chatSocial.conversations,
-        chatMessages: chatSocial.chatMessages,
-        sendChatMessage: chatSocial.sendChatMessage,
-        markConversationRead: chatSocial.markConversationRead,
-        companyReviews: chatSocial.companyReviews,
-        addCompanyReview: chatSocial.addCompanyReview,
+        createJobPost: jobs.createJobPost, reviewJobVacancy: jobs.reviewJobVacancy,
+        updateJobVacancyStatus: jobs.updateJobVacancyStatus, updateJobPost: jobs.updateJobPost, deleteJobPost: jobs.deleteJobPost,
+        applyForJob: jobs.applyForJob, updateApplicationStatus: jobs.updateApplicationStatus,
+        markApplicationReceived: jobs.markApplicationReceived, upsertCandidateApplicationStatus: jobs.upsertCandidateApplicationStatus,
+        submitApplicationFeedback: jobs.submitApplicationFeedback, withdrawApplication: jobs.withdrawApplication,
+        scheduleInterview: jobs.scheduleInterview, rescheduleInterview: jobs.rescheduleInterview,
+        cancelInterview: jobs.cancelInterview, respondToInterview: jobs.respondToInterview,
+        updateJobSeekerProfile, saveAssessmentResult, updateEmployerProfile,
+        updateJobSeekingStatus, updateNotificationPreferences,
+        issueReferralSlip: pesoLra.issueReferralSlip, updateReferralSlipStatus: pesoLra.updateReferralSlipStatus,
+        encodeWalkInJobSeeker, assessJobSeekerWalkIn: pesoLra.assessJobSeekerWalkIn,
+        createLraEvent: pesoLra.createLraEvent, updateLraEvent: pesoLra.updateLraEvent,
+        logHotsApplicant: pesoLra.logHotsApplicant, nominateCandidateToLra: pesoLra.nominateCandidateToLra,
+        removeCandidateFromLra: pesoLra.removeCandidateFromLra, updateLraCandidateStatus: pesoLra.updateLraCandidateStatus,
+        addNotification, markNotificationRead, markAllNotificationsRead, deleteNotification, clearAllNotifications,
+        registerUser, resetToDemoData,
+        addJobSubscription: jobs.addJobSubscription, updateJobSubscription: jobs.updateJobSubscription,
+        deleteJobSubscription: jobs.deleteJobSubscription, simulateJobMatch: jobs.simulateJobMatch,
+        bookmarkedJobIds: chatSocial.bookmarkedJobIds, toggleBookmarkJob: chatSocial.toggleBookmarkJob, isJobBookmarked: chatSocial.isJobBookmarked,
+        conversations: chatSocial.conversations, chatMessages: chatSocial.chatMessages,
+        sendChatMessage: chatSocial.sendChatMessage, markConversationRead: chatSocial.markConversationRead,
+        companyReviews: chatSocial.companyReviews, addCompanyReview: chatSocial.addCompanyReview,
         profileViews: chatSocial.profileViews,
-        withdrawApplication: jobs.withdrawApplication,
-        updateJobSeekingStatus,
-        updateNotificationPreferences,
-        invitations: jobs.invitations,
-        inviteCandidateToApply: jobs.inviteCandidateToApply,
-        respondToInvitation: jobs.respondToInvitation,
-        hasInvitedCandidate: jobs.hasInvitedCandidate,
+        invitations: jobs.invitations, inviteCandidateToApply: jobs.inviteCandidateToApply,
+        respondToInvitation: jobs.respondToInvitation, hasInvitedCandidate: jobs.hasInvitedCandidate,
       }}
     >
       {children}

@@ -254,7 +254,12 @@ async function runMilestone03Tests() {
     assert(createdApp.employerId === approvedJob.employerId, 'Created application references employer');
     assert(createdApp.coverNote === coverNote, 'Created application preserves coverNote');
     assert((createdApp.atsScore ?? 0) >= 50, `ATS evaluation computes valid score (${createdApp.atsScore}%)`);
-    assert(createdApp.statusHistory.length >= 2, 'Status history records submission and ATS screening');
+    assert(
+      createdApp.currentStatus === 'submitted' &&
+        createdApp.statusHistory.length >= 1 &&
+        createdApp.statusHistory[0].status === 'submitted',
+      'Status history records submission'
+    );
     assert(
       appApi().notifications.some(
         (n) => n.recipientId === puregoldEmployer.userId && n.title === 'New Job Application Received' && n.message.includes(approvedJob.title)
@@ -287,7 +292,7 @@ async function runMilestone03Tests() {
     assert(reviewedApp.statusHistory.some((h) => h.notes === reviewNote), 'Status history records review notes');
     assert(
       appApi().notifications.some(
-        (n) => n.recipientId === juanSeeker.userId && n.title === 'Application Status: UNDER REVIEW'
+        (n) => n.recipientId === juanSeeker.userId && n.title === 'Application Status: Application Received'
       ),
       'Seeker receives under_review status notification'
     );
@@ -306,7 +311,7 @@ async function runMilestone03Tests() {
     assert(Boolean(hiredSeeker.hiredAt), 'Hiring records hiredAt timestamp');
     assert(
       appApi().notifications.some(
-        (n) => n.recipientId === juanSeeker.userId && n.title.includes('Congratulations! You are HIRED')
+        (n) => n.recipientId === juanSeeker.userId && n.title.includes('Congratulations — Hired by')
       ),
       'Seeker receives celebratory hired notification'
     );
@@ -316,6 +321,7 @@ async function runMilestone03Tests() {
     // ---------------------------------------------------------------------------
     console.log('\n[Suite 5] Real AppContext Interview Scheduling & Response Synchronization');
 
+    const beforeScheduleNotifs = appApi().notifications.length;
     let scheduleRes!: ReturnType<AppApi['scheduleInterview']>;
     await mounted.act(async () => {
       scheduleRes = appApi().scheduleInterview({
@@ -338,14 +344,15 @@ async function runMilestone03Tests() {
     const createdInterview = scheduleRes.interview!;
     assert(createdInterview.status === 'scheduled', 'Scheduled interview starts with "scheduled" status');
     assert(
-      appApi().applications.find((a) => a.id === createdApp.id)?.currentStatus === 'interview_scheduled',
-      'scheduleInterview updates linked application status to "interview_scheduled"'
+      appApi().applications.find((a) => a.id === createdApp.id)?.currentStatus === 'for_interview',
+      'scheduleInterview updates linked application status to "for_interview"'
     );
     assert(
-      appApi().notifications.some(
-        (n) => n.recipientId === juanSeeker.userId && n.title.includes('Interview Scheduled')
-      ),
-      'Seeker receives interview invitation notification'
+      appApi().notifications.length === beforeScheduleNotifs + 1 &&
+        appApi().notifications.some(
+          (n) => n.recipientId === juanSeeker.userId && n.title.includes('Interview Scheduled')
+        ),
+      'scheduleInterview sends single interview invitation notification without duplicates'
     );
 
     let conflictRes!: ReturnType<AppApi['scheduleInterview']>;
@@ -367,9 +374,28 @@ async function runMilestone03Tests() {
     });
     assert(conflictRes.success === false && conflictRes.message.includes('Conflict detected'), 'scheduleInterview rejects double-booked seeker time slot');
 
+    const beforeRescheduleNotifs = appApi().notifications.length;
+    let rescheduleRes!: ReturnType<AppApi['rescheduleInterview']>;
+    await mounted.act(async () => {
+      rescheduleRes = appApi().rescheduleInterview(createdInterview.id, {
+        date: '2026-11-29',
+        time: '02:00 PM',
+        instructions: 'Rescheduled afternoon slot',
+      });
+    });
+    assert(
+      rescheduleRes.success === true &&
+        appApi().notifications.length === beforeRescheduleNotifs + 1 &&
+        appApi().notifications.some(
+          (n) => n.recipientId === juanSeeker.userId && n.title.includes('Interview Rescheduled')
+        ),
+      'rescheduleInterview sends single reschedule notification without duplicates'
+    );
+
     await mounted.act(async () => {
       await appApi().loginAs(juanSeeker.email, 'password123');
     });
+    const beforeAcceptNotifs = appApi().notifications.length;
     await mounted.act(async () => {
       appApi().respondToInterview(createdInterview.id, 'accepted', 'Confirmed availability.');
     });
@@ -377,10 +403,23 @@ async function runMilestone03Tests() {
     const acceptedInterview = appApi().interviews.find((i) => i.id === createdInterview.id)!;
     assert(acceptedInterview.status === 'accepted', 'respondToInterview transitions interview to "accepted"');
     assert(
-      appApi().notifications.some(
-        (n) => n.recipientId === puregoldEmployer.userId && n.title === 'Interview ACCEPTED'
-      ),
-      'respondToInterview notifies employer userId of acceptance'
+      appApi().notifications.length === beforeAcceptNotifs + 1 &&
+        appApi().notifications.some(
+          (n) => n.recipientId === puregoldEmployer.userId && n.title === 'Interview ACCEPTED'
+        ),
+      'respondToInterview("accepted") sends single employer notification without duplicates'
+    );
+
+    const beforeSeekerReschedNotifs = appApi().notifications.length;
+    await mounted.act(async () => {
+      appApi().respondToInterview(createdInterview.id, 'reschedule_requested', 'Need afternoon slot.');
+    });
+    assert(
+      appApi().notifications.length === beforeSeekerReschedNotifs + 1 &&
+        appApi().notifications.some(
+          (n) => n.recipientId === puregoldEmployer.userId && n.title === 'Interview RESCHEDULE REQUESTED'
+        ),
+      'respondToInterview("reschedule_requested") sends single employer notification without duplicates'
     );
 
     // ---------------------------------------------------------------------------

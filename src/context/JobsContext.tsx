@@ -47,6 +47,7 @@ export interface UpdateApplicationStatusOptions {
   interviewDetails?: ApplicationInterviewDetails;
   offerDetails?: ApplicationOfferDetails;
   skipCalendarSync?: boolean;
+  skipNotification?: boolean;
 }
 
 export interface JobsContextType {
@@ -989,90 +990,92 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setApplications(prev => prev.map(a => (a.id === applicationId ? updatedApp : a)));
     saveDocument(COLLECTIONS.APPLICATIONS, updatedApp);
 
-    const statusMeta = getStatusDisplayMeta(status);
     const isSeekerInitiated =
       actorRole === 'job_seeker' ||
       ['interview_confirmed', 'reschedule_requested', 'offer_accepted', 'offer_declined', 'withdrawn'].includes(status);
 
-    if (isSeekerInitiated) {
-      // Notify Employer
-      const employerRecipientId = employer?.userId || app.employerId;
-      if (employerRecipientId) {
-        const applicantLabel = (app.applicantName || (seeker ? `${seeker.firstName} ${seeker.lastName}` : 'Applicant')).trim();
-        const empNotif: NotificationItem = {
-          id: `notif-${crypto.randomUUID()}`,
-          recipientId: employerRecipientId,
-          recipientRole: 'employer',
-          title: `${statusMeta.employerListLabel}: ${applicantLabel}`,
-          message:
-            status === 'interview_confirmed'
-              ? `${applicantLabel} confirmed the interview schedule for "${job?.title || 'Position'}".`
-              : status === 'reschedule_requested'
-              ? `${applicantLabel} requested to reschedule the interview for "${job?.title || 'Position'}".${notes ? ` Note: ${notes}` : ''}`
-              : status === 'offer_accepted'
-              ? `${applicantLabel} accepted your job offer for "${job?.title || 'Position'}".`
-              : status === 'offer_declined'
-              ? `${applicantLabel} declined the job offer for "${job?.title || 'Position'}".`
-              : `${applicantLabel} updated application status for "${job?.title || 'Position'}" to ${statusMeta.label}.`,
-          type: status === 'offer_accepted' || status === 'interview_confirmed' ? 'success' : 'warning',
-          read: false,
-          createdAt: nowIso,
-          link: 'employer-applicants',
-        };
-        setNotifications(n => [empNotif, ...n]);
-        saveDocument(COLLECTIONS.NOTIFICATIONS, empNotif);
+    if (!options?.skipNotification) {
+      const statusMeta = getStatusDisplayMeta(status);
+      if (isSeekerInitiated) {
+        // Notify Employer
+        const employerRecipientId = employer?.userId || app.employerId;
+        if (employerRecipientId) {
+          const applicantLabel = (app.applicantName || (seeker ? `${seeker.firstName} ${seeker.lastName}` : 'Applicant')).trim();
+          const empNotif: NotificationItem = {
+            id: `notif-${crypto.randomUUID()}`,
+            recipientId: employerRecipientId,
+            recipientRole: 'employer',
+            title: `${statusMeta.employerListLabel}: ${applicantLabel}`,
+            message:
+              status === 'interview_confirmed'
+                ? `${applicantLabel} confirmed the interview schedule for "${job?.title || 'Position'}".`
+                : status === 'reschedule_requested'
+                ? `${applicantLabel} requested to reschedule the interview for "${job?.title || 'Position'}".${notes ? ` Note: ${notes}` : ''}`
+                : status === 'offer_accepted'
+                ? `${applicantLabel} accepted your job offer for "${job?.title || 'Position'}".`
+                : status === 'offer_declined'
+                ? `${applicantLabel} declined the job offer for "${job?.title || 'Position'}".`
+                : `${applicantLabel} updated application status for "${job?.title || 'Position'}" to ${statusMeta.label}.`,
+            type: status === 'offer_accepted' || status === 'interview_confirmed' ? 'success' : 'warning',
+            read: false,
+            createdAt: nowIso,
+            link: 'employer-applicants',
+          };
+          setNotifications(n => [empNotif, ...n]);
+          saveDocument(COLLECTIONS.NOTIFICATIONS, empNotif);
+        }
+      } else if (seeker) {
+        // Notify Job Seeker
+        const seekerUser = users.find(u => u.id === seeker.userId);
+        const recipientId = seekerUser?.id || seeker.userId;
+        if (recipientId) {
+          const notif: NotificationItem = {
+            id: `notif-${crypto.randomUUID()}`,
+            recipientId,
+            recipientRole: 'job_seeker',
+            title:
+              status === 'hired'
+                ? `Congratulations — Hired by ${job?.companyName || 'Employer'}`
+                : status === 'offer_sent'
+                ? `Job Offer Received: ${job?.title || 'Position'}`
+                : status === 'for_interview' || status === 'interview_scheduled'
+                ? `Interview Scheduled: ${job?.title || 'Position'}`
+                : `Application Status: ${statusMeta.label}`,
+            message:
+              status === 'hired'
+                ? `${job?.companyName || 'Your employer'} has finalized your hiring for "${job?.title || 'Position'}".`
+                : status === 'offer_sent'
+                ? `${job?.companyName || 'Employer'} sent you a job offer for "${job?.title || 'Position'}". Open Application Status to review and respond.`
+                : status === 'for_interview' || status === 'interview_scheduled'
+                ? `${job?.companyName || 'Employer'} scheduled an interview for "${job?.title || 'Position'}"${nextInterviewDetails?.date ? ` on ${nextInterviewDetails.date} at ${nextInterviewDetails.time}` : ''}. Open Application Status to confirm.`
+                : `Your application for "${job?.title || 'Position'}" at ${job?.companyName || 'Company'} is now: ${statusMeta.label}.`,
+            type:
+              status === 'hired'
+                ? 'success'
+                : status === 'for_interview' || status === 'interview_scheduled' || status === 'offer_sent'
+                ? 'action'
+                : 'info',
+            read: false,
+            createdAt: nowIso,
+            link: 'seeker-applications',
+          };
+          setNotifications(n => [notif, ...n]);
+          saveDocument(COLLECTIONS.NOTIFICATIONS, notif);
+        }
       }
-    } else if (seeker) {
-      // Notify Job Seeker
-      const seekerUser = users.find(u => u.id === seeker.userId);
-      const recipientId = seekerUser?.id || seeker.userId;
-      if (recipientId) {
-        const notif: NotificationItem = {
-          id: `notif-${crypto.randomUUID()}`,
-          recipientId,
-          recipientRole: 'job_seeker',
-          title:
-            status === 'hired'
-              ? `Congratulations — Hired by ${job?.companyName || 'Employer'}`
-              : status === 'offer_sent'
-              ? `Job Offer Received: ${job?.title || 'Position'}`
-              : status === 'for_interview' || status === 'interview_scheduled'
-              ? `Interview Scheduled: ${job?.title || 'Position'}`
-              : `Application Status: ${statusMeta.label}`,
-          message:
-            status === 'hired'
-              ? `${job?.companyName || 'Your employer'} has finalized your hiring for "${job?.title || 'Position'}".`
-              : status === 'offer_sent'
-              ? `${job?.companyName || 'Employer'} sent you a job offer for "${job?.title || 'Position'}". Open Application Status to review and respond.`
-              : status === 'for_interview' || status === 'interview_scheduled'
-              ? `${job?.companyName || 'Employer'} scheduled an interview for "${job?.title || 'Position'}"${nextInterviewDetails?.date ? ` on ${nextInterviewDetails.date} at ${nextInterviewDetails.time}` : ''}. Open Application Status to confirm.`
-              : `Your application for "${job?.title || 'Position'}" at ${job?.companyName || 'Company'} is now: ${statusMeta.label}.`,
-          type:
-            status === 'hired'
-              ? 'success'
-              : status === 'for_interview' || status === 'interview_scheduled' || status === 'offer_sent'
-              ? 'action'
-              : 'info',
-          read: false,
-          createdAt: nowIso,
-          link: 'seeker-applications',
-        };
-        setNotifications(n => [notif, ...n]);
-        saveDocument(COLLECTIONS.NOTIFICATIONS, notif);
-      }
+    }
 
-      if (status === 'hired') {
-        const updatedSeeker: JobSeekerProfile = {
-          ...seeker,
-          employmentStatus: 'hired',
-          currentEmployer: job?.companyName || 'Registered Employer',
-          hiredPosition: job?.title || 'Job Opening',
-          hiredAt: nowIso,
-          updatedAt: nowIso,
-        };
-        setJobSeekers(prev => prev.map(s => (s.id === seeker.id ? updatedSeeker : s)));
-        saveDocument(COLLECTIONS.JOB_SEEKERS, updatedSeeker);
-      }
+    if (!isSeekerInitiated && seeker && status === 'hired') {
+      const updatedSeeker: JobSeekerProfile = {
+        ...seeker,
+        employmentStatus: 'hired',
+        currentEmployer: job?.companyName || 'Registered Employer',
+        hiredPosition: job?.title || 'Job Opening',
+        hiredAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setJobSeekers(prev => prev.map(s => (s.id === seeker.id ? updatedSeeker : s)));
+      saveDocument(COLLECTIONS.JOB_SEEKERS, updatedSeeker);
     }
 
     logAudit('APPLICATION_STATUS_UPDATED', 'Application', applicationId, `Status changed to ${status} by ${actorName}`);
@@ -1280,6 +1283,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       `Interview scheduled for ${interviewData.date} at ${interviewData.time}`,
       {
         skipCalendarSync: true,
+        skipNotification: true,
         interviewDetails: {
           mode: normalizedFormat === 'face_to_face' || normalizedFormat === 'in_person' ? 'On-site' : 'Online',
           date: interviewData.date,
@@ -1377,6 +1381,7 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         `Interview rescheduled to ${updates.date} at ${updates.time}`,
         {
           skipCalendarSync: true,
+          skipNotification: true,
           interviewDetails: {
             mode: nextFormat === 'face_to_face' || nextFormat === 'in_person' ? 'On-site' : 'Online',
             date: updates.date,
@@ -1494,14 +1499,14 @@ export const JobsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           interview.applicationId,
           'interview_confirmed',
           notes || 'Applicant confirmed the interview schedule.',
-          { skipCalendarSync: true }
+          { skipCalendarSync: true, skipNotification: true }
         );
       } else if (status === 'reschedule_requested') {
         updateApplicationStatus(
           interview.applicationId,
           'reschedule_requested',
           notes || 'Applicant requested to reschedule the interview.',
-          { skipCalendarSync: true }
+          { skipCalendarSync: true, skipNotification: true }
         );
       }
     }

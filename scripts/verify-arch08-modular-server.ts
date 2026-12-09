@@ -291,6 +291,50 @@ async function runVerification() {
       assert(errorRes.status === 200, 'corrupt input returns status 200 with safe fallback');
       const errorData = await errorRes.json();
       assert(errorData.success === true, 'corrupt input safely handled without server crash');
+
+      // 5. Test POST /api/ats-check auth, empty validation, and valid resume analysis (Finding #12)
+      const unauthAtsRes = await fetch(`${baseUrl}/api/ats-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: 'resume.txt', fileContent: 'Sample resume' }),
+      });
+      assert(unauthAtsRes.status === 401, 'unauthenticated POST /api/ats-check returns status 401');
+
+      const badTokenAtsRes = await fetch(`${baseUrl}/api/ats-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer wrong-token' },
+        body: JSON.stringify({ fileName: 'resume.txt', fileContent: 'Sample resume' }),
+      });
+      assert(badTokenAtsRes.status === 401, 'invalid Bearer token on POST /api/ats-check returns status 401');
+
+      const emptyAtsRes = await fetch(`${baseUrl}/api/ats-check`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({}),
+      });
+      assert(emptyAtsRes.status === 400, 'empty POST /api/ats-check returns status 400');
+      const emptyAtsData = await emptyAtsRes.json();
+      assert(emptyAtsData.success === false, 'empty POST /api/ats-check sets success to false');
+
+      const validAtsRes = await fetch(`${baseUrl}/api/ats-check`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          fileName: 'Juan_Resume.txt',
+          fileContent:
+            'Juan Dela Cruz\nEmail: juan@example.com\nPhone: 09171234567\nRoxas, Oriental Mindoro\nBS Information Technology\nSkills: React, TypeScript, SQL',
+          targetRole: 'Software Developer',
+        }),
+      });
+      assert(validAtsRes.status === 200, 'valid POST /api/ats-check returns status 200');
+      const validAtsData = await validAtsRes.json();
+      assert(
+        validAtsData.success === true &&
+          typeof validAtsData.atsResult?.score === 'number' &&
+          validAtsData.atsResult.score >= 0 &&
+          validAtsData.atsResult.score <= 100,
+        'valid POST /api/ats-check returns structured atsResult score in 0..100'
+      );
     } finally {
       serverInstance.closeAllConnections?.();
       await new Promise<void>((resolve) => serverInstance.close(() => resolve()));
