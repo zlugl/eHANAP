@@ -1340,13 +1340,13 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                   setFilterJobType('all');
                   setIsFilterModalOpen(false);
                 }}
-                className="btn btn--quiet w-1/2 py-2.5 text-xs font-medium rounded-xl border border-[var(--color-rule)] cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+                className="btn btn--quiet flex-1 py-2.5 text-xs font-medium rounded-xl border border-[var(--color-rule)] cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               >
                 Reset All
               </button>
               <button
                 onClick={() => setIsFilterModalOpen(false)}
-                className="btn btn--primary w-1/2 py-2.5 text-xs font-bold rounded-xl cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+                className="btn btn--primary flex-1 py-2.5 text-xs font-bold rounded-xl cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               >
                 Apply Filters
               </button>

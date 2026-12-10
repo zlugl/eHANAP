@@ -386,7 +386,7 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
         </div>
 
         {/* Stepper Indicator */}
-        <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
           {[
             { step: 1, title: 'Company Info', desc: 'Name & Industry' },
             { step: 2, title: 'Contacts & Location', desc: 'Mindoro Address' },
@@ -948,13 +948,13 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
         )}
 
         {/* Wizard Navigation Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-slate-100">
           <div>
             {currentStep > 1 && (
               <button
                 type="button"
                 onClick={handlePreviousStep}
-                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back</span>
@@ -962,13 +962,13 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:ml-auto">
             {/* Step 3 Optional "Skip for now / Continue later" button — shown ONLY when no documents have been uploaded yet */}
             {currentStep === 3 && !hasRequiredDocumentsUploaded && (
               <button
                 type="button"
                 onClick={handleSkipDocumentUploadForNow}
-                className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                className="w-full sm:w-auto justify-center text-center px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs rounded-xl transition-colors cursor-pointer"
               >
                 Skip for now / Continue later
               </button>
@@ -978,7 +978,7 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
               <button
                 type="button"
                 onClick={handleNextStep}
-                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto justify-center text-center px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <span>Save &amp; Continue</span>
                 <ArrowRight className="w-4 h-4" />
@@ -987,7 +987,7 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
               <button
                 type="button"
                 onClick={handleFinalSubmit}
-                className="px-7 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors flex items-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto justify-center text-center px-5 sm:px-7 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Submit for PESO/LGU Verification</span>

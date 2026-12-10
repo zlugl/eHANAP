@@ -557,11 +557,11 @@ function AppContent() {
                 : `This page is reserved for authorized accounts. You are currently logged in as a ${currentUser.role.replace(/_/g, ' ')}.`
               }
             </p>
-            <div className="flex items-center justify-center gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => handleNavigate('landing')}
-                className="btn btn--quiet text-xs"
+                className="btn btn--quiet w-full sm:w-auto text-xs"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 <span>Return to home page</span>
@@ -570,7 +570,7 @@ function AppContent() {
                 <button
                   type="button"
                   onClick={() => handleOpenAuth('login')}
-                  className="btn btn--primary text-xs"
+                  className="btn btn--primary w-full sm:w-auto text-xs"
                 >
                   <LogIn className="w-4 h-4" aria-hidden="true" />
                   <span>Sign in now</span>

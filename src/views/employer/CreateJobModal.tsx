@@ -3784,7 +3784,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             Cancel
           </button>
 
-          <div className="flex items-center gap-2.5 ml-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
             <button
               type="button"
               onClick={() => handleSwitchView(viewMode === 'preview' ? 'form' : 'preview')}

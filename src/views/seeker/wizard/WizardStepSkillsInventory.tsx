@@ -139,8 +139,8 @@ export const WizardStepSkillsInventory: React.FC<WizardStepSkillsInventoryProps>
           const list = skillsByCategory[cat.key];
           return (
             <div key={cat.key} className="bg-[var(--color-paper-warm)] p-3.5 rounded-xl border border-[var(--color-rule)]">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs font-bold text-[var(--color-ink)]">{cat.title}</span>
                   <span className="text-[10px] font-medium text-[var(--color-ink-muted)] bg-[var(--color-paper)] px-1.5 py-0.5 rounded border border-[var(--color-rule)]">Optional</span>
                 </div>
@@ -171,12 +171,12 @@ export const WizardStepSkillsInventory: React.FC<WizardStepSkillsInventoryProps>
                   onChange={e => setInputs(prev => ({ ...prev, [cat.key]: e.target.value.toUpperCase() }))}
                   onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleSubmitSkill(cat.key))}
                   placeholder={cat.placeholder}
-                  className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] uppercase focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)] focus:border-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] transition-colors"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] uppercase focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)] focus:border-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => handleSubmitSkill(cat.key)}
-                  className="btn btn--quiet px-3 py-1 text-xs font-semibold rounded-lg border border-[var(--color-rule)] transition-colors cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+                  className="btn btn--quiet shrink-0 px-3 py-1 text-xs font-semibold rounded-lg border border-[var(--color-rule)] transition-colors cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
                 >
                   Add
                 </button>
@@ -187,11 +187,11 @@ export const WizardStepSkillsInventory: React.FC<WizardStepSkillsInventoryProps>
       </div>
 
       {/* Navigation Controls for Step 3 */}
-      <div className="flex items-center justify-between pt-6 border-t border-[var(--color-rule)]">
+      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-[var(--color-rule)]">
         <button
           type="button"
           onClick={onBack}
-          className="btn btn--quiet px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--quiet w-full sm:w-auto justify-center px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Review & Edit</span>
@@ -200,7 +200,7 @@ export const WizardStepSkillsInventory: React.FC<WizardStepSkillsInventoryProps>
         <button
           type="button"
           onClick={onNext}
-          className="btn btn--primary px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--primary w-full sm:w-auto justify-center px-4 sm:px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <span>Proceed to Job Preferences</span>
           <ChevronRight className="w-4 h-4" aria-hidden="true" />

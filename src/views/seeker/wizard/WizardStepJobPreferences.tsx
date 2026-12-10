@@ -181,11 +181,11 @@ export const WizardStepJobPreferences: React.FC<WizardStepJobPreferencesProps> =
       </div>
 
       {/* Navigation Controls */}
-      <div className="flex items-center justify-between pt-6 border-t border-[var(--color-rule)]">
+      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-[var(--color-rule)]">
         <button
           type="button"
           onClick={onBack}
-          className="btn btn--quiet px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--quiet w-full sm:w-auto justify-center px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Skills</span>
@@ -194,7 +194,7 @@ export const WizardStepJobPreferences: React.FC<WizardStepJobPreferencesProps> =
         <button
           type="button"
           onClick={onNext}
-          className="btn btn--primary px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--primary w-full sm:w-auto justify-center px-4 sm:px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <span>Proceed to Profile Validation</span>
           <ChevronRight className="w-4 h-4" aria-hidden="true" />

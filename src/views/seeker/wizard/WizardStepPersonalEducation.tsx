@@ -473,7 +473,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
       {/* Section 3: Work Experience & Professional Summary (Auto-Filled from Resume) */}
       {(setProfessionalSummary || setWorkExperience) && (
         <div className="space-y-4 pt-4 border-t border-[var(--color-rule)]">
-          <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--color-rule)] pb-2">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-ink)] font-display">
               <Briefcase className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
               <span>Work Experience & Professional Summary</span>
@@ -515,7 +515,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
                           setWorkExperience(prev => prev.map((item, i) => i === idx ? { ...item, position: val } : item));
                         }}
                         placeholder="POSITION / JOB TITLE"
-                        className="font-bold text-[var(--color-ink)] uppercase bg-[var(--color-paper)] px-2.5 py-1 rounded-lg border border-[var(--color-rule)]"
+                        className="w-full sm:w-auto min-w-0 font-bold text-[var(--color-ink)] uppercase bg-[var(--color-paper)] px-2.5 py-1 rounded-lg border border-[var(--color-rule)]"
                       />
                       <span className="text-[var(--color-ink-muted)]">at</span>
                       <input
@@ -526,7 +526,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
                           setWorkExperience(prev => prev.map((item, i) => i === idx ? { ...item, company: val } : item));
                         }}
                         placeholder="COMPANY / ESTABLISHMENT"
-                        className="font-semibold text-[var(--color-ink)] uppercase bg-[var(--color-paper)] px-2.5 py-1 rounded-lg border border-[var(--color-rule)]"
+                        className="w-full sm:w-auto min-w-0 font-semibold text-[var(--color-ink)] uppercase bg-[var(--color-paper)] px-2.5 py-1 rounded-lg border border-[var(--color-rule)]"
                       />
                       <div className="flex items-center gap-1">
                         <input
@@ -625,11 +625,11 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
       )}
 
       {/* Navigation Controls for Step 2 */}
-      <div className="flex items-center justify-between pt-6 border-t border-[var(--color-rule)]">
+      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-[var(--color-rule)]">
         <button
           type="button"
           onClick={onBack}
-          className="btn btn--quiet px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--quiet w-full sm:w-auto justify-center px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Resume Upload</span>
@@ -638,7 +638,7 @@ export const WizardStepPersonalEducation: React.FC<WizardStepPersonalEducationPr
         <button
           type="button"
           onClick={onNext}
-          className="btn btn--primary px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--primary w-full sm:w-auto justify-center px-4 sm:px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <span>Proceed to Skills Inventory</span>
           <ChevronRight className="w-4 h-4" aria-hidden="true" />

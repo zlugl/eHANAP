@@ -143,7 +143,7 @@ export const WizardStepResumeUpload: React.FC<WizardStepResumeUploadProps> = ({
         </div>
 
         {/* Manual entry alternative */}
-        <div className="pt-4 flex items-center justify-center gap-2">
+        <div className="pt-4 flex flex-wrap items-center justify-center gap-2 text-center">
           <span className="text-xs text-[var(--color-ink-muted)]">Don’t have a resume right now?</span>
           <button
             type="button"

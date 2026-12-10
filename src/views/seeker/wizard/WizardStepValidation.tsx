@@ -118,7 +118,7 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
             key={item.id}
             className="flex items-start justify-between gap-3 p-3 bg-[var(--color-paper)] rounded-xl border border-[var(--color-rule)]"
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
               <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                 item.id === 'skills' && totalEnteredSkills === 0
                   ? 'bg-[var(--color-paper-warm)] text-[var(--color-ink-muted)]'
@@ -128,7 +128,7 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
               }`}>
                 {item.valid ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />}
               </div>
-              <div>
+              <div className="min-w-0 break-words">
                 <div className="text-xs font-bold text-[var(--color-ink)]">{item.title}</div>
                 <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">{item.detail}</div>
               </div>
@@ -164,11 +164,11 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
       )}
 
       {/* Navigation Controls */}
-      <div className="flex items-center justify-between pt-6 border-t border-[var(--color-rule)]">
+      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-6 border-t border-[var(--color-rule)]">
         <button
           type="button"
           onClick={onBack}
-          className="btn btn--quiet px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--quiet w-full sm:w-auto justify-center px-4 py-2 text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Preferences</span>
@@ -178,9 +178,9 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
           type="button"
           disabled={!isProfileValid}
           onClick={onComplete}
-          className="btn btn--primary px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+          className="btn btn--primary w-full sm:w-auto justify-center px-4 sm:px-6 py-2.5 text-xs font-bold rounded-xl transition-colors shadow-xs flex items-center gap-2 cursor-pointer active:opacity-85 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
         >
-          <Sparkles className="w-4 h-4 fill-current" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" />
           <span>Complete Profile Setup & View Matching Jobs</span>
         </button>
       </div>
