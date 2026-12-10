@@ -430,7 +430,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
           </div>
 
           {/* Data Table */}
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Skills demand and supply gap table" className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px] tracking-wider">
@@ -784,7 +784,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Registered job seekers table" className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
@@ -836,7 +836,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Employer accreditation registry table" className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
@@ -930,7 +930,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
           {/* Referral Slips & Placements Table */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Official Endorsement & Placement Log</h3>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label="Official endorsement and placement log table" className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
@@ -1074,7 +1074,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label="20-Barangay labor ledger table" className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
@@ -1123,7 +1123,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Job vacancy database table" className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
@@ -1161,7 +1161,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
       {/* Printable PDF Preview Modal */}
       {isPrintModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90dvh]">
             
             {/* Modal Header */}
             <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
@@ -1224,7 +1224,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
                 <h3 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
                   1. Priority Skills Demand Summary
                 </h3>
-                <div className="overflow-x-auto">
+                <div tabIndex={0} role="region" aria-label="Priority skills demand summary table" className="overflow-x-auto">
                   <table className="w-full text-left text-xs border border-slate-200">
                     <thead className="bg-slate-100 font-bold">
                       <tr>

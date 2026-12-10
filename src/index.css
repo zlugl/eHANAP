@@ -8,6 +8,7 @@
 @import "./base.css" layer(base);
 
 /* Furrow Theme Elements & Controls */
+@layer components {
 .btn {
   display: inline-flex;
   align-items: center;
@@ -170,6 +171,7 @@
 }
 .table-clean tr:hover td {
   background: var(--color-paper-3);
+}
 }
 
 /* Universal Focus Visible */

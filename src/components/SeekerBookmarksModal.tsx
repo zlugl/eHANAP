@@ -48,7 +48,7 @@ export const SeekerBookmarksModal: React.FC<SeekerBookmarksModalProps> = ({
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[85vh]"
+          className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[88dvh]"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">

@@ -215,7 +215,7 @@ export const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto font-sans">
-      <div className="bg-white w-full max-w-xl rounded-3xl shadow-xl border border-slate-200 overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200 my-auto flex flex-col max-h-[94vh] sm:max-h-[90vh]">
+      <div className="bg-white w-full max-w-xl rounded-3xl shadow-xl border border-slate-200 overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200 my-auto flex flex-col max-h-[94dvh] sm:max-h-[90dvh]">
         
         {/* Header */}
         <div className="p-4 sm:p-6 bg-slate-900 text-white flex items-center justify-between shrink-0">

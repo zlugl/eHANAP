@@ -2,15 +2,15 @@
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5625rem;
-  --text-2xl: 1.953rem;
-  --text-3xl: 2.441rem;
-  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem);
-  --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
-  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem);
-  --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
-  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --text-lg: clamp(1.0625rem, 0.35vw + 0.95rem, 1.25rem);
+  --text-xl: clamp(1.25rem, 0.7vw + 1rem, 1.5625rem);
+  --text-2xl: clamp(1.45rem, 1.1vw + 1.08rem, 1.953rem);
+  --text-3xl: clamp(1.75rem, 1.6vw + 1.18rem, 2.441rem);
+  --text-display-s: clamp(1.85rem, 3.2vw + 0.85rem, 3.75rem);
+  --text-display: clamp(2.125rem, 4.2vw + 0.95rem, 4.75rem);
+  --text-section: clamp(1.625rem, 2.4vw + 0.95rem, 3.25rem);
+  --text-title: clamp(1.125rem, 0.75vw + 0.875rem, 1.625rem);
+  --text-lead: clamp(1rem, 0.45vw + 0.875rem, 1.375rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -115,6 +115,15 @@
   --z-tooltip: 600;
   --rule-hair: 1px;
   --display-weight: 600;
+  --color-paper-warm: var(--color-paper-3);
+  --color-ink-muted: var(--color-muted);
+  --color-paper-contrast: var(--color-sheet);
+  --target-size: 24px;
+}
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
@@ -141,6 +150,9 @@ html.dark {
   --color-green-soft: #0F2921;
   --color-error: #F87171;
   --color-success: #34D399;
+  --color-paper-warm: var(--color-paper-3);
+  --color-ink-muted: var(--color-muted);
+  --color-paper-contrast: var(--color-sheet);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 14px 28px -16px rgba(0, 0, 0, 0.7);
   --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 44px -20px rgba(0, 0, 0, 0.85);
 

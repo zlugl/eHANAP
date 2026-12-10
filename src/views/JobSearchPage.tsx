@@ -428,33 +428,33 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-dvh bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
 
       {/* ======================================================== */}
       {/* 1. TOP HERO BANNER & SEARCH CAPSULE                      */}
       {/* ======================================================== */}
-      <section className="bg-slate-900 text-white pt-10 sm:pt-14 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
-        <div className="max-w-5xl mx-auto space-y-6">
+      <section className="bg-slate-900 text-white pt-6 sm:pt-14 pb-8 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+        <div className="max-w-5xl mx-auto space-y-4 sm:space-y-6">
           
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
             <div>
-              <div className="flex items-center gap-2 mb-2">
+              <div className="flex flex-wrap items-center gap-2 mb-1.5 sm:mb-2">
                 <span className="text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2.5 py-0.5 rounded-full">
                   PESO Roxas Verified Vacancies
                 </span>
-                <span className="text-[10px] text-slate-400 font-semibold">Oriental Mindoro</span>
+                <span className="text-[11px] text-slate-300 font-semibold">Oriental Mindoro</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
                 Find Local Opportunities
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-2 max-w-xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-300 mt-1.5 sm:mt-2 max-w-xl leading-relaxed">
                 Accredited employment vacancies across the Municipality of Roxas with explainable Decision Tree qualification matching.
               </p>
             </div>
 
             <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
-              <div className="p-3.5 bg-white/10 rounded-2xl border border-white/10 text-center">
-                <p className="text-2xl font-black text-emerald-400 tabular-nums">
+              <div className="px-3.5 py-2 sm:p-3.5 bg-white/10 rounded-xl sm:rounded-2xl border border-white/10 inline-flex sm:block items-center gap-2.5 text-center">
+                <p className="text-lg sm:text-2xl font-black text-emerald-400 tabular-nums">
                   {jobPosts.filter(j => isJobVisibleToSeekers(j, employers)).length}
                 </p>
                 <p className="text-[11px] text-slate-300 font-medium">Active Vacancies</p>
@@ -463,11 +463,11 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
           </div>
 
           {/* Search Bar Capsule Card */}
-          <div className="pt-2">
-            <div className="bg-white rounded-2xl sm:rounded-full p-2.5 sm:p-2 shadow-xl shadow-slate-950/20 border border-slate-200/90 flex flex-col sm:flex-row items-center gap-2 sm:gap-0 transition-all">
+          <div className="pt-1 sm:pt-2">
+            <div className="bg-white rounded-2xl sm:rounded-full p-2 sm:p-2 shadow-xl shadow-slate-950/20 border border-slate-200/90 flex flex-col sm:flex-row items-stretch sm:items-center divide-y sm:divide-y-0 divide-slate-100 sm:gap-0 transition-all">
               
               {/* Field 1: Keywords */}
-              <div className="flex-1 flex items-center gap-3 px-4 py-2 sm:py-1.5 w-full">
+              <div className="flex-1 flex items-center gap-3 px-3 sm:px-4 py-2 sm:py-1.5 w-full">
                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input 
                   type="text"
@@ -477,7 +477,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent"
+                  className="w-full text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent min-h-[36px]"
                 />
               </div>
 
@@ -485,7 +485,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               <div className="hidden sm:block w-px h-8 bg-slate-200" />
 
               {/* Field 2: Location */}
-              <div className="flex-1 flex items-center gap-2.5 px-4 py-2 sm:py-1.5 w-full relative">
+              <div className="flex-1 flex items-center gap-2.5 px-3 sm:px-4 py-2 sm:py-1.5 w-full relative">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
                   value={selectedBarangay}
@@ -493,7 +493,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                     setSelectedBarangay(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full text-xs sm:text-sm text-slate-700 bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none font-medium"
+                  className="w-full text-xs sm:text-sm text-slate-700 bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none font-medium min-h-[36px]"
                 >
                   <option value="">All Barangays</option>
                   {ROXAS_BARANGAYS.map(b => (
@@ -507,7 +507,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               <div className="hidden sm:block w-px h-8 bg-slate-200" />
 
               {/* Field 3: Category */}
-              <div className="flex-1 flex items-center gap-2.5 px-4 py-2 sm:py-1.5 w-full relative">
+              <div className="flex-1 flex items-center gap-2.5 px-3 sm:px-4 py-2 sm:py-1.5 w-full relative">
                 <Folder className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
                   value={selectedCategory}
@@ -515,7 +515,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                     setSelectedCategory(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full text-xs sm:text-sm text-slate-700 bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none font-medium"
+                  className="w-full text-xs sm:text-sm text-slate-700 bg-transparent focus:outline-none cursor-pointer pr-6 appearance-none font-medium min-h-[36px]"
                 >
                   <option value="">All Categories</option>
                   {JOB_CATEGORIES.map(cat => (
@@ -530,7 +530,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                  className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0 min-h-[40px]"
                   title="Clear search parameters"
                 >
                   Clear
@@ -538,13 +538,15 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               )}
 
               {/* Search Pill Button */}
-              <button
-                type="button"
-                onClick={() => setCurrentPage(1)}
-                className="w-full sm:w-auto px-7 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl sm:rounded-full transition-all shadow-sm active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-600"
-              >
-                <span>Search</span>
-              </button>
+              <div className="pt-2 sm:pt-0">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(1)}
+                  className="w-full sm:w-auto px-7 py-2.5 min-h-[44px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl sm:rounded-full transition-all shadow-sm active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-600"
+                >
+                  <span>Search</span>
+                </button>
+              </div>
 
             </div>
           </div>
@@ -641,7 +643,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
           onClick={() => setShowMobileFilters(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -655,18 +657,18 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  className="min-h-[40px] px-2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
                 >
                   Reset all
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowMobileFilters(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
                   aria-label="Close filters"
                 >
                   <X className="w-4 h-4" />
@@ -684,7 +686,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMobileFilters(false)}
-                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-bold text-sm rounded-2xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-[44px] py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-bold text-sm rounded-2xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Show {filteredJobs.length} {filteredJobs.length === 1 ? 'Vacancy' : 'Vacancies'}</span>
               </button>

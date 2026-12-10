@@ -1193,7 +1193,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
       </div>
 
       {/* FLOATING BOTTOM ACTION BAR (Mobile screens only) */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 w-full bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.12)] z-50 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="md:hidden fixed bottom-0 inset-x-0 w-full bg-white/95 dark:bg-[#17191E]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-[#2A2D36] shadow-[0_-4px_25px_rgba(0,0,0,0.12)] z-50 pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="max-w-lg mx-auto flex items-center gap-3">
           <button
             type="button"

@@ -122,21 +122,21 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
     const workExperience = seekerProfile.workExperience || [];
 
     return (
-      <div className="min-h-screen bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-6 sm:py-8 px-4 pb-28 lg:pb-12">
+      <div className="min-h-dvh bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-5 sm:py-8 px-4 pb-28 lg:pb-12">
         <div className="max-w-3xl mx-auto space-y-5">
           {/* Top Navigation Bar */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] transition-colors cursor-pointer"
               aria-label={backLabel}
             >
               <ArrowLeft className="w-4 h-4" />
               <span>{backLabel}</span>
             </button>
 
-            <span className="text-xs font-semibold text-[#6B7280]">
+            <span className="text-xs font-semibold text-[#6B7280] truncate">
               {isOwner ? 'My Profile' : 'Job Seeker Profile'}
             </span>
 
@@ -144,18 +144,18 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
               <button
                 type="button"
                 onClick={onEditInfo}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Edit2 className="w-3.5 h-3.5" />
                 <span>Edit Info</span>
               </button>
             ) : (
-              <div className="w-20" />
+              <div className="w-16 sm:w-20" />
             )}
           </div>
 
           {/* Main Detailed Profile Card */}
-          <section className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-5 sm:p-8">
+          <section className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-4 sm:p-8">
             {isOwner && (
               <input
                 ref={photoInputRef}
@@ -167,9 +167,9 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
               />
             )}
 
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-7 md:gap-9">
+            <div className="flex flex-col md:flex-row items-center md:items-start gap-6 md:gap-9">
               {/* Photo Column */}
-              <div className="w-48 sm:w-52 shrink-0 flex flex-col items-center">
+              <div className="w-40 sm:w-52 shrink-0 flex flex-col items-center">
                 <div
                   onClick={
                     isOwner && onUploadPhotoFile
@@ -462,21 +462,21 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
   const activeJobs = employerJobs.filter((j) => j.status === 'active');
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-6 sm:py-8 px-4 pb-28 lg:pb-12">
+    <div className="min-h-dvh bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-5 sm:py-8 px-4 pb-28 lg:pb-12">
       <div className="max-w-3xl mx-auto space-y-5">
         {/* Top Navigation Bar */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full bg-[#FFFFFF] border border-[#EAEAEA] hover:border-[#111111] text-xs font-semibold text-[#111111] transition-colors cursor-pointer"
             aria-label={backLabel}
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{backLabel}</span>
           </button>
 
-          <span className="text-xs font-semibold text-[#6B7280]">
+          <span className="text-xs font-semibold text-[#6B7280] truncate">
             {isOwner ? 'Company Profile' : 'Employer Profile'}
           </span>
 
@@ -484,18 +484,18 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
             <button
               type="button"
               onClick={onEditInfo}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>Edit Info</span>
             </button>
           ) : (
-            <div className="w-20" />
+            <div className="w-16 sm:w-20" />
           )}
         </div>
 
         {/* Main Detailed Employer Profile Card */}
-        <section className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-5 sm:p-8">
+        <section className="bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-4 sm:p-8">
           {isOwner && (
             <input
               ref={photoInputRef}
@@ -507,9 +507,9 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
             />
           )}
 
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-7 md:gap-9">
+          <div className="flex flex-col md:flex-row items-center md:items-start gap-6 md:gap-9">
             {/* Logo Frame */}
-            <div className="w-48 sm:w-52 shrink-0 flex flex-col items-center">
+            <div className="w-36 sm:w-44 shrink-0 flex flex-col items-center">
               <div
                 onClick={
                   isOwner && onUploadPhotoFile

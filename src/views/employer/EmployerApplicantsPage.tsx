@@ -287,12 +287,12 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-['Inter',sans-serif]">
+    <div className="min-h-dvh bg-[#F7F7F8] py-5 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-['Inter',sans-serif]">
       
       {/* Header Bar */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
               Automated Candidate Ranking Engine
             </span>
@@ -309,7 +309,7 @@ export const EmployerApplicantsPage: React.FC<EmployerApplicantsPageProps> = ({ 
         </div>
 
         {/* Job Selection Dropdown */}
-        <div className="w-full sm:w-auto min-w-[280px]">
+        <div className="w-full sm:w-auto sm:min-w-[280px]">
           <label className="block text-xs font-bold text-slate-700 mb-1">Select Job Posting</label>
           <select
             value={effectiveJobId}

@@ -516,7 +516,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                     </button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} role="region" aria-label="LRA candidate nominations table" className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-100/50 text-slate-600 font-bold uppercase text-[9px]">

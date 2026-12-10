@@ -172,8 +172,8 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-white overflow-y-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden animate-in fade-in duration-150 select-none">
-      <div className="min-h-screen bg-white flex flex-col justify-start py-4 sm:py-6 px-4">
+    <div className="fixed inset-0 z-50 bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden animate-in fade-in duration-150">
+      <div className="min-h-dvh bg-[var(--color-paper)] flex flex-col justify-start pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] px-4">
         
         {/* Full Window Container */}
         <div className="max-w-md sm:max-w-xl mx-auto w-full space-y-5">
@@ -189,21 +189,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={() => setSelectedNotif(null)}
-                  className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] flex items-center justify-center text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors shadow-2xs cursor-pointer active:scale-95"
                   title="Back to notifications list"
                   aria-label="Back"
                 >
-                  <ArrowLeft className="w-5 h-5 text-slate-700" />
+                  <ArrowLeft className="w-5 h-5" />
                 </button>
 
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight text-center">
+                <h1 className="text-base sm:text-lg font-bold text-[var(--color-ink)] tracking-tight text-center">
                   Notification Details
                 </h1>
 
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors shadow-2xs cursor-pointer active:scale-95"
                   title="Close Window"
                   aria-label="Close"
                 >
@@ -212,7 +212,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
               </div>
 
               {/* Detail Content Card */}
-              <div className="bg-[#f8f9fa] border border-slate-200/80 rounded-3xl p-6 sm:p-7 space-y-4">
+              <div className="bg-[var(--color-paper-2)] border border-[var(--color-rule)] rounded-3xl p-5 sm:p-7 space-y-4">
                 
                 {/* Notification Icon & Type Badge */}
                 <div className="flex items-center justify-between">
@@ -282,7 +282,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={() => handleNavigateFromNotif(selectedNotif)}
-                  className="w-full py-4 bg-[#2331ea] hover:bg-[#1a25c7] active:scale-[0.99] text-white font-bold text-base rounded-full shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3.5 min-h-[48px] bg-[var(--color-ink)] hover:opacity-90 active:scale-[0.99] text-[var(--color-paper)] font-bold text-sm sm:text-base rounded-full shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>{getActionLabel(selectedNotif)}</span>
                   <ArrowRight className="w-4.5 h-4.5" />
@@ -291,7 +291,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={() => setSelectedNotif(null)}
-                  className="w-full py-3 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors text-center cursor-pointer"
+                  className="w-full py-3 min-h-[44px] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-colors text-center cursor-pointer"
                 >
                   Return to Notification List
                 </button>
@@ -310,14 +310,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer active:scale-95"
+                  className="w-11 h-11 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] flex items-center justify-center text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors shadow-2xs cursor-pointer active:scale-95"
                   title="Close and return to page"
                   aria-label="Back"
                 >
-                  <ArrowLeft className="w-5 h-5 text-slate-700" />
+                  <ArrowLeft className="w-5 h-5" />
                 </button>
 
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight text-center">
+                <h1 className="text-base sm:text-lg font-bold text-[var(--color-ink)] tracking-tight text-center">
                   Notifications
                 </h1>
 
@@ -333,14 +333,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                         currentUserRole: currentUser.role,
                       })
                     }
-                    className="text-xs font-semibold text-[#2331ea] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--color-accent)] hover:underline flex items-center gap-1 cursor-pointer"
                     title="Mark all notifications as read"
                   >
                     <CheckCheck className="w-4 h-4" />
                     <span className="hidden sm:inline">Mark read</span>
                   </button>
                 ) : (
-                  <div className="w-10 h-10" />
+                  <div className="w-11 h-11" />
                 )}
               </div>
 

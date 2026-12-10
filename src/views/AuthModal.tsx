@@ -467,8 +467,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto [scrollbar-color:var(--color-muted)_var(--color-paper)] motion-safe:animate-in motion-safe:fade-in duration-150 select-none">
-      <div className="min-h-screen bg-[var(--color-paper)] flex flex-col justify-start py-4 sm:py-8 px-4">
+    <div className="fixed inset-0 z-50 bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto [scrollbar-color:var(--color-muted)_var(--color-paper)] motion-safe:animate-in motion-safe:fade-in duration-150">
+      <div className="min-h-dvh bg-[var(--color-paper)] flex flex-col justify-start pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4">
         <div className="max-w-sm sm:max-w-md mx-auto w-full space-y-6">
           {/* Top Navigation Bar */}
           <div className="flex items-center justify-between py-1">
@@ -481,7 +481,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSplashScreen(true)}
-                className="btn btn--quiet text-xs font-medium px-3 py-1.5 rounded-xl border border-[var(--color-rule)] transition-colors flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85"
+                className="btn btn--quiet text-xs font-medium min-h-[44px] px-3 py-1.5 rounded-xl border border-[var(--color-rule)] transition-colors flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>About eHANAP</span>
@@ -491,7 +491,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={handleCloseModal}
-              className="w-10 h-10 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] flex items-center justify-center text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)] transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] flex items-center justify-center text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)] transition-colors cursor-pointer"
               title="Close"
               aria-label="Close"
             >

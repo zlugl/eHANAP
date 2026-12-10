@@ -104,12 +104,12 @@ const MinimalHubDialog: React.FC<{
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close dialog"
-          className="w-8 h-8 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center cursor-pointer transition-colors"
+          className="w-9 h-9 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center cursor-pointer transition-colors shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="p-5 max-h-[75vh] overflow-y-auto">{children}</div>
+      <div className="p-5 max-h-[78dvh] overflow-y-auto">{children}</div>
     </dialog>
   );
 };
@@ -342,7 +342,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-6 sm:py-8 px-4 pb-28 lg:pb-12">
+    <div className="min-h-dvh bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] py-6 sm:py-8 px-4 pb-28 lg:pb-12">
       <div className="max-w-lg mx-auto space-y-6">
         {/* Centered Bold Header */}
         <header className="text-center pt-1">

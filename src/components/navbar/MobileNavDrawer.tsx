@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Home,
   Search,
@@ -53,6 +53,16 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
   onOpenPostJobModal
 }) => {
   const { currentEmployerProfile } = useApp();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const canPostJobs = isEmployerVerifiedToPostJobs(currentEmployerProfile);
@@ -73,7 +83,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-[var(--color-paper-2)] border-b border-[var(--color-rule)] px-4 pt-3 pb-6 space-y-3 shadow-2xl max-h-[calc(100vh-5rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-150"
+        className="bg-[var(--color-paper-2)] border-b border-[var(--color-rule)] px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-in slide-in-from-top-2 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
       {/* Detailed Navigation Item Rows with Icons */}
@@ -83,7 +93,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
             <button
               type="button"
               onClick={() => handleNav('landing')}
-              className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'landing'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -98,7 +108,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
             <button
               type="button"
               onClick={() => handleNav('jobs')}
-              className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'jobs'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -113,7 +123,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
             <button
               type="button"
               onClick={() => handleNav('employers')}
-              className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'employers'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -157,7 +167,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-dashboard')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-dashboard'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -169,7 +179,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-verifications')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-verifications'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -181,7 +191,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-jobs')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-jobs'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -193,7 +203,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-job-matching')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-job-matching'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -205,7 +215,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-lra')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-lra'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -217,7 +227,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-users')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-users'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -229,7 +239,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-reports')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-reports'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -241,7 +251,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin-audit-logs')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-audit-logs'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -258,7 +268,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-dashboard')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-dashboard'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -270,7 +280,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-jobs')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-jobs'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -282,7 +292,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-applicants')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-applicants'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -294,7 +304,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-interviews')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-interviews'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -306,7 +316,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-analytics')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-analytics'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -318,7 +328,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('employer-profile')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'employer-profile'
                       ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -374,7 +384,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('seeker-dashboard')}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                         currentView === 'seeker-dashboard'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -386,7 +396,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('jobs')}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                         currentView === 'jobs'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -398,7 +408,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('seeker-applications')}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                         currentView === 'seeker-applications'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -410,7 +420,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('seeker-interviews')}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                         currentView === 'seeker-interviews'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
@@ -422,7 +432,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleNav('seeker-profile')}
-                      className={`w-full text-left px-3 py-2 rounded-md text-xs flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                         currentView === 'seeker-profile'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'

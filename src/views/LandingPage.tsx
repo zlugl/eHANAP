@@ -100,42 +100,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
   const activeCandidate = CANDIDATES[activeCandidateIndex];
 
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] font-sans antialiased">
+    <div className="min-h-dvh bg-[var(--color-paper)] text-[var(--color-ink)] font-sans antialiased">
       {/* Hero Section · Posture: Stage */}
-      <section className="pt-12 pb-20 border-b border-[var(--color-rule)]">
+      <section className="pt-8 pb-12 sm:pt-12 sm:pb-20 border-b border-[var(--color-rule)]">
         <div className="max-w-[var(--container)] mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             
             {/* Columns 1 to 5: Headline, Lede, Actions */}
-            <div className="lg:col-span-5 space-y-6 text-left">
+            <div className="lg:col-span-5 space-y-5 sm:space-y-6 text-left">
               <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-[var(--color-ink)]">
                 Municipal employment matched by verified credentials.
               </h1>
 
-              <p className="text-lg text-[var(--color-muted)] leading-relaxed max-w-[50ch]">
+              <p className="text-base sm:text-lg text-[var(--color-muted)] leading-relaxed max-w-[50ch]">
                 Public employment service matching engine for job seekers and employers in Roxas.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => onNavigate('jobs')}
-                  className="btn btn--primary"
+                  className="btn btn--primary w-full sm:w-auto"
                 >
                   Find local vacancies
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register', 'employer')}
-                  className="btn btn--quiet"
+                  className="btn btn--quiet w-full sm:w-auto"
                 >
                   Employer portal
                 </button>
               </div>
 
-              <div className="pt-4 border-t border-[var(--color-rule)] text-sm text-[var(--color-muted)] flex items-center gap-4">
+              <div className="pt-4 border-t border-[var(--color-rule)] text-xs sm:text-sm text-[var(--color-muted)] flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>20 Roxas barangays covered</span>
-                <span className="text-[var(--color-rule)]">/</span>
+                <span className="text-[var(--color-rule)]" aria-hidden="true">·</span>
                 <span>Deterministic ranking</span>
               </div>
             </div>
@@ -145,17 +145,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
               <div
                 data-slot="hero"
                 data-kind="product"
-                className="entry notebook p-6 border border-[var(--color-ink)] shadow-[var(--shadow-lift)]"
+                className="entry notebook p-4 sm:p-6 border border-[var(--color-ink)] shadow-[var(--shadow-lift)]"
               >
                 {/* Header Row */}
-                <div className="flex items-center justify-between pb-4 border-b border-[var(--color-ink)]">
-                  <div>
+                <div className="flex items-start justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[var(--color-ink)]">
+                  <div className="min-w-0">
                     <span className="text-xs text-[var(--color-muted)] block">Decision tree matching engine</span>
-                    <span className="font-display text-lg font-semibold text-[var(--color-ink)]">
+                    <span className="font-display text-lg font-semibold text-[var(--color-ink)] block truncate">
                       {activeCandidate.role}
                     </span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span className="text-xs text-[var(--color-muted)] block">Rank compatibility</span>
                     <span className="num font-display text-2xl font-semibold text-[var(--color-accent)]">
                       {activeCandidate.score}%
@@ -164,7 +164,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 </div>
 
                 {/* Candidate Selector Switcher */}
-                <div className="py-3 flex items-center gap-2 border-b border-[var(--color-rule)] overflow-x-auto no-scrollbar max-w-full pb-1" role="tablist" aria-label="Sample candidate evaluation">
+                <div className="py-3 grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-2 border-b border-[var(--color-rule)]" role="tablist" aria-label="Sample candidate evaluation">
                   {CANDIDATES.map((cand, idx) => (
                     <button
                       key={cand.name}
@@ -172,13 +172,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                       role="tab"
                       aria-selected={activeCandidateIndex === idx}
                       onClick={() => setActiveCandidateIndex(idx)}
-                      className={`btn btn--quiet text-xs py-1.5 px-3 min-h-[38px] whitespace-nowrap shrink-0 ${
+                      className={`min-h-[44px] px-3 py-2 rounded-[var(--radius-pill)] border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] min-w-0 ${
                         activeCandidateIndex === idx
-                          ? 'bg-[var(--color-ink)] text-[var(--color-paper)] border-[var(--color-ink)] font-semibold'
-                          : ''
+                          ? 'bg-[var(--color-ink)] text-[var(--color-paper)] border-[var(--color-ink)] font-semibold shadow-xs'
+                          : 'bg-[var(--color-paper-2)] text-[var(--color-ink)] border-[var(--color-rule)] hover:bg-[var(--color-paper-3)]'
                       }`}
                     >
-                      {cand.name} ({cand.barangay})
+                      <span className="block text-xs font-semibold truncate">{cand.name}</span>
+                      <span className="block text-[11px] opacity-80 truncate">{cand.barangay}</span>
                     </button>
                   ))}
                 </div>
@@ -208,7 +209,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 </div>
 
                 {/* Card Footnote */}
-                <div className="mt-4 pt-3 border-t border-[var(--color-ink)] flex items-center justify-between text-xs text-[var(--color-muted)]">
+                <div className="mt-4 pt-3 border-t border-[var(--color-ink)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
                   <span>Evaluation complexity: O(log n)</span>
                   <span>Roxas PESO thesis implementation</span>
                 </div>
@@ -232,15 +233,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
               </p>
 
               <figure className="mt-6 border border-[var(--color-rule)] rounded-[var(--radius-card)] overflow-hidden bg-[var(--color-paper-2)]">
-                <div data-slot="municipal-hall" data-alt="Municipality of Roxas Municipal Hall">
+                <div
+                  data-slot="municipal-hall"
+                  data-alt="Municipality of Roxas Municipal Hall"
+                  className="w-full aspect-[3/2] bg-[var(--color-paper-3)]"
+                >
                   <img
                     src="/assets/images/Municipal.jpeg"
                     alt="Municipality of Roxas Municipal Hall, Oriental Mindoro"
-                    className="w-full h-48 object-cover"
+                    width={546}
+                    height={366}
+                    className="w-full h-full object-cover"
                     loading="lazy"
-                   decoding="async"/>
+                    decoding="async"
+                  />
                 </div>
-                <figcaption className="p-3 text-xs text-[var(--color-muted)] border-t border-[var(--color-rule)] flex items-center justify-between">
+                <figcaption className="p-3 text-xs text-[var(--color-muted)] border-t border-[var(--color-rule)] flex flex-wrap items-center justify-between gap-2">
                   <span>Roxas Municipal Hall</span>
                   <span>PESO Operations Desk</span>
                 </figcaption>
@@ -248,10 +256,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
             </div>
 
             <div className="lg:col-span-7">
-              <div className="border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 rounded-[var(--radius-card)] space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--color-rule)]">
+              <div className="border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 sm:p-6 rounded-[var(--radius-card)] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-rule)]">
                   <span className="font-medium text-sm text-[var(--color-ink)]">Standardized municipal intake format</span>
-                  <span className="text-xs text-[var(--color-green)] font-medium">BPLO & PESO compliant</span>
+                  <span className="text-xs text-[var(--color-green)] font-medium shrink-0">BPLO & PESO compliant</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div className="p-4 border border-[var(--color-rule)] rounded-[var(--radius-pill)] bg-[var(--color-paper)]">
@@ -287,30 +295,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
             </div>
 
             <div className="lg:col-span-7">
-              <div className="border border-[var(--color-rule)] bg-[var(--color-paper)] p-6 rounded-[var(--radius-card)]">
+              <div className="border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:p-6 rounded-[var(--radius-card)]">
                 <div className="pb-3 border-b border-[var(--color-rule)] mb-3">
                   <span className="font-medium text-sm text-[var(--color-ink)]">Five-node scoring distribution</span>
                 </div>
                 <div className="divide-y divide-[var(--color-rule)] text-sm">
-                  <div className="py-2.5 flex items-center justify-between">
-                    <span>Node 1: Educational attainment level</span>
-                    <span className="num font-medium text-[var(--color-ink)]">12% weight</span>
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0">Node 1: Educational attainment level</span>
+                    <span className="num font-medium text-[var(--color-ink)] shrink-0 whitespace-nowrap">12% weight</span>
                   </div>
-                  <div className="py-2.5 flex items-center justify-between">
-                    <span>Node 2: Degree and course alignment</span>
-                    <span className="num font-medium text-[var(--color-ink)]">25% weight</span>
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0">Node 2: Degree and course alignment</span>
+                    <span className="num font-medium text-[var(--color-ink)] shrink-0 whitespace-nowrap">25% weight</span>
                   </div>
-                  <div className="py-2.5 flex items-center justify-between">
-                    <span>Node 3: Six-domain technical skills overlap</span>
-                    <span className="num font-medium text-[var(--color-ink)]">35% weight</span>
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0">Node 3: Six-domain technical skills overlap</span>
+                    <span className="num font-medium text-[var(--color-ink)] shrink-0 whitespace-nowrap">35% weight</span>
                   </div>
-                  <div className="py-2.5 flex items-center justify-between">
-                    <span>Node 4: Verifiable experience delta</span>
-                    <span className="num font-medium text-[var(--color-ink)]">20% weight</span>
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0">Node 4: Verifiable experience delta</span>
+                    <span className="num font-medium text-[var(--color-ink)] shrink-0 whitespace-nowrap">20% weight</span>
                   </div>
-                  <div className="py-2.5 flex items-center justify-between">
-                    <span>Node 5: Government and TESDA certifications</span>
-                    <span className="num font-medium text-[var(--color-ink)]">8% weight</span>
+                  <div className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0">Node 5: Government and TESDA certifications</span>
+                    <span className="num font-medium text-[var(--color-ink)] shrink-0 whitespace-nowrap">8% weight</span>
                   </div>
                 </div>
               </div>
@@ -333,10 +341,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
             </div>
 
             <div className="lg:col-span-7">
-              <div className="border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-6 rounded-[var(--radius-card)] space-y-3">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--color-rule)]">
+              <div className="border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 sm:p-6 rounded-[var(--radius-card)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-rule)]">
                   <span className="font-medium text-sm text-[var(--color-ink)]">Municipal placement pipeline</span>
-                  <span className="text-xs text-[var(--color-accent)] font-medium">Official PESO authorization</span>
+                  <span className="text-xs text-[var(--color-accent)] font-medium shrink-0">Official PESO authorization</span>
                 </div>
                 <div className="space-y-3 text-sm">
                   <div className="p-3 border border-[var(--color-rule)] rounded-[var(--radius-pill)] bg-[var(--color-paper)] flex items-start gap-3">
@@ -433,7 +441,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
           </div>
 
           {/* Desktop/Tablet Clean Table */}
-          <div className="hidden sm:block overflow-x-auto border-t border-[var(--color-ink)]">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Accreditation and service criteria"
+            className="hidden sm:block overflow-x-auto border-t border-[var(--color-ink)]"
+          >
             <table className="w-full text-left text-sm border-collapse">
               <thead>
                 <tr className="border-b border-[var(--color-rule)] text-[var(--color-muted)]">

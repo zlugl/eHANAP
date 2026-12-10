@@ -471,9 +471,9 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 font-['Inter',sans-serif]"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 font-['Inter',sans-serif]"
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-3xl rounded-[22px] shadow-2xl border border-[#EAEAEA] dark:border-[#2A2D36] overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-3xl rounded-[22px] shadow-2xl border border-[#EAEAEA] dark:border-[#2A2D36] overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[92dvh]">
         {/* Header */}
         <header className="bg-[#111111] dark:bg-[#0D0F13] text-white p-4 sm:p-5 border-b border-white/10 flex items-start justify-between gap-4 shrink-0">
           <div className="space-y-1 min-w-0">

@@ -5,7 +5,7 @@ import { ROXAS_BARANGAYS } from '../constants';
 export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNavigate }) => {
   return (
     <footer className="bg-[var(--color-paper-2)] text-[var(--color-ink)] border-t border-[var(--color-rule)] font-body">
-      <div className="max-w-[var(--container)] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16">
+      <div className="max-w-[var(--container)] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           
           {/* Brand & Mandate */}
@@ -32,12 +32,12 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
             <h4 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
               System navigation
             </h4>
-            <ul className="space-y-2 text-xs text-[var(--color-muted)]">
+            <ul className="space-y-1 text-xs text-[var(--color-muted)]">
               <li>
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('jobs')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   Vacancies in Roxas
                 </button>
@@ -46,7 +46,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('landing')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   Candidate ranking
                 </button>
@@ -55,7 +55,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('seeker-dashboard')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   Seeker workspace
                 </button>
@@ -64,7 +64,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('employer-dashboard')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   Employer portal
                 </button>
@@ -73,7 +73,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('admin-dashboard')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   PESO administration
                 </button>
@@ -82,7 +82,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('privacy-policy')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
                 >
                   Privacy Policy
                 </button>
@@ -91,7 +91,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                 <button 
                   type="button"
                   onClick={() => onNavigate?.('terms-of-use')} 
-                  className="hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
+                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
                 >
                   Terms of Use
                 </button>

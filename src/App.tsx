@@ -530,7 +530,7 @@ function AppContent() {
       onNavigate={handleNavigate}
       onOpenBookmarks={() => setIsBookmarksOpen(true)}
     >
-      <div className="min-h-screen flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative">
+      <div className="min-h-dvh flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative">
         {/* Navigation Header */}
         <Navbar
           currentView={currentView}
@@ -541,7 +541,7 @@ function AppContent() {
         />
 
       {/* Main View Container */}
-      <main className="flex-1 pb-20 sm:pb-24 lg:pb-0">
+      <main className="flex-1">
         {/* If user tries to access a protected route without permissions */}
         {isUnauthorized ? (
           <div className="max-w-xl mx-auto my-16 p-8 bg-[var(--color-paper-2)] rounded-[var(--radius-card)] border border-[var(--color-rule)] shadow-[var(--shadow-card)] text-center space-y-4">

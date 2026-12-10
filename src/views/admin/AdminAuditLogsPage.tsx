@@ -145,7 +145,7 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
 
       {/* Modern Data Table Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div tabIndex={0} role="region" aria-label="System audit logs table" className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[700px]">
             
             {/* Table Header: subtle, crisp typographic hierarchy */}

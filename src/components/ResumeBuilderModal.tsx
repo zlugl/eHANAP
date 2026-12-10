@@ -503,20 +503,20 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 font-['Inter',sans-serif]"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 font-['Inter',sans-serif]"
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-6xl rounded-[22px] border border-[#EAEAEA] dark:border-[#2A2D36] shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-6xl h-dvh sm:h-auto sm:max-h-[94dvh] rounded-none sm:rounded-[22px] border-0 sm:border border-[#EAEAEA] dark:border-[#2A2D36] shadow-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <header className="px-4 sm:px-6 py-4 bg-[#111111] dark:bg-[#0D0F13] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+        <header className="px-3.5 sm:px-6 py-3 sm:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] bg-[#111111] dark:bg-[#0D0F13] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4 text-emerald-300" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h2 id={titleId} className="text-sm sm:text-base font-semibold tracking-tight truncate">
                 Resume Builder
               </h2>
-              <p className="text-[11px] text-white/70 truncate">
+              <p className="hidden sm:block text-[11px] text-white/70 truncate">
                 Edits sync directly to your Supabase profile and Decision Tree job matching engine
               </p>
             </div>
@@ -528,7 +528,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMobilePane('edit')}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
                   mobilePane === 'edit' ? 'bg-white text-[#111111]' : 'text-white/80'
                 }`}
               >
@@ -538,7 +538,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMobilePane('preview')}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
                   mobilePane === 'preview' ? 'bg-white text-[#111111]' : 'text-white/80'
                 }`}
               >
@@ -551,7 +551,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               type="button"
               onClick={handleSaveResume}
               disabled={isSaving}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="min-h-[36px] px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
               {isSaving ? (
                 <>
@@ -561,7 +561,8 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               ) : (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Save Resume</span>
+                  <span className="hidden min-[380px]:inline">Save Resume</span>
+                  <span className="min-[380px]:hidden">Save</span>
                 </>
               )}
             </button>
@@ -571,7 +572,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               onClick={onClose}
               disabled={isSaving}
               aria-label="Close Resume Builder"
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -1264,7 +1265,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
                 color: '#111827',
                 borderTop: `6px solid ${themePalette.bg}`,
               }}
-              className={`w-full max-w-[720px] min-h-[820px] rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-9 space-y-6 self-start ${
+              className={`w-full max-w-[720px] sm:min-h-[820px] rounded-2xl border border-slate-200 shadow-lg p-4 sm:p-9 space-y-5 sm:space-y-6 self-start ${
                 template === 'classic' ? 'font-serif' : 'font-sans'
               }`}
             >

@@ -151,9 +151,9 @@ export const ResumePDFExportModal: React.FC<ResumePDFExportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto font-['Inter',sans-serif]"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6 overflow-y-auto font-['Inter',sans-serif]"
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-4xl rounded-[22px] shadow-2xl border border-[#EAEAEA] dark:border-[#2A2D36] overflow-hidden my-auto flex flex-col max-h-[92vh]">
+      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-4xl rounded-[22px] shadow-2xl border border-[#EAEAEA] dark:border-[#2A2D36] overflow-hidden my-auto flex flex-col max-h-[95dvh] sm:max-h-[92dvh]">
         {/* Top Control Bar */}
         <header className="p-4 sm:p-5 bg-[#111111] dark:bg-[#0D0F13] text-white border-b border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -228,7 +228,7 @@ export const ResumePDFExportModal: React.FC<ResumePDFExportModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close resume preview"
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -236,7 +236,7 @@ export const ResumePDFExportModal: React.FC<ResumePDFExportModalProps> = ({
         </header>
 
         {/* Body */}
-        <div className="p-4 sm:p-7 overflow-y-auto bg-[#F7F7F8] dark:bg-[#0D0F13] flex-1">
+        <div className="p-4 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto bg-[#F7F7F8] dark:bg-[#0D0F13] flex-1">
           {hasNeither ? (
             <div className="max-w-md mx-auto my-8 bg-[#FFFFFF] dark:bg-[#17191E] rounded-[20px] border border-[#EAEAEA] dark:border-[#2A2D36] p-8 text-center space-y-5">
               <div className="w-12 h-12 rounded-2xl bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] flex items-center justify-center mx-auto text-[#525866] dark:text-[#A1A7B5]">

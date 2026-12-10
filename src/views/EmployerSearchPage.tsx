@@ -58,16 +58,16 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
+    <div className="min-h-dvh bg-slate-50 py-5 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 sm:space-y-8 font-sans">
       
       {/* Header Banner */}
-      <div className="bg-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-slate-900 text-white p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-xl border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2.5 py-0.5 rounded-full">
               PESO verified business directory
             </span>
-            <span className="text-[10px] text-slate-400 font-semibold">Oriental Mindoro</span>
+            <span className="text-[11px] text-slate-300 font-semibold">Oriental Mindoro</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             Explore Verified Employers
@@ -77,7 +77,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="grid grid-cols-2 md:flex items-center gap-2.5 sm:gap-3 w-full md:w-auto shrink-0">
           <div className="p-3 bg-white/10 rounded-2xl border border-white/10 text-center">
             <p className="text-xl font-black text-emerald-400 tabular-nums">{employers.filter(e => e.status === 'verified').length}</p>
             <p className="text-[11px] text-slate-300 font-medium">Accredited</p>
@@ -323,7 +323,7 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
       {/* Employer Profile & Active Jobs Detail Modal */}
       {selectedEmployerModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[94vh] sm:max-h-[90vh]">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[92dvh]">
             
             {/* Modal Header */}
             <div className="bg-slate-900 px-5 sm:px-6 py-4 sm:py-5 text-white flex items-start justify-between gap-3">
@@ -352,7 +352,8 @@ export const EmployerSearchPage: React.FC<EmployerSearchPageProps> = ({ onNaviga
 
               <button
                 onClick={() => setSelectedEmployerModal(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+                aria-label="Close employer details"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

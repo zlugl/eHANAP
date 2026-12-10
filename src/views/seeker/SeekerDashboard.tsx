@@ -893,7 +893,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                   <div
                     key={job.id}
                     onClick={() => setViewingJob(job)}
-                    className="min-w-[280px] sm:min-w-[320px] max-w-[340px] bg-[var(--color-paper)] rounded-2xl p-4 sm:p-5 border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors cursor-pointer flex flex-col justify-between space-y-3.5 snap-start shrink-0 relative group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+                    className="min-w-[260px] w-[82vw] sm:w-auto sm:min-w-[310px] max-w-[340px] bg-[var(--color-paper)] rounded-2xl p-4 sm:p-5 border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors cursor-pointer flex flex-col justify-between space-y-3.5 snap-start shrink-0 relative group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                   >
                     <div>
                       {/* Decision Tree Match Score Badge & Tag */}

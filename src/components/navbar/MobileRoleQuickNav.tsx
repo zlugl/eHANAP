@@ -51,18 +51,18 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
       type="button"
       onClick={onClick}
       aria-current={isActive ? 'page' : undefined}
-      className={`min-h-[48px] py-1 px-1 rounded-xl transition-all flex flex-col items-center justify-center cursor-pointer select-none active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
+      className={`min-h-[48px] py-1 px-1 rounded-xl transition-all flex flex-col items-center justify-center cursor-pointer touch-manipulation active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
         isActive
-          ? 'text-[var(--color-ink)] font-bold'
+          ? 'bg-[var(--color-accent-soft)]/70 text-[var(--color-ink)] font-bold'
           : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] font-medium'
       }`}
     >
-      <div className={`transition-transform ${isActive ? 'scale-110 text-[var(--color-accent)]' : ''}`}>
+      <div className={`transition-transform ${isActive ? 'scale-105 text-[var(--color-accent)]' : ''}`}>
         {icon}
       </div>
-      <span className="text-[10px] leading-tight tracking-tight mt-0.5">{label}</span>
+      <span className="text-[11px] leading-tight tracking-tight mt-0.5 truncate max-w-full">{label}</span>
       {isActive && (
-        <span className="w-1 h-1 rounded-full bg-[var(--color-accent)] mt-0.5 motion-safe:animate-pulse" />
+        <span className="w-4 h-0.5 rounded-full bg-[var(--color-accent)] mt-0.5" aria-hidden="true" />
       )}
     </button>
   );
@@ -70,9 +70,9 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--color-paper-2)]/95 backdrop-blur-md border-t border-[var(--color-rule)] shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pb-[max(0.35rem,env(safe-area-inset-bottom))] select-none"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--color-paper-2)]/95 backdrop-blur-md border-t border-[var(--color-rule)] shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.4rem,env(safe-area-inset-bottom))]"
     >
-      <div className="max-w-md sm:max-w-xl mx-auto px-2 pt-1">
+      <div className="max-w-md sm:max-w-xl mx-auto px-1 pt-1">
         {/* 1. GUEST NAVIGATION */}
         {!currentUser && (
           <div className="grid grid-cols-4 items-center">

@@ -135,11 +135,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[var(--color-paper-2)] border-b border-[var(--color-rule)]">
-      <div className="max-w-[var(--container)] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+      <div className="max-w-[var(--container)] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-2">
 
           {/* Logo & LGU Oriental Mindoro Seal */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => handleNav(
@@ -147,22 +147,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                 currentUser?.role === 'employer' ? (isEmployerIncomplete ? 'employer-profile-setup' : 'employer-dashboard') :
                 currentUser?.role === 'admin' ? 'admin-dashboard' : 'landing'
               )}
-              className="flex items-center gap-2.5 group text-left focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] rounded-md whitespace-nowrap"
+              className="flex items-center gap-2 sm:gap-2.5 group text-left focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] rounded-md min-w-0"
             >
-              <div className="w-8 h-8 rounded-md bg-[var(--color-ink)] flex items-center justify-center text-[var(--color-paper)] font-bold">
+              <div className="w-8 h-8 rounded-md bg-[var(--color-ink)] flex items-center justify-center text-[var(--color-paper)] font-bold shrink-0">
                 <FileText className="w-4 h-4" aria-hidden="true" />
               </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)]">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[var(--color-ink)] whitespace-nowrap">
                     eHANAP
                   </span>
-                  <span className="text-[11px] font-medium bg-[var(--color-paper-3)] text-[var(--color-ink)] px-2 py-0.5 rounded-full border border-[var(--color-rule)]">
+                  <span className="hidden min-[380px]:inline-flex text-[10px] sm:text-[11px] font-medium bg-[var(--color-paper-3)] text-[var(--color-ink)] px-1.5 sm:px-2 py-0.5 rounded-full border border-[var(--color-rule)] whitespace-nowrap">
                     PESO Roxas
                   </span>
                   {isSupabaseConnected && (
                     <span
-                      className="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-[var(--color-green)] bg-[var(--color-green-soft)] px-2 py-0.5 rounded-full border border-[var(--color-green)]"
+                      className="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-[var(--color-green)] bg-[var(--color-green-soft)] px-2 py-0.5 rounded-full border border-[var(--color-green)] whitespace-nowrap"
                       title="Real-time Supabase PostgreSQL database active"
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${isSyncing ? 'bg-[var(--color-accent)] motion-safe:animate-spin' : 'bg-[var(--color-green)] motion-safe:animate-pulse'}`}></span>
@@ -170,9 +170,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1 text-[11px] text-[var(--color-muted)] font-normal">
-                  <MapPin className="w-3 h-3 text-[var(--color-muted)]" aria-hidden="true" />
-                  <span>Roxas, Oriental Mindoro</span>
+                <div className="flex items-center gap-1 text-[11px] text-[var(--color-muted)] font-normal min-w-0">
+                  <MapPin className="w-3 h-3 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
+                  <span className="truncate">Roxas, Oriental Mindoro</span>
                 </div>
               </div>
             </button>
@@ -196,13 +196,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Job Alerts Quick Access Button (Seekers) */}
             {currentUser?.role === 'job_seeker' && onOpenSubscriptions && (
               <button
                 type="button"
                 onClick={onOpenSubscriptions}
-                className="btn btn--quiet text-xs min-h-[36px] py-1.5 px-3"
+                className="btn btn--quiet text-xs min-h-[38px] py-1.5 px-2.5 sm:px-3"
                 title="Manage job alert subscriptions"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
@@ -216,7 +216,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsNotifOpen(!isNotifOpen)}
-                  className="relative p-2 rounded-md text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+                  className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 rounded-md text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                   aria-label="Notifications"
                 >
                   <Bell className="w-5 h-5" aria-hidden="true" />
@@ -252,14 +252,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="btn btn--quiet text-xs min-h-[36px] py-1.5 px-3 sm:px-3.5"
+                  className="btn btn--quiet text-xs min-h-[38px] py-1.5 px-3 sm:px-3.5"
                 >
                   <span>Log in</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register')}
-                  className="hidden sm:inline-flex btn btn--primary text-xs min-h-[36px] py-1.5 px-4"
+                  className="hidden sm:inline-flex btn btn--primary text-xs min-h-[38px] py-1.5 px-4"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Create account</span>
@@ -269,9 +269,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Mobile Hamburger Button */}
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer shrink-0"
               aria-label="Toggle mobile menu"
+              aria-expanded={isMobileMenuOpen}
             >
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

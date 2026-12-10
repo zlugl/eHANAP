@@ -640,10 +640,10 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
       onDragStart={(e) => e.preventDefault()}
       onCopy={(e) => e.preventDefault()}
       onCut={(e) => e.preventDefault()}
-      className="secure-doc-protected fixed inset-0 z-[120] bg-[#1C1C1E]/95 flex flex-col font-['Inter',sans-serif]"
+      className="secure-doc-protected fixed inset-0 h-dvh z-[120] bg-[#1C1C1E]/95 flex flex-col font-['Inter',sans-serif]"
     >
       {/* Pure White Minimalist Top Bar */}
-      <header className="bg-[#FFFFFF] border-b border-[#EAEAEA] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <header className="bg-[#FFFFFF] border-b border-[#EAEAEA] px-3.5 sm:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
         {/* Left: File Name + Type Badge */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="w-8 h-8 rounded-[10px] bg-[#F7F7F8] border border-[#EAEAEA] text-[#111111] flex items-center justify-center shrink-0">
@@ -671,13 +671,13 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           {/* PDF Page Controls */}
           {format === 'pdf' && numPages > 1 && (
-            <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F7F7F8] border border-[#EAEAEA]">
+            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-full bg-[#F7F7F8] border border-[#EAEAEA]">
               <button
                 type="button"
                 disabled={pageNumber <= 1}
                 onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                 aria-label="Previous page"
-                className="w-7 h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -689,7 +689,7 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
                 disabled={pageNumber >= numPages}
                 onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
                 aria-label="Next page"
-                className="w-7 h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -698,13 +698,13 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
 
           {/* Zoom Controls */}
           {canZoom && (
-            <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F7F7F8] border border-[#EAEAEA]">
+            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-full bg-[#F7F7F8] border border-[#EAEAEA]">
               <button
                 type="button"
                 onClick={handleZoomOut}
                 disabled={zoom <= 0.5}
                 aria-label="Zoom out"
-                className="w-7 h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
@@ -716,7 +716,7 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
                 onClick={handleZoomIn}
                 disabled={zoom >= 2.25}
                 aria-label="Zoom in"
-                className="w-7 h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full hover:bg-[#FFFFFF] disabled:opacity-35 text-[#111111] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -728,7 +728,7 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close document viewer"
-            className="w-9 h-9 rounded-full bg-[#111111] hover:bg-[#262626] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[#111111] hover:bg-[#262626] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -741,7 +741,7 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="relative flex-1 overflow-auto bg-[#262629] flex items-start justify-center p-4 sm:p-8"
+        className="relative flex-1 overflow-auto bg-[#262629] flex items-start justify-center p-3 sm:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         {/* Document Content Container */}
         <div
