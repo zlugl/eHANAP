@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { JobSeekerProfile, JobPost, PesoReferralSlip } from '../../types';
 import { getOrCalculateMatch, outcomeToReferralTier } from '../../utils/matchResolver';
+import ehanapLogo from '../../assets/ehanap-logo.png';
 import { 
   FileCheck, 
   Printer, 
@@ -277,6 +278,11 @@ export const PesoReferralSlipModal: React.FC<PesoReferralSlipModalProps> = ({
             >
               {/* Official Municipal Letterhead */}
               <div className="text-center border-b-2 border-slate-800 pb-4 space-y-0.5">
+                <img
+                  src={ehanapLogo}
+                  alt="eHANAP Logo"
+                  className="w-10 h-10 object-contain mx-auto mb-1"
+                />
                 <p className="text-[11px] font-semibold text-slate-600 tracking-wider uppercase">
                   Republic of the Philippines • Province of Oriental Mindoro
                 </p>

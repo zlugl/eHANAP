@@ -22,6 +22,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { AppTheme, getStoredTheme, applyTheme } from '../../utils/theme';
+import ehanapIcon from '../../assets/ehanap-icon.png';
 
 export interface ProfileHubProps {
   role: 'job_seeker' | 'employer';
@@ -703,9 +704,16 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
         onClose={() => setActiveModal(null)}
       >
         <div className="space-y-3 text-xs text-[#6B7280] leading-relaxed">
-          <p className="text-[#111111] font-semibold">
-            eHANAP — Roxas, Oriental Mindoro PESO Job Matching System
-          </p>
+          <div className="flex items-center gap-3">
+            <img
+              src={ehanapIcon}
+              alt="eHANAP Logo"
+              className="w-10 h-10 rounded-xl object-contain shrink-0"
+            />
+            <p className="text-[#111111] font-semibold">
+              eHANAP — Roxas, Oriental Mindoro PESO Job Matching System
+            </p>
+          </div>
           <p>
             A localized employment matching platform connecting job seekers and PESO/LGU-verified
             employers across Oriental Mindoro with transparent application tracking, built-in

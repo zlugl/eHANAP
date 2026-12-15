@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { isProfileComplete } from '../utils/routeGuards';
+import ehanapLogo from '../assets/ehanap-logo.png';
+import ehanapIcon from '../assets/ehanap-icon.png';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   checkSubmissionCooldown,
@@ -513,15 +515,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {isSplashScreen ? (
             <div className="space-y-6 text-center motion-safe:animate-in motion-safe:fade-in duration-200">
               <div className="pt-2 flex flex-col items-center">
-                <div className="relative w-20 h-20 rounded-2xl bg-[var(--color-ink)] text-[var(--color-paper)] p-1.5 ring-4 ring-[var(--color-rule)] flex items-center justify-center mb-4">
-                  <div className="w-full h-full rounded-xl border border-[var(--color-rule)]/40 flex flex-col items-center justify-center">
-                    <Briefcase className="w-7 h-7 text-[var(--color-paper)] stroke-[2]" aria-hidden="true" />
-                    <div className="flex items-center gap-1 mt-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-                      <span className="text-[10px] text-[var(--color-accent)] font-semibold">PESO</span>
-                    </div>
-                  </div>
-                </div>
+                <img
+                  src={ehanapIcon}
+                  alt="eHANAP Logo"
+                  className="w-20 h-20 rounded-2xl object-contain ring-4 ring-[var(--color-rule)] shadow-md mb-4"
+                />
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-center gap-2">
@@ -830,7 +828,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             /* SIGN IN SCREEN WITH ROLE TOGGLE                          */
             /* ======================================================== */
             <div className="space-y-5 motion-safe:animate-in motion-safe:fade-in">
-              <div className="text-center space-y-1 pt-1">
+              <div className="text-center space-y-1.5 pt-1">
+                <img
+                  src={ehanapLogo}
+                  alt="eHANAP Logo"
+                  className="w-11 h-11 object-contain mx-auto"
+                />
                 <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] font-display tracking-tight">
                   Sign In
                 </h1>
@@ -1054,6 +1057,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             /* ======================================================== */
             <div className="space-y-5 motion-safe:animate-in motion-safe:fade-in">
               <div className="text-center space-y-1.5 pt-2">
+                <img
+                  src={ehanapLogo}
+                  alt="eHANAP Logo"
+                  className="w-11 h-11 object-contain mx-auto"
+                />
                 <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] font-display tracking-tight">
                   {role === 'admin' ? 'Initial LGU/PESO Admin Setup' : 'Create Account'}
                 </h1>

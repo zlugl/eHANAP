@@ -1,6 +1,7 @@
 import React from 'react';
-import { FileText, MapPin, Mail, Phone, Shield } from 'lucide-react';
+import { MapPin, Mail, Phone, Shield } from 'lucide-react';
 import { ROXAS_BARANGAYS } from '../constants';
+import ehanapLogo from '../assets/ehanap-logo.png';
 
 export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNavigate }) => {
   return (
@@ -11,9 +12,11 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
           {/* Brand & Mandate */}
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-md bg-[var(--color-ink)] flex items-center justify-center text-[var(--color-paper)]">
-                <FileText className="w-4 h-4" aria-hidden="true" />
-              </div>
+              <img
+                src={ehanapLogo}
+                alt="eHANAP Logo"
+                className="w-8 h-8 object-contain shrink-0"
+              />
               <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)]">
                 eHANAP
               </span>

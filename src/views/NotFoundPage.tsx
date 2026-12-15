@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowLeft, Compass, Home } from 'lucide-react';
+import { ArrowLeft, Home } from 'lucide-react';
+import ehanapIcon from '../assets/ehanap-icon.png';
 
 interface NotFoundPageProps {
   attemptedPath?: string;
@@ -15,9 +16,11 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({
   return (
     <div className="min-h-[70vh] bg-[#F7F7F8] text-[#111111] font-['Inter',sans-serif] flex items-center justify-center px-4 py-16">
       <div className="max-w-md w-full bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] p-8 text-center space-y-5">
-        <div className="w-12 h-12 rounded-2xl bg-[#F7F7F8] border border-[#EAEAEA] text-[#111111] flex items-center justify-center mx-auto">
-          <Compass className="w-6 h-6" aria-hidden="true" />
-        </div>
+        <img
+          src={ehanapIcon}
+          alt="eHANAP Logo"
+          className="w-14 h-14 rounded-2xl object-contain mx-auto shadow-xs"
+        />
 
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#525866]">

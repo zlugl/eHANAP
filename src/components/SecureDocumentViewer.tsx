@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import ehanapLogo from '../assets/ehanap-logo.png';
 
 export interface SecureDocumentFile {
   fileName: string;
@@ -646,8 +647,12 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
       <header className="bg-[#FFFFFF] border-b border-[#EAEAEA] px-3.5 sm:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
         {/* Left: File Name + Type Badge */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-8 h-8 rounded-[10px] bg-[#F7F7F8] border border-[#EAEAEA] text-[#111111] flex items-center justify-center shrink-0">
-            <Shield className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-[10px] bg-[#F7F7F8] border border-[#EAEAEA] flex items-center justify-center shrink-0 p-1">
+            <img
+              src={ehanapLogo}
+              alt="eHANAP Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">

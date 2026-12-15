@@ -4,13 +4,13 @@ import { NotificationDrawer } from './NotificationDrawer';
 import { getFilteredUserNotifications } from '../utils/notificationUtils';
 import { isSeekerProfileComplete, isEmployerProfileComplete } from '../utils/routeGuards';
 import {
-  FileText,
   MapPin,
   Bell,
   Sparkles,
   Menu,
   X
 } from 'lucide-react';
+import ehanapLogo from '../assets/ehanap-logo.png';
 import {
   GuestNav,
   SeekerNav,
@@ -58,13 +58,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const userNotifs = currentUser
     ? getFilteredUserNotifications(
-        notifications,
-        currentUser,
-        currentSeekerProfile,
-        applications,
-        interviews,
-        referralSlips
-      )
+      notifications,
+      currentUser,
+      currentSeekerProfile,
+      applications,
+      interviews,
+      referralSlips
+    )
     : [];
   const unreadNotifs = userNotifs.filter(n => !n.read).length;
 
@@ -144,14 +144,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => handleNav(
                 currentUser?.role === 'job_seeker' ? (isSeekerIncomplete ? 'seeker-profile-setup' : 'seeker-dashboard') :
-                currentUser?.role === 'employer' ? (isEmployerIncomplete ? 'employer-profile-setup' : 'employer-dashboard') :
-                currentUser?.role === 'admin' ? 'admin-dashboard' : 'landing'
+                  currentUser?.role === 'employer' ? (isEmployerIncomplete ? 'employer-profile-setup' : 'employer-dashboard') :
+                    currentUser?.role === 'admin' ? 'admin-dashboard' : 'landing'
               )}
               className="flex items-center gap-2 sm:gap-2.5 group text-left focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] rounded-md min-w-0"
             >
-              <div className="w-8 h-8 rounded-md bg-[var(--color-ink)] flex items-center justify-center text-[var(--color-paper)] font-bold shrink-0">
-                <FileText className="w-4 h-4" aria-hidden="true" />
-              </div>
+              <img
+                src={ehanapLogo}
+                alt="eHANAP Logo"
+                className="w-9 h-9 object-contain shrink-0"
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[var(--color-ink)] whitespace-nowrap">

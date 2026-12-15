@@ -13,6 +13,8 @@ import { useApp } from '../../context/AppContext';
 import { ORIENTAL_MINDORO_MUNICIPALITIES, ROXAS_BARANGAYS } from '../../constants';
 import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
 import { PesoReferralSlip } from '../../types';
+import ehanapLogo from '../../assets/ehanap-logo.png';
+import ehanapIcon from '../../assets/ehanap-icon.png';
 import { 
   BarChart3, 
   TrendingUp, 
@@ -1165,8 +1167,12 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             
             {/* Modal Header */}
             <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-400" />
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={ehanapIcon}
+                  alt="eHANAP Logo"
+                  className="w-6 h-6 rounded-md object-contain shrink-0"
+                />
                 <h2 className="text-sm font-bold uppercase tracking-wider">
                   Official PESO Report Preview
                 </h2>
@@ -1181,6 +1187,11 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
               
               {/* Header Letterhead */}
               <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
+                <img
+                  src={ehanapLogo}
+                  alt="eHANAP Logo"
+                  className="w-11 h-11 object-contain mx-auto mb-1.5"
+                />
                 <p className="text-xs uppercase font-sans font-bold tracking-widest text-slate-500">Republic of the Philippines</p>
                 <p className="text-sm font-bold uppercase font-sans">Provincial Government of Oriental Mindoro</p>
                 <p className="text-base font-black font-sans text-indigo-950">PROVINCIAL PUBLIC EMPLOYMENT SERVICE OFFICE (PESO)</p>

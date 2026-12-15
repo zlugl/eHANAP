@@ -1,51 +1,176 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Search, CheckCircle2, UserCheck, ShieldCheck, MapPin, Building2, Briefcase } from 'lucide-react';
+import { EmployerProfile, JobPost } from '../types';
+import { isJobVisibleToSeekers } from '../utils/routeGuards';
 
 interface LandingPageProps {
   onNavigate: (view: string, params?: any) => void;
   onOpenAuth: (mode: 'login' | 'register', initialRole?: 'job_seeker' | 'employer') => void;
 }
 
-interface CandidateSample {
-  name: string;
-  barangay: string;
-  role: string;
-  education: string;
-  score: number;
-  nodes: { label: string; weight: string; score: string; status: string }[];
+interface VacancyCriteriaNode {
+  label: string;
+  weight: string;
+  detail: string;
 }
 
-const CANDIDATES: CandidateSample[] = [
-  {
-    name: 'Maria Elena Santos',
-    barangay: 'Dangay, Roxas',
-    role: 'Junior Systems Assistant',
-    education: 'BS Information Technology',
-    score: 94,
+interface ShowcaseVacancy {
+  job: JobPost;
+  companyName: string;
+  location: string;
+  isVerified: boolean;
+  salaryDisplay: string;
+  qualificationType: string;
+  nodes: VacancyCriteriaNode[];
+}
+
+function formatVacancySalary(job: JobPost): string {
+  if (job.salaryRange && job.salaryRange.trim()) {
+    return job.salaryRange.trim();
+  }
+  const hasMin = typeof job.minSalary === 'number' && job.minSalary > 0;
+  const hasMax = typeof job.maxSalary === 'number' && job.maxSalary > 0;
+  const unit = job.payFrequency && /day/i.test(job.payFrequency) ? '/day' : '/month';
+  if (hasMin && hasMax) {
+    return `₱${job.minSalary!.toLocaleString()} – ₱${job.maxSalary!.toLocaleString()}${unit}`;
+  }
+  if (hasMin) return `₱${job.minSalary!.toLocaleString()}+${unit}`;
+  if (hasMax) return `Up to ₱${job.maxSalary!.toLocaleString()}${unit}`;
+  return 'Competitive rate';
+}
+
+function deriveQualificationType(job: JobPost): string {
+  const edu = (job.minEducationalAttainment || job.requiredEducationLevel || '').toLowerCase();
+  const hasLicense = Boolean(
+    (job.requiredLicenses && job.requiredLicenses.length > 0) ||
+    (job.requiredCertifications &&
+      job.requiredCertifications.some((c) => /prc|civil service|license/i.test(c)))
+  );
+  const hasTesda = Boolean(
+    (job.preferredTesdaQualifications && job.preferredTesdaQualifications.length > 0) ||
+    (job.requiredCertifications &&
+      job.requiredCertifications.some((c) => /tesda|nc\s?i+/i.test(c)))
+  );
+  const needsDegree =
+    /bachelor|college|degree|bs\b|ab\b/i.test(edu) ||
+    Boolean(job.preferredCourses && job.preferredCourses.length > 0);
+
+  if (needsDegree && hasLicense) return 'Degree + License Required';
+  if (needsDegree && hasTesda) return 'Degree / Technical';
+  if (needsDegree) return 'Degree Required';
+  if (hasTesda || /vocational|tesda|associate|technical/i.test(edu)) {
+    return 'Skill-Based / Vocational';
+  }
+  return 'Skill-Based';
+}
+
+function buildShowcaseVacancy(job: JobPost, employers: EmployerProfile[]): ShowcaseVacancy {
+  const matchedEmployer = employers.find((e) => e.id === job.employerId);
+  const companyName = matchedEmployer?.companyName || job.companyName || 'Local Roxas Employer';
+  const location =
+    job.workLocation?.trim() ||
+    job.municipality?.trim() ||
+    matchedEmployer?.municipality?.trim() ||
+    'Roxas, Oriental Mindoro';
+  const isVerified = matchedEmployer
+    ? matchedEmployer.status === 'verified'
+    : Boolean(job.companyVerified);
+
+  const rawWeights = job.matchWeights;
+  let eduW = 25;
+  let skillsW = 35;
+  let expW = 20;
+  let credW = 20;
+
+  if (rawWeights) {
+    const sum =
+      (rawWeights.education || 0) +
+      (rawWeights.skills || 0) +
+      (rawWeights.experience || 0) +
+      (rawWeights.eligibility || 0);
+    if (sum > 0) {
+      eduW = Math.round(((rawWeights.education || 0) / sum) * 100);
+      skillsW = Math.round(((rawWeights.skills || 0) / sum) * 100);
+      expW = Math.round(((rawWeights.experience || 0) / sum) * 100);
+      credW = Math.max(0, 100 - eduW - skillsW - expW);
+    }
+  }
+
+  const courses = (job.preferredCourses || []).filter(Boolean);
+  const educationDetail =
+    courses.length > 0
+      ? courses.slice(0, 3).join(' / ')
+      : job.preferredDegree && !/^(any|none|n\/a|any course \/ skill-based)$/i.test(job.preferredDegree.trim())
+        ? job.preferredDegree.trim()
+        : job.minEducationalAttainment || 'High School / SHS Graduate';
+
+  const skillsList = Array.from(
+    new Set(
+      [
+        ...(job.requiredSkills || []),
+        ...(job.skillsRequired || []),
+        ...(job.technicalSkills || []),
+        ...(job.preferredSkills || []),
+      ].filter(Boolean)
+    )
+  );
+  const skillsDetail =
+    skillsList.length > 0
+      ? skillsList.slice(0, 3).join(', ')
+      : job.category || 'Core role skills';
+
+  const experienceDetail =
+    job.minExperienceYears > 0
+      ? `${job.minExperienceYears}+ ${job.minExperienceYears === 1 ? 'year' : 'years'} (${job.careerLevel || 'Experienced'})`
+      : job.openToFreshGraduates
+        ? `${job.careerLevel || 'Entry-Level'} · open to fresh grads`
+        : job.careerLevel || 'Entry-Level / Skill-Based';
+
+  const credentialsList = Array.from(
+    new Set(
+      [
+        ...(job.requiredLicenses || []),
+        ...(job.requiredCertifications || []),
+        ...(job.preferredTesdaQualifications || []),
+      ].filter(Boolean)
+    )
+  );
+  const credentialsDetail =
+    credentialsList.length > 0
+      ? credentialsList.slice(0, 2).join(' / ')
+      : 'PESO identity & qualification check';
+
+  return {
+    job,
+    companyName,
+    location,
+    isVerified,
+    salaryDisplay: formatVacancySalary(job),
+    qualificationType: deriveQualificationType(job),
     nodes: [
-      { label: 'Educational attainment', weight: '12%', score: '12%', status: 'meets requirement' },
-      { label: 'Degree alignment', weight: '25%', score: '25%', status: 'exact alignment' },
-      { label: 'Skills competency', weight: '35%', score: '29%', status: '5 of 6 matched domains' },
-      { label: 'Work experience', weight: '20%', score: '20%', status: '2 verifiable years' },
-      { label: 'Verified credentials', weight: '8%', score: '8%', status: 'civil service passer' },
+      {
+        label: 'Educational attainment / courses',
+        weight: `${eduW}%`,
+        detail: educationDetail,
+      },
+      {
+        label: 'Skills competency',
+        weight: `${skillsW}%`,
+        detail: skillsDetail,
+      },
+      {
+        label: 'Work experience / level',
+        weight: `${expW}%`,
+        detail: experienceDetail,
+      },
+      {
+        label: 'Verified credentials / licenses',
+        weight: `${credW}%`,
+        detail: credentialsDetail,
+      },
     ],
-  },
-  {
-    name: 'Roberto D. Alcantara',
-    barangay: 'Bagumbayan, Roxas',
-    role: 'Warehouse Assistant',
-    education: 'TVET Automotive & Logistics',
-    score: 88,
-    nodes: [
-      { label: 'Educational attainment', weight: '12%', score: '12%', status: 'meets requirement' },
-      { label: 'Degree alignment', weight: '25%', score: '20%', status: 'related technical trade' },
-      { label: 'Skills competency', weight: '35%', score: '28%', status: '4 of 6 matched domains' },
-      { label: 'Work experience', weight: '20%', score: '20%', status: '3 verifiable years' },
-      { label: 'Verified credentials', weight: '8%', score: '8%', status: 'tesda national certificate' },
-    ],
-  },
-];
+  };
+}
 
 const FAQS = [
   {
@@ -95,9 +220,47 @@ const TIERS = [
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth }) => {
   const { jobPosts, employers } = useApp();
-  const [activeCandidateIndex, setActiveCandidateIndex] = useState(0);
+  const [selectedJobId, setSelectedJobId] = useState<string>('');
 
-  const activeCandidate = CANDIDATES[activeCandidateIndex];
+  // Live active job vacancies from verified employers stored in Supabase (diverse employers first)
+  const showcaseVacancies = useMemo<ShowcaseVacancy[]>(() => {
+    const visibleJobs = jobPosts.filter((job) => isJobVisibleToSeekers(job, employers));
+    if (visibleJobs.length === 0) return [];
+
+    const picked: JobPost[] = [];
+    const seenEmployers = new Set<string>();
+    const seenIds = new Set<string>();
+
+    // First pass: one vacancy per distinct employer for broad showcase diversity
+    for (const job of visibleJobs) {
+      if (picked.length >= 6) break;
+      const empKey = job.employerId || job.companyName;
+      if (!seenEmployers.has(empKey)) {
+        picked.push(job);
+        seenEmployers.add(empKey);
+        seenIds.add(job.id);
+      }
+    }
+
+    // Second pass: fill remaining slots if fewer than 6 distinct employers
+    for (const job of visibleJobs) {
+      if (picked.length >= 6) break;
+      if (!seenIds.has(job.id)) {
+        picked.push(job);
+        seenIds.add(job.id);
+      }
+    }
+
+    return picked.map((job) => buildShowcaseVacancy(job, employers));
+  }, [jobPosts, employers]);
+
+  const activeVacancy = useMemo(
+    () =>
+      showcaseVacancies.find((item) => item.job.id === selectedJobId) ||
+      showcaseVacancies[0] ||
+      null,
+    [showcaseVacancies, selectedJobId]
+  );
 
   return (
     <div className="min-h-dvh bg-[var(--color-paper)] text-[var(--color-ink)] font-sans antialiased">
@@ -105,7 +268,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
       <section className="pt-8 pb-12 sm:pt-12 sm:pb-20 border-b border-[var(--color-rule)]">
         <div className="max-w-[var(--container)] mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            
+
             {/* Columns 1 to 5: Headline, Lede, Actions */}
             <div className="lg:col-span-5 space-y-5 sm:space-y-6 text-left">
               <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-[var(--color-ink)]">
@@ -147,72 +310,141 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 data-kind="product"
                 className="entry notebook p-4 sm:p-6 border border-[var(--color-ink)] shadow-[var(--shadow-lift)]"
               >
-                {/* Header Row */}
-                <div className="flex items-start justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[var(--color-ink)]">
-                  <div className="min-w-0">
-                    <span className="text-xs text-[var(--color-muted)] block">Decision tree matching engine</span>
-                    <span className="font-display text-lg font-semibold text-[var(--color-ink)] block truncate">
-                      {activeCandidate.role}
-                    </span>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs text-[var(--color-muted)] block">Rank compatibility</span>
-                    <span className="num font-display text-2xl font-semibold text-[var(--color-accent)]">
-                      {activeCandidate.score}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Candidate Selector Switcher */}
-                <div className="py-3 grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-2 border-b border-[var(--color-rule)]" role="tablist" aria-label="Sample candidate evaluation">
-                  {CANDIDATES.map((cand, idx) => (
-                    <button
-                      key={cand.name}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeCandidateIndex === idx}
-                      onClick={() => setActiveCandidateIndex(idx)}
-                      className={`min-h-[44px] px-3 py-2 rounded-[var(--radius-pill)] border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] min-w-0 ${
-                        activeCandidateIndex === idx
-                          ? 'bg-[var(--color-ink)] text-[var(--color-paper)] border-[var(--color-ink)] font-semibold shadow-xs'
-                          : 'bg-[var(--color-paper-2)] text-[var(--color-ink)] border-[var(--color-rule)] hover:bg-[var(--color-paper-3)]'
-                      }`}
-                    >
-                      <span className="block text-xs font-semibold truncate">{cand.name}</span>
-                      <span className="block text-[11px] opacity-80 truncate">{cand.barangay}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Candidate Overview */}
-                <div className="py-3 text-xs text-[var(--color-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--color-rule)]">
-                  <span>Educational attainment: <strong className="text-[var(--color-ink)] font-medium">{activeCandidate.education}</strong></span>
-                  <span className="text-[var(--color-green)] font-medium">PESO verified profile</span>
-                </div>
-
-                {/* Five Evaluation Nodes Table */}
-                <div className="divide-y divide-[var(--color-rule)] text-sm">
-                  {activeCandidate.nodes.map((node) => (
-                    <div key={node.label} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        <span className="font-medium text-[var(--color-ink)]">{node.label}</span>
-                        <span className="num text-xs text-[var(--color-muted)]">(weight {node.weight})</span>
+                {activeVacancy ? (
+                  <>
+                    {/* Header Row */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 pb-3.5 sm:pb-4 border-b border-[var(--color-ink)]">
+                      <div className="min-w-0">
+                        <span className="text-xs text-[var(--color-muted)] block">
+                          Decision tree matching engine
+                        </span>
+                        <span className="font-display text-lg font-semibold text-[var(--color-ink)] block truncate">
+                          {activeVacancy.job.title}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between sm:justify-end gap-3 text-xs sm:text-sm">
-                        <span className="text-[var(--color-muted)]">{node.status}</span>
-                        <span className="num font-semibold text-[var(--color-ink)] sm:w-12 text-right">
-                          {node.score}
+                      <div className="sm:text-right shrink-0">
+                        <span className="text-xs text-[var(--color-muted)] block">Salary rate</span>
+                        <span className="num font-display text-base sm:text-lg font-semibold text-[var(--color-accent)]">
+                          {activeVacancy.salaryDisplay}
                         </span>
                       </div>
                     </div>
-                  ))}
-                </div>
 
-                {/* Card Footnote */}
-                <div className="mt-4 pt-3 border-t border-[var(--color-ink)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-                  <span>Evaluation complexity: O(log n)</span>
-                  <span>Roxas PESO thesis implementation</span>
-                </div>
+                    {/* Live Job Vacancy Selector Switcher */}
+                    <div
+                      className="py-3 flex items-center gap-2 border-b border-[var(--color-rule)] overflow-x-auto no-scrollbar max-w-full pb-1"
+                      role="tablist"
+                      aria-label="Live posted job vacancies"
+                    >
+                      {showcaseVacancies.map((item) => {
+                        const isSelected = item.job.id === activeVacancy.job.id;
+                        return (
+                          <button
+                            key={item.job.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isSelected}
+                            onClick={() => setSelectedJobId(item.job.id)}
+                            className={`btn btn--quiet text-xs py-1.5 px-3 min-h-[38px] whitespace-nowrap shrink-0 ${
+                              isSelected
+                                ? 'bg-[var(--color-ink)] text-[var(--color-paper)] border-[var(--color-ink)] font-semibold'
+                                : ''
+                            }`}
+                          >
+                            {item.job.title} ({item.companyName})
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Vacancy & Employer Overview */}
+                    <div className="py-3 text-xs text-[var(--color-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--color-rule)]">
+                      <span>
+                        <strong className="text-[var(--color-ink)] font-medium">
+                          {activeVacancy.companyName}
+                        </strong>{' '}
+                        · {activeVacancy.location}
+                      </span>
+                      <span className="flex items-center gap-2 flex-wrap">
+                        <span>{activeVacancy.qualificationType}</span>
+                        <span className="text-[var(--color-rule)]">·</span>
+                        <span className="text-[var(--color-green)] font-medium">
+                          {activeVacancy.isVerified ? 'PESO verified employer' : 'Pending verification'}
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Role Requirements & Decision Tree Criteria Rows */}
+                    <div className="divide-y divide-[var(--color-rule)] text-sm">
+                      {activeVacancy.nodes.map((node) => (
+                        <div
+                          key={node.label}
+                          className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2"
+                        >
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="font-medium text-[var(--color-ink)]">{node.label}</span>
+                            <span className="num text-xs text-[var(--color-muted)]">
+                              (weight {node.weight})
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs sm:text-sm">
+                            <span className="text-[var(--color-muted)] sm:text-right">
+                              {node.detail}
+                            </span>
+                            <span className="num font-semibold text-[var(--color-ink)] sm:w-12 text-right shrink-0">
+                              {node.weight}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Card Footnote */}
+                    <div className="mt-4 pt-3 border-t border-[var(--color-ink)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+                      <span>Roxas, Oriental Mindoro</span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('job-detail', { jobId: activeVacancy.job.id })}
+                        className="font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
+                      >
+                        View Vacancy →
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Empty State Header */}
+                    <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[var(--color-ink)]">
+                      <div>
+                        <span className="text-xs text-[var(--color-muted)] block">
+                          Decision tree matching engine
+                        </span>
+                        <span className="font-display text-lg font-semibold text-[var(--color-ink)]">
+                          No active job vacancies posted yet
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Empty State Body */}
+                    <div className="py-8 text-sm text-[var(--color-muted)]">
+                      <p className="leading-relaxed">
+                        Active vacancies from PESO-verified Roxas employers will appear here automatically once verified and published.
+                      </p>
+                    </div>
+
+                    {/* Card Footnote */}
+                    <div className="mt-4 pt-3 border-t border-[var(--color-ink)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+                      <span>Roxas, Oriental Mindoro</span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('jobs')}
+                        className="font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
+                      >
+                        View Vacancies →
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
