@@ -453,7 +453,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
       </section>
 
       {/* Narrative Workflow Stage 1.0 */}
-      <section className="py-12 sm:py-16 lg:py-24 border-b border-[var(--color-rule)] bg-[var(--color-paper)]">
+      <section
+        id="how-it-works"
+        className="scroll-mt-16 py-12 sm:py-16 lg:py-24 border-b border-[var(--color-rule)] bg-[var(--color-paper)]"
+      >
         <div className="max-w-[var(--container)] mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             <div className="lg:col-span-5 space-y-4">

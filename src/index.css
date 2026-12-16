@@ -121,6 +121,10 @@
   max-height: 100vh;
   max-height: 100dvh;
 }
+.max-h-mobile-menu {
+  max-height: calc(100vh - 8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
 .safe-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }

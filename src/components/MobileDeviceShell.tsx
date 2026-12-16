@@ -29,11 +29,11 @@ export const MobileDeviceShell: React.FC<MobileDeviceShellProps> = ({ children }
 
   // On real mobile viewports (< 768px wide or < 500px tall), render edge-to-edge cleanly
   if (isNativeMobile) {
-    return <div className="relative min-h-app-shell overflow-x-hidden">{children}</div>;
+    return <div className="relative min-h-app-shell [overflow-x:clip]">{children}</div>;
   }
 
   return (
-    <div className="relative min-h-app-shell overflow-x-hidden">
+    <div className="relative min-h-app-shell [overflow-x:clip]">
       {isSimulatedMobile ? (
         /* ================= INSTANT LIVE MOBILE QA PREVIEW CONTAINER ================= */
         <div className="min-h-app-shell bg-slate-950/95 py-3 px-3 flex flex-col items-center justify-start gap-2.5">

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { useViewportMode } from '../hooks/useViewportMode';
 import { NotificationDrawer } from './NotificationDrawer';
 import { getFilteredUserNotifications } from '../utils/notificationUtils';
 import { isSeekerProfileComplete, isEmployerProfileComplete } from '../utils/routeGuards';
@@ -51,10 +52,35 @@ export const Navbar: React.FC<NavbarProps> = ({
     currentSeekerProfile
   } = useApp();
 
+  const { mode } = useViewportMode();
+  const headerRef = useRef<HTMLElement>(null);
   const isSeekerIncomplete = currentUser?.role === 'job_seeker' && !isSeekerProfileComplete(currentUser, currentSeekerProfile);
   const isEmployerIncomplete = currentUser?.role === 'employer' && !isEmployerProfileComplete(currentUser, currentEmployerProfile);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Close mobile/tablet dropdown on viewport switch, route change, or desktop resize
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [mode, currentView]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown, { capture: true });
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, { capture: true });
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isMobileMenuOpen]);
 
   const userNotifs = currentUser
     ? getFilteredUserNotifications(
@@ -134,7 +160,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   const employerJobCount = jobPosts?.filter(j => j.employerId === currentEmployerProfile?.id).length || 0;
 
   return (
-    <header className="sticky top-0 z-40 bg-[var(--color-paper-2)] border-b border-[var(--color-rule)]">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-50 overflow-visible bg-[#FFFFFF] dark:bg-[#17191E] border-b border-[var(--color-rule)] safe-top safe-x"
+    >
       <div className="max-w-[var(--container)] mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
 
@@ -276,8 +305,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors cursor-pointer shrink-0"
-              aria-label="Toggle mobile menu"
+              aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav-dropdown"
             >
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

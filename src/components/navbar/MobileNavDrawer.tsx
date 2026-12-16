@@ -16,7 +16,10 @@ import {
   Lock,
   FileCheck2,
   User,
-  LogOut
+  LogOut,
+  Compass,
+  FileText,
+  Shield
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { isEmployerVerifiedToPostJobs } from '../../utils/routeGuards';
@@ -72,20 +75,30 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
     onNavigate(view);
   };
 
+  const handleHowItWorks = () => {
+    onClose();
+    if (currentView !== 'landing') {
+      onNavigate('landing');
+      window.setTimeout(() => {
+        document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    } else {
+      document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleLogout = () => {
     onClose();
     onLogout();
   };
 
   return (
-    <div
-      className="lg:hidden fixed inset-0 top-16 z-50 bg-black/40 backdrop-blur-xs flex flex-col justify-start animate-in fade-in duration-150"
-      onClick={onClose}
+    <nav
+      id="mobile-nav-dropdown"
+      aria-label="Mobile navigation menu"
+      className="absolute top-full left-0 right-0 z-50 bg-[#FFFFFF] dark:bg-[#17191E] border-b border-[var(--color-rule)] shadow-2xl max-h-mobile-menu overflow-y-auto overscroll-contain safe-x"
     >
-      <div
-        className="bg-[var(--color-paper-2)] border-b border-[var(--color-rule)] px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-in slide-in-from-top-2 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="px-4 py-3 space-y-2.5">
       {/* Detailed Navigation Item Rows with Icons */}
       <div className="space-y-1">
         {!currentUser ? (
@@ -93,59 +106,100 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
             <button
               type="button"
               onClick={() => handleNav('landing')}
-              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'landing'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
               }`}
             >
               <Home
-                className={`w-4 h-4 ${currentView === 'landing' ? 'text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}`}
+                className={`w-4 h-4 shrink-0 ${currentView === 'landing' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-muted)]'}`}
                 aria-hidden="true"
               />
-              <span>Welcome overview</span>
+              <span>Home</span>
             </button>
             <button
               type="button"
               onClick={() => handleNav('jobs')}
-              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'jobs'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
               }`}
             >
               <Search
-                className={`w-4 h-4 ${currentView === 'jobs' ? 'text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}`}
+                className={`w-4 h-4 shrink-0 ${currentView === 'jobs' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-muted)]'}`}
                 aria-hidden="true"
               />
-              <span>Find vacancies in Roxas</span>
+              <span>Vacancies</span>
             </button>
             <button
               type="button"
               onClick={() => handleNav('employers')}
-              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                 currentView === 'employers'
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                   : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
               }`}
             >
               <Building2
-                className={`w-4 h-4 ${currentView === 'employers' ? 'text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}`}
+                className={`w-4 h-4 shrink-0 ${currentView === 'employers' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-muted)]'}`}
                 aria-hidden="true"
               />
-              <span>Registered employers</span>
+              <span>Employers</span>
             </button>
-            <div className="pt-2 border-t border-[var(--color-rule)] flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleHowItWorks}
+              className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85"
+            >
+              <Compass
+                className="w-4 h-4 shrink-0 text-[var(--color-muted)]"
+                aria-hidden="true"
+              />
+              <span>How It Works</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('terms-of-use')}
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                currentView === 'terms-of-use'
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                  : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+              }`}
+            >
+              <FileText
+                className={`w-4 h-4 shrink-0 ${currentView === 'terms-of-use' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-muted)]'}`}
+                aria-hidden="true"
+              />
+              <span>Terms of Use</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNav('privacy-policy')}
+              className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-lg text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                currentView === 'privacy-policy'
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                  : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+              }`}
+            >
+              <Shield
+                className={`w-4 h-4 shrink-0 ${currentView === 'privacy-policy' ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-muted)]'}`}
+                aria-hidden="true"
+              />
+              <span>Privacy Policy</span>
+            </button>
+            <div className="pt-2.5 mt-1 border-t border-[var(--color-rule)] grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onOpenAuth('login');
                 }}
-                className="btn btn--quiet text-xs min-h-[40px] w-full"
+                className="btn btn--quiet text-xs min-h-[44px] py-2 px-3 w-full"
               >
                 <LogIn className="w-4 h-4" aria-hidden="true" />
-                <span>Sign in</span>
+                <span>Log In</span>
               </button>
               <button
                 type="button"
@@ -153,10 +207,10 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                   onClose();
                   onOpenAuth('register');
                 }}
-                className="btn btn--primary text-xs min-h-[40px] w-full"
+                className="btn btn--primary text-xs min-h-[44px] py-2 px-3 w-full"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Register account</span>
+                <span>Create Account</span>
               </button>
             </div>
           </>
@@ -346,7 +400,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                       onClose();
                       onOpenPostJobModal();
                     }}
-                    className="btn btn--primary text-xs min-h-[40px] w-full mt-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="btn btn--primary text-xs min-h-[44px] w-full mt-1 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {canPostJobs ? (
                       <PlusCircle className="w-4 h-4" aria-hidden="true" />
@@ -450,7 +504,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full py-2 text-[var(--color-error)] hover:bg-[var(--color-paper-3)] text-xs font-semibold rounded-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 text-[var(--color-error)] hover:bg-[var(--color-paper-3)] text-sm font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
                 <span>Sign out</span>
@@ -459,7 +513,7 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           </>
         )}
       </div>
-    </div>
-  </div>
+      </div>
+    </nav>
   );
 };

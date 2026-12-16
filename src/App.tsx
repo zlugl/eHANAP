@@ -553,7 +553,7 @@ function AppContent() {
       onNavigate={handleNavigate}
       onOpenBookmarks={() => setIsBookmarksOpen(true)}
     >
-      <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative overflow-x-hidden">
+      <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
         {/* Top Navigation Chrome: Mobile Header vs Desktop Public Navbar */}
         {isMobile ? (
           <MobileTopHeader
