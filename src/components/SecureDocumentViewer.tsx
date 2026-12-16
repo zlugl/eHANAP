@@ -641,7 +641,7 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
       onDragStart={(e) => e.preventDefault()}
       onCopy={(e) => e.preventDefault()}
       onCut={(e) => e.preventDefault()}
-      className="secure-doc-protected fixed inset-0 h-dvh z-[120] bg-[#1C1C1E]/95 flex flex-col font-['Inter',sans-serif]"
+      className="secure-doc-protected fixed inset-0 h-app-modal z-[120] bg-[#1C1C1E]/95 flex flex-col font-['Inter',sans-serif] safe-bottom"
     >
       {/* Pure White Minimalist Top Bar */}
       <header className="bg-[#FFFFFF] border-b border-[#EAEAEA] px-3.5 sm:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
@@ -651,17 +651,19 @@ export const SecureDocumentViewer: React.FC<SecureDocumentViewerProps> = ({
             <img
               src={ehanapLogo}
               alt="eHANAP Logo"
+              width={24}
+              height={24}
               className="w-full h-full object-contain"
             />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1
+              <h2
                 id={titleId}
                 className="text-xs sm:text-sm font-semibold text-[#111111] truncate"
               >
                 {file.fileName}
-              </h1>
+              </h2>
               <span className="px-2 py-0.5 rounded-full bg-[#F7F7F8] border border-[#EAEAEA] text-[10px] font-semibold text-[#6B7280] uppercase shrink-0">
                 {badgeLabel}
               </span>

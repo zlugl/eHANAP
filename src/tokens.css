@@ -24,10 +24,11 @@
   --color-muted: oklch(44% 0.012 60);
   --color-rule: oklch(88% 0.013 85);
   --color-accent: oklch(70% 0.19 40);
+  --color-accent-text: oklch(46% 0.17 38);
   --color-accent-ink: oklch(18% 0.006 60);
   --color-accent-soft: oklch(91% 0.05 50);
-  --color-focus: oklch(60% 0.19 40);
-  --color-green: oklch(48% 0.11 150);
+  --color-focus: oklch(52% 0.19 40);
+  --color-green: oklch(40% 0.12 150);
   --color-green-soft: oklch(92% 0.04 150);
   --color-contour: oklch(62% 0.07 58);
   --color-water: oklch(60% 0.05 232);
@@ -143,6 +144,7 @@ html.dark {
   --color-grid: #1D2028;
   --color-grid-strong: #2A2E39;
   --color-accent: #F08350;
+  --color-accent-text: #F59B6E;
   --color-accent-ink: #111111;
   --color-accent-soft: #2D1E17;
   --color-focus: #F08350;
@@ -173,17 +175,17 @@ html.dark {
   --color-indigo-100: #33221B;
   --color-indigo-200: #4A3024;
   --color-indigo-500: #F08350;
-  --color-indigo-600: #F08350;
+  --color-indigo-600: #C2410C;
   --color-indigo-700: #F59B6E;
 
   --color-blue-50: #162133;
   --color-blue-100: #1D2D46;
   --color-blue-500: #60A5FA;
-  --color-blue-600: #60A5FA;
+  --color-blue-600: #1D4ED8;
   --color-blue-700: #93C5FD;
 
   --color-emerald-50: #0F2921;
   --color-emerald-500: #34D399;
-  --color-emerald-600: #34D399;
+  --color-emerald-600: #047857;
   --color-emerald-700: #6EE7B7;
 }

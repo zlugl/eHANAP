@@ -98,14 +98,14 @@ const MinimalHubDialog: React.FC<{
       className="m-auto w-[calc(100%-2rem)] max-w-md bg-[#FFFFFF] text-[#111111] rounded-[20px] border border-[#EAEAEA] p-0 shadow-none overflow-hidden font-['Inter',sans-serif]"
     >
       <div className="px-5 py-4 border-b border-[#EAEAEA] flex items-center justify-between gap-3">
-        <h1 id={titleId} className="text-base font-semibold text-[#111111] tracking-tight">
+        <h2 id={titleId} className="text-base font-semibold text-[#111111] tracking-tight">
           {title}
-        </h1>
+        </h2>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close dialog"
-          className="w-9 h-9 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+          className="w-11 h-11 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center cursor-pointer transition-colors shrink-0 touch-manipulation"
         >
           <X className="w-4 h-4" />
         </button>
@@ -708,6 +708,8 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
             <img
               src={ehanapIcon}
               alt="eHANAP Logo"
+              width={40}
+              height={40}
               className="w-10 h-10 rounded-xl object-contain shrink-0"
             />
             <p className="text-[#111111] font-semibold">

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useViewportMode } from '../../hooks/useViewportMode';
 import { EmployerStatus, EmployerVerificationDocument } from '../../types';
 import { PESO_EMPLOYER_REQUIREMENTS } from '../../data/pesoEmployerRequirements';
 import { SecureDocumentViewer } from '../../components/SecureDocumentViewer';
@@ -12,7 +13,9 @@ import {
   X,
   FileCheck,
   Eye,
-  AlertCircle
+  AlertCircle,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 
 interface AdminVerificationsPageProps {
@@ -22,8 +25,10 @@ interface AdminVerificationsPageProps {
 
 export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({ initialEmployerId }) => {
   const { employers, verifyEmployer, showToast } = useApp();
+  const { isMobile } = useViewportMode();
   const [filter, setFilter] = useState<'all' | 'pending_verification' | 'for_compliance' | 'verified' | 'rejected' | 'incomplete'>('all');
   const [selectedEmployerId, setSelectedEmployerId] = useState<string | null>(initialEmployerId || null);
+  const [expandedMobileEmpId, setExpandedMobileEmpId] = useState<string | null>(initialEmployerId || null);
   const [verificationNotes, setVerificationNotes] = useState('');
   const [previewDoc, setPreviewDoc] = useState<EmployerVerificationDocument | null>(null);
 
@@ -128,6 +133,179 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({ 
               ? `There are currently no employers with "${filter.replace(/_/g, ' ')}" status.`
               : 'There are currently no employers registered in the system.'}
           </p>
+        </div>
+      ) : isMobile ? (
+        /* Mobile Single-Column Expandable Employer Verification Queue */
+        <div className="space-y-3">
+          {filteredEmployers.map((emp) => {
+            const isExpanded = expandedMobileEmpId === emp.id;
+            const docs = emp.documents || [];
+            const isEmpComplete = Boolean(
+              emp.isProfileCompleted &&
+                emp.companyName?.trim() &&
+                emp.representativeName?.trim() &&
+                emp.contactNumber?.trim() &&
+                emp.address?.trim()
+            );
+            const canVerifyEmp = Boolean(isEmpComplete && docs.length > 0);
+
+            return (
+              <article
+                key={emp.id}
+                className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpandedMobileEmpId(isExpanded ? null : emp.id);
+                    setSelectedEmployerId(emp.id);
+                  }}
+                  aria-expanded={isExpanded}
+                  className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left cursor-pointer touch-manipulation"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">
+                        {emp.companyName || 'Unnamed Employer'}
+                      </h3>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase shrink-0 border ${
+                          emp.status === 'verified'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : emp.status === 'pending_verification' || emp.status === 'pending'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : emp.status === 'for_compliance'
+                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                            : 'bg-slate-100 text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {emp.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                      {emp.municipality || 'Roxas'} · {docs.length} file{docs.length === 1 ? '' : 's'} uploaded
+                    </p>
+                  </div>
+                  <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </span>
+                </button>
+
+                {isExpanded && (
+                  <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/70 space-y-4">
+                    <div className="grid grid-cols-1 gap-2 text-xs bg-white p-3.5 rounded-xl border border-slate-200/80">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Representative</span>
+                        <span className="font-semibold text-slate-800">{emp.representativeName || 'Not provided'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Email &amp; Contact</span>
+                        <span className="font-semibold text-slate-800">
+                          {emp.email || 'Not provided'} · {emp.contactNumber || 'No phone'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Permits / DTI / BIR</span>
+                        <span className="font-mono text-[11px] font-semibold text-slate-800">
+                          {emp.businessPermitNo || 'No permit #'} · {emp.dtiSecRegistration || 'No DTI/SEC'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-900">
+                        Uploaded Verification Documents ({docs.length})
+                      </p>
+                      {docs.length === 0 ? (
+                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                          No documents uploaded yet. Approval unlocks after documents are uploaded.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {docs.map((doc, idx) => (
+                            <button
+                              key={doc.id || idx}
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="w-full min-h-[48px] p-3 rounded-xl border border-emerald-200 bg-white flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900 truncate">
+                                  {doc.requirementTitle || 'Verification Document'}
+                                </p>
+                                <p className="text-[11px] font-mono text-indigo-700 truncate">
+                                  {doc.fileName}
+                                </p>
+                              </div>
+                              <span className="px-3 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0">
+                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Inspect</span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-slate-200">
+                      <textarea
+                        rows={2}
+                        value={verificationNotes}
+                        onChange={(e) => setVerificationNotes(e.target.value)}
+                        placeholder="Verification notes or compliance remarks..."
+                        className="w-full px-3 py-2.5 text-base border border-slate-300 rounded-xl bg-white"
+                      />
+                      <div className="grid grid-cols-1 gap-2">
+                        <button
+                          type="button"
+                          disabled={!canVerifyEmp}
+                          onClick={() => {
+                            verifyEmployer(emp.id, 'verified', verificationNotes);
+                            setVerificationNotes('');
+                          }}
+                          className="w-full min-h-[44px] px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+                        >
+                          <Check className="w-4 h-4" aria-hidden="true" />
+                          <span>Approve &amp; Verify Employer</span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const notes =
+                                verificationNotes ||
+                                "Please submit a clear copy of your updated Mayor's Business Permit and valid BIR 2303 Certificate.";
+                              verifyEmployer(emp.id, 'for_compliance', notes);
+                              setVerificationNotes('');
+                            }}
+                            className="min-h-[44px] px-3 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
+                          >
+                            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Compliance</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              verifyEmployer(emp.id, 'rejected', verificationNotes);
+                              setVerificationNotes('');
+                            }}
+                            className="min-h-[44px] px-3 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
+                          >
+                            <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Reject</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

@@ -12,19 +12,17 @@ export const GuestNav: React.FC<GuestNavProps> = ({ currentView, onNavigate }) =
       <button
         type="button"
         onClick={() => onNavigate('landing')}
-        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${
-          currentView === 'landing'
-            ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
-            : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
-        }`}
+        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${currentView === 'landing'
+          ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
+          : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
+          }`}
         title="Home"
       >
         <Home
-          className={`w-4 h-4 mb-0.5 ${
-            currentView === 'landing'
-              ? 'text-[var(--color-accent)]'
-              : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
-          }`}
+          className={`w-4 h-4 mb-0.5 ${currentView === 'landing'
+            ? 'text-[var(--color-accent)]'
+            : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
+            }`}
           aria-hidden="true"
         />
         <span>Home</span>
@@ -33,19 +31,17 @@ export const GuestNav: React.FC<GuestNavProps> = ({ currentView, onNavigate }) =
       <button
         type="button"
         onClick={() => onNavigate('jobs')}
-        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${
-          currentView === 'jobs'
-            ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
-            : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
-        }`}
+        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${currentView === 'jobs'
+          ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
+          : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
+          }`}
         title="Find Jobs"
       >
         <Search
-          className={`w-4 h-4 mb-0.5 ${
-            currentView === 'jobs'
-              ? 'text-[var(--color-accent)]'
-              : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
-          }`}
+          className={`w-4 h-4 mb-0.5 ${currentView === 'jobs'
+            ? 'text-[var(--color-accent)]'
+            : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
+            }`}
           aria-hidden="true"
         />
         <span>Vacancies</span>
@@ -54,19 +50,17 @@ export const GuestNav: React.FC<GuestNavProps> = ({ currentView, onNavigate }) =
       <button
         type="button"
         onClick={() => onNavigate('employers')}
-        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${
-          currentView === 'employers'
-            ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
-            : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
-        }`}
+        className={`h-full flex flex-col items-center justify-center px-3.5 sm:px-4 border-b-2 transition-colors cursor-pointer text-xs group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 ${currentView === 'employers'
+          ? 'border-[var(--color-accent)] font-semibold text-[var(--color-ink)]'
+          : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-rule)] hover:text-[var(--color-ink)] font-medium'
+          }`}
         title="Employers"
       >
         <Building2
-          className={`w-4 h-4 mb-0.5 ${
-            currentView === 'employers'
-              ? 'text-[var(--color-accent)]'
-              : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
-          }`}
+          className={`w-4 h-4 mb-0.5 ${currentView === 'employers'
+            ? 'text-[var(--color-accent)]'
+            : 'text-[var(--color-muted)] group-hover:text-[var(--color-ink)]'
+            }`}
           aria-hidden="true"
         />
         <span>Employers</span>

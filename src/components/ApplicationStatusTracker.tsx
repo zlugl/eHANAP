@@ -16,6 +16,7 @@ import {
   resolveInterviewDetails,
 } from '../utils/applicationStatusUtils';
 import { ChevronDown, ChevronUp, FileText, ArrowUpRight } from 'lucide-react';
+import { useViewportMode } from '../hooks/useViewportMode';
 
 export interface ApplicationStatusTrackerProps {
   application: Application;
@@ -76,10 +77,14 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
   onScheduleInterview,
   className = '',
 }) => {
+  const { isMobile } = useViewportMode();
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [showOfferCard, setShowOfferCard] = useState(false);
   const [showRescheduleInput, setShowRescheduleInput] = useState(false);
   const [rescheduleNote, setRescheduleNote] = useState('');
   const [showFullHistory, setShowFullHistory] = useState(false);
+
+  const showDetails = !isMobile || mobileExpanded;
 
   const refId = getApplicationRefId(application);
   const statusMeta = getStatusDisplayMeta(application.currentStatus);
@@ -189,15 +194,47 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
           </div>
         </div>
 
-        {/* Status Pill */}
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border shrink-0 whitespace-nowrap ${toneClasses.pill}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${toneClasses.dot}`} />
-          <span>{isEmployer ? statusMeta.employerListLabel : statusMeta.label}</span>
-        </span>
+        {/* Status Pill & Mobile Expand Toggle */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border shrink-0 whitespace-nowrap ${toneClasses.pill}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${toneClasses.dot}`} />
+            <span>{isEmployer ? statusMeta.employerListLabel : statusMeta.label}</span>
+          </span>
+
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setMobileExpanded((prev) => !prev)}
+              aria-expanded={mobileExpanded}
+              aria-label={mobileExpanded ? 'Collapse application timeline' : 'Expand application timeline'}
+              className="w-11 h-11 rounded-xl border border-[#EAEAEA] bg-[#F7F7F8] text-[#111111] flex items-center justify-center cursor-pointer touch-manipulation shrink-0"
+            >
+              {mobileExpanded ? (
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
+      {/* Compact Mobile Tap Bar when collapsed */}
+      {isMobile && !mobileExpanded && (
+        <button
+          type="button"
+          onClick={() => setMobileExpanded(true)}
+          className="w-full min-h-[44px] px-5 py-2.5 border-t border-[#EAEAEA] bg-[#F7F7F8]/70 flex items-center justify-between text-xs font-medium text-[#525866] hover:text-[#111111] cursor-pointer touch-manipulation"
+        >
+          <span>Applied {displayAppliedDate} · Tap to view status stepper</span>
+          <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </button>
+      )}
+
+      {showDetails && (
+        <>
       {/* Metadata Grid separated by thin divider */}
       <div className="mx-5 sm:mx-6 py-4 border-y border-[#EAEAEA] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
         <div className="min-w-0">
@@ -597,6 +634,8 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
           </div>
         )}
       </div>
+        </>
+      )}
     </article>
   );
 };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, MapPin, DollarSign, RotateCcw, Check, SlidersHorizontal } from 'lucide-react';
 import { ROXAS_BARANGAYS, JOB_CATEGORIES } from '../constants';
+import { useViewportMode } from '../hooks/useViewportMode';
 
 export interface FilterState {
   location: string;
@@ -28,6 +29,7 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
   onApplyFilters,
   onResetFilters,
 }) => {
+  const { isMobile } = useViewportMode();
   const [localFilters, setLocalFilters] = useState<FilterState>(filters);
 
   // Sync when opened
@@ -83,12 +85,20 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div
+      className={`fixed inset-0 z-50 flex justify-center bg-slate-950/60 backdrop-blur-sm ${
+        isMobile ? 'items-end p-0' : 'items-center p-4'
+      }`}
+    >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        initial={{ opacity: 0, scale: isMobile ? 1 : 0.95, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh]"
+        exit={{ opacity: 0, scale: isMobile ? 1 : 0.95, y: 24 }}
+        className={`w-full bg-white shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] ${
+          isMobile
+            ? 'rounded-t-[24px] rounded-b-none safe-bottom'
+            : 'max-w-lg rounded-3xl'
+        }`}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">

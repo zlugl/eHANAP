@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://ehanap-zlugls-projects.vercel.app/sitemap.xml
+Sitemap: https://ehanap-gamma.vercel.app/sitemap.xml

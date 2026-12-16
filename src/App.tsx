@@ -60,6 +60,10 @@ import { motion, AnimatePresence } from 'motion/react';
 
 // Color UI Design System Modals & Device Frame
 import { MobileDeviceShell } from './components/MobileDeviceShell';
+import { DesktopRoleSidebar } from './components/layout/DesktopRoleSidebar';
+import { MobileTopHeader } from './components/layout/MobileTopHeader';
+import { MobileRoleQuickNav } from './components/navbar/MobileRoleQuickNav';
+import { ViewportModeProvider, useViewportMode } from './hooks/useViewportMode';
 import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
 import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
 import { GoogleRolePromptModal } from './components/GoogleRolePromptModal';
@@ -200,6 +204,7 @@ function getPathForView(view: string, params?: any): string | null {
 
 function AppContent() {
   const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, isPasswordRecovery, showToast, dismissToast } = useApp();
+  const { isMobile, isDesktop, isSimulatedMobile } = useViewportMode();
   const initialRoute = React.useMemo(
     () => (typeof window !== 'undefined' ? resolveInitialRouteFromPath(window.location.pathname) : { view: 'landing', params: {} }),
     []
@@ -263,16 +268,23 @@ function AppContent() {
     }
   }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView, dismissToast, showLoginSuccessToast]);
 
-  // Dynamic page <title> and <meta name="description"> per active view
+  // Dynamic page <title> and <meta name="description"> per active view or auth modal
   React.useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (authModalOpen) {
+      document.title =
+        authMode === 'register'
+          ? 'Create Account | eHANAP PESO Roxas'
+          : 'Sign In | eHANAP PESO Roxas';
+      return;
+    }
     const meta = ROUTE_META[currentView] || ROUTE_META.landing;
     document.title = meta.title;
     const descEl = document.querySelector('meta[name="description"]');
     if (descEl) {
       descEl.setAttribute('content', meta.description);
     }
-  }, [currentView]);
+  }, [currentView, authModalOpen, authMode]);
 
   // Handle browser back/forward navigation across URL-synced routes
   React.useEffect(() => {
@@ -522,6 +534,17 @@ function AppContent() {
     (currentUser && isEmployerView && currentUser.role !== 'employer') ||
     (currentUser && isAdminView && currentUser.role !== 'admin');
 
+  const isSetupWizard =
+    currentView === 'seeker-profile-setup' || currentView === 'employer-profile-setup';
+  const isSeekerIncomplete =
+    currentUser?.role === 'job_seeker' &&
+    !isSeekerProfileComplete(currentUser, currentSeekerProfile);
+  const isEmployerIncomplete =
+    currentUser?.role === 'employer' &&
+    !isEmployerProfileComplete(currentUser, currentEmployerProfile);
+  const showDesktopSidebar =
+    isDesktop && Boolean(currentUser) && !isSetupWizard && currentView !== 'landing';
+
   return (
     <MobileDeviceShell
       isMobileDeviceMode={isMobileDeviceMode}
@@ -530,18 +553,48 @@ function AppContent() {
       onNavigate={handleNavigate}
       onOpenBookmarks={() => setIsBookmarksOpen(true)}
     >
-      <div className="min-h-dvh flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative">
-        {/* Navigation Header */}
-        <Navbar
-          currentView={currentView}
-          onNavigate={handleNavigate}
-          onOpenAuth={handleOpenAuth}
-          onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
-          onOpenPostJobModal={handleOpenPostJobModalGuarded}
-        />
+      <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative overflow-x-hidden">
+        {/* Top Navigation Chrome: Mobile Header vs Desktop Public Navbar */}
+        {isMobile ? (
+          <MobileTopHeader
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenAuth={handleOpenAuth}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
+          />
+        ) : !showDesktopSidebar ? (
+          <Navbar
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenAuth={handleOpenAuth}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
+          />
+        ) : null}
 
+      {/* Main Content Shell (with Fixed Left Sidebar on Desktop Role Portals) */}
+      <div className={showDesktopSidebar ? 'flex flex-1 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
+        {showDesktopSidebar && (
+          <DesktopRoleSidebar
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
+          />
+        )}
+
+      <div className="flex-1 flex flex-col min-w-0">
       {/* Main View Container */}
-      <main className="flex-1">
+      <main
+        className={`flex-1 min-w-0 ${
+          isMobile
+            ? isSimulatedMobile
+              ? 'pb-4 safe-x'
+              : 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] safe-x'
+            : ''
+        }`}
+      >
         {/* If user tries to access a protected route without permissions */}
         {isUnauthorized ? (
           <div className="max-w-xl mx-auto my-16 p-8 bg-[var(--color-paper-2)] rounded-[var(--radius-card)] border border-[var(--color-rule)] shadow-[var(--shadow-card)] text-center space-y-4">
@@ -858,6 +911,20 @@ function AppContent() {
 
       {/* Footer */}
       <Footer onNavigate={handleNavigate} />
+      </div>
+      </div>
+
+      {/* Role-Specific 4-Tab Fixed Mobile Bottom Navigation */}
+      {isMobile && (
+        <MobileRoleQuickNav
+          currentView={currentView}
+          currentUser={currentUser}
+          isSeekerIncomplete={isSeekerIncomplete}
+          isEmployerIncomplete={isEmployerIncomplete}
+          onNavigate={handleNavigate}
+          onOpenAuth={handleOpenAuth}
+        />
+      )}
     </div>
 
 
@@ -874,8 +941,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <ViewportModeProvider>
+      <AppProvider>
+        <AppContent />
+      </AppProvider>
+    </ViewportModeProvider>
   );
 }

@@ -5,6 +5,7 @@ import { isProfileComplete } from '../utils/routeGuards';
 import ehanapLogo from '../assets/ehanap-logo.png';
 import ehanapIcon from '../assets/ehanap-icon.png';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { useViewportMode } from '../hooks/useViewportMode';
 import {
   checkSubmissionCooldown,
   recordSubmissionTimestamp,
@@ -83,6 +84,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     hasAdminAccount,
   } = useAuth();
   const { showToast } = useToast();
+  const { isMobile } = useViewportMode();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [role, setRole] = useState<'job_seeker' | 'employer' | 'admin'>(initialRole);
@@ -469,8 +471,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto [scrollbar-color:var(--color-muted)_var(--color-paper)] motion-safe:animate-in motion-safe:fade-in duration-150">
-      <div className="min-h-dvh bg-[var(--color-paper)] flex flex-col justify-start pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4">
+    <div
+      className={
+        isMobile
+          ? 'fixed inset-0 z-50 h-app-modal bg-[var(--color-paper)] text-[var(--color-ink)] overflow-y-auto [scrollbar-color:var(--color-muted)_var(--color-paper)] motion-safe:animate-in motion-safe:fade-in duration-150'
+          : 'fixed inset-0 z-50 bg-black/55 backdrop-blur-xs text-[var(--color-ink)] overflow-y-auto flex items-center justify-center p-4 motion-safe:animate-in motion-safe:fade-in duration-150'
+      }
+      onClick={!isMobile ? handleCloseModal : undefined}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={
+          isMobile
+            ? 'min-h-app-shell bg-[var(--color-paper)] flex flex-col justify-start pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] safe-x px-4'
+            : 'bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-[22px] shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-6 my-auto'
+        }
+      >
         <div className="max-w-sm sm:max-w-md mx-auto w-full space-y-6">
           {/* Top Navigation Bar */}
           <div className="flex items-center justify-between py-1">
@@ -518,6 +534,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <img
                   src={ehanapIcon}
                   alt="eHANAP Logo"
+                  width={80}
+                  height={80}
                   className="w-20 h-20 rounded-2xl object-contain ring-4 ring-[var(--color-rule)] shadow-md mb-4"
                 />
 
@@ -832,6 +850,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <img
                   src={ehanapLogo}
                   alt="eHANAP Logo"
+                  width={44}
+                  height={44}
                   className="w-11 h-11 object-contain mx-auto"
                 />
                 <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] font-display tracking-tight">
@@ -1060,6 +1080,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <img
                   src={ehanapLogo}
                   alt="eHANAP Logo"
+                  width={44}
+                  height={44}
                   className="w-11 h-11 object-contain mx-auto"
                 />
                 <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] font-display tracking-tight">

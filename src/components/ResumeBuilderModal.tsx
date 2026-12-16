@@ -29,6 +29,7 @@ import {
   WorkExperienceRecord,
 } from '../types';
 import { useApp } from '../context/AppContext';
+import { useViewportMode } from '../hooks/useViewportMode';
 import { evaluateResumeForAts } from '../utils/atsEngine';
 import { uploadResumeIdPhotoToSupabase } from '../services/supabaseService';
 import { getResumeIdPhotoUrl } from '../utils/resumeSourceHelpers';
@@ -116,6 +117,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
   onSaved,
 }) => {
   const { updateJobSeekerProfile, showToast } = useApp();
+  const { isMobile } = useViewportMode();
   const titleId = useId();
 
   // Editor navigation & mobile view toggle
@@ -503,9 +505,17 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 font-['Inter',sans-serif]"
+      className={`fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center font-['Inter',sans-serif] ${
+        isMobile ? 'p-0' : 'p-0 sm:p-4'
+      }`}
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full max-w-6xl h-dvh sm:h-auto sm:max-h-[94dvh] rounded-none sm:rounded-[22px] border-0 sm:border border-[#EAEAEA] dark:border-[#2A2D36] shadow-2xl overflow-hidden flex flex-col">
+      <div
+        className={`bg-[#FFFFFF] dark:bg-[#17191E] text-[#111111] dark:text-[#F3F4F6] w-full shadow-2xl overflow-hidden flex flex-col ${
+          isMobile
+            ? 'h-app-modal rounded-none border-0 safe-bottom'
+            : 'max-w-6xl h-app-modal sm:h-auto sm:max-h-[94dvh] rounded-none sm:rounded-[22px] border-0 sm:border border-[#EAEAEA] dark:border-[#2A2D36]'
+        }`}
+      >
         {/* Modal Header */}
         <header className="px-3.5 sm:px-6 py-3 sm:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] bg-[#111111] dark:bg-[#0D0F13] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -524,11 +534,11 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
 
           <div className="flex items-center gap-2 ml-auto">
             {/* Mobile Edit / Preview Switcher */}
-            <div className="flex lg:hidden items-center bg-white/10 p-0.5 rounded-xl border border-white/15 text-[11px]">
+            <div className={`${isMobile ? 'flex' : 'flex lg:hidden'} items-center bg-white/10 p-0.5 rounded-xl border border-white/15 text-[11px]`}>
               <button
                 type="button"
                 onClick={() => setMobilePane('edit')}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                className={`min-h-[38px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer touch-manipulation ${
                   mobilePane === 'edit' ? 'bg-white text-[#111111]' : 'text-white/80'
                 }`}
               >
@@ -538,7 +548,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMobilePane('preview')}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer ${
+                className={`min-h-[38px] px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer touch-manipulation ${
                   mobilePane === 'preview' ? 'bg-white text-[#111111]' : 'text-white/80'
                 }`}
               >
@@ -551,7 +561,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               type="button"
               onClick={handleSaveResume}
               disabled={isSaving}
-              className="min-h-[36px] px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 touch-manipulation"
             >
               {isSaving ? (
                 <>
@@ -572,7 +582,7 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
               onClick={onClose}
               disabled={isSaving}
               aria-label="Close Resume Builder"
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 touch-manipulation"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -588,11 +598,11 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
         )}
 
         {/* Main Split Body */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        <div className={`flex-1 min-h-0 grid overflow-hidden ${isMobile ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'}`}>
           {/* Left Editor Panel */}
           <div
-            className={`lg:col-span-5 flex flex-col min-h-0 bg-[#FFFFFF] dark:bg-[#17191E] border-b lg:border-b-0 lg:border-r border-[#EAEAEA] dark:border-[#2A2D36] ${
-              mobilePane === 'preview' ? 'hidden lg:flex' : 'flex'
+            className={`${isMobile ? 'col-span-1' : 'lg:col-span-5'} flex flex-col min-h-0 bg-[#FFFFFF] dark:bg-[#17191E] border-b lg:border-b-0 lg:border-r border-[#EAEAEA] dark:border-[#2A2D36] ${
+              mobilePane === 'preview' ? (isMobile ? 'hidden' : 'hidden lg:flex') : 'flex'
             }`}
           >
             {/* Editor Section Tabs */}
@@ -1254,8 +1264,8 @@ export const ResumeBuilderModal: React.FC<ResumeBuilderModalProps> = ({
 
           {/* Right Live A4 Preview Canvas (always clean white A4 paper with dark ink) */}
           <div
-            className={`lg:col-span-7 overflow-y-auto p-4 sm:p-6 bg-[#F3F4F6] dark:bg-[#0D0F13] justify-center ${
-              mobilePane === 'edit' ? 'hidden lg:flex' : 'flex'
+            className={`${isMobile ? 'col-span-1' : 'lg:col-span-7'} overflow-y-auto p-4 sm:p-6 bg-[#F3F4F6] dark:bg-[#0D0F13] justify-center ${
+              mobilePane === 'edit' ? (isMobile ? 'hidden' : 'hidden lg:flex') : 'flex'
             }`}
           >
             <div

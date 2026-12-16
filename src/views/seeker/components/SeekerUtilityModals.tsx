@@ -222,7 +222,7 @@ export const SeekerInviteModal: React.FC<SeekerInviteModalProps> = ({ isOpen, on
     const origin =
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
-        : 'https://ehanap-zlugls-projects.vercel.app';
+        : 'https://ehanap-gamma.vercel.app';
     navigator.clipboard?.writeText(`${origin}/?ref=seeker`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

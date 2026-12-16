@@ -152,6 +152,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img
                 src={ehanapLogo}
                 alt="eHANAP Logo"
+                width={36}
+                height={36}
                 className="w-9 h-9 object-contain shrink-0"
               />
               <div className="min-w-0">
@@ -282,16 +284,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Mobile & Tablet Quick Navigation Bar */}
-      <MobileRoleQuickNav
-        currentView={currentView}
-        currentUser={currentUser}
-        isSeekerIncomplete={isSeekerIncomplete}
-        isEmployerIncomplete={isEmployerIncomplete}
-        onNavigate={handleNav}
-        onOpenAuth={onOpenAuth}
-      />
 
       {/* Mobile Drawer Menu */}
       <MobileNavDrawer

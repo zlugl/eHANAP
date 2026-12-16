@@ -227,6 +227,7 @@ export const SeekerApplicationsPage: React.FC<SeekerApplicationsPageProps> = ({
             <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
+              aria-label="Search applications by job title, company, or reference number"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search role, company, or #APP ID..."

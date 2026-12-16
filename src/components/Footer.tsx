@@ -15,6 +15,8 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
               <img
                 src={ehanapLogo}
                 alt="eHANAP Logo"
+                width={32}
+                height={32}
                 className="w-8 h-8 object-contain shrink-0"
               />
               <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)]">
@@ -32,9 +34,9 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
+            <h2 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
               System navigation
-            </h4>
+            </h2>
             <ul className="space-y-1 text-xs text-[var(--color-muted)]">
               <li>
                 <button 
@@ -104,9 +106,9 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
 
           {/* Roxas Barangays Coverage */}
           <div>
-            <h4 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
+            <h2 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
               Municipal coverage
-            </h4>
+            </h2>
             <p className="text-[11px] text-[var(--color-muted)] mb-2">Covering all 20 barangays in Roxas:</p>
             <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-[var(--color-muted)]">
               {ROXAS_BARANGAYS.slice(0, 10).map(b => (
@@ -118,9 +120,9 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
 
           {/* PESO Roxas Office Contact Info */}
           <div>
-            <h4 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
+            <h2 className="text-xs font-semibold text-[var(--color-ink)] mb-3 pb-1 border-b border-[var(--color-rule)]">
               PESO Roxas office
-            </h4>
+            </h2>
             <ul className="space-y-2 text-xs text-[var(--color-muted)]">
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-[var(--color-muted)] shrink-0 mt-0.5" aria-hidden="true" />

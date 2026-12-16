@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Application, ApplicationInterviewDetails, ApplicationStatus } from '../types';
 import { X, Check, Calendar } from 'lucide-react';
 import { getApplicationRefId, resolveInterviewDetails } from '../utils/applicationStatusUtils';
+import { useViewportMode } from '../hooks/useViewportMode';
 
 interface EmployerStatusUpdateModalProps {
   isOpen: boolean;
@@ -82,6 +83,7 @@ export const EmployerStatusUpdateModal: React.FC<EmployerStatusUpdateModalProps>
   jobTitle,
 }) => {
   const { updateApplicationStatus, showToast, currentEmployerProfile, interviews } = useApp();
+  const { isMobile } = useViewportMode();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -282,10 +284,14 @@ export const EmployerStatusUpdateModal: React.FC<EmployerStatusUpdateModalProps>
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg bg-[#FFFFFF] text-[#111111] rounded-[20px] border border-[#EAEAEA] p-0 shadow-none overflow-hidden font-['Inter',sans-serif]"
+      className={
+        isMobile
+          ? "mt-auto mb-0 mx-0 w-full max-w-none bg-[#FFFFFF] text-[#111111] rounded-t-[24px] rounded-b-none border-t border-[#EAEAEA] p-0 shadow-2xl overflow-hidden font-['Inter',sans-serif] safe-bottom mobile-sheet-enter"
+          : "m-auto w-[calc(100%-2rem)] max-w-lg bg-[#FFFFFF] text-[#111111] rounded-[20px] border border-[#EAEAEA] p-0 shadow-none overflow-hidden font-['Inter',sans-serif]"
+      }
     >
       {/* Header */}
-      <div className="px-6 py-4 border-b border-[#EAEAEA] flex items-center justify-between gap-3">
+      <div className="px-5 sm:px-6 py-4 border-b border-[#EAEAEA] flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-medium text-[#6B7280] tabular-nums">{refId}</p>
           <h1 id={titleId} className="text-base font-semibold text-[#111111] tracking-tight">
@@ -299,7 +305,7 @@ export const EmployerStatusUpdateModal: React.FC<EmployerStatusUpdateModalProps>
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close modal"
-          className="w-9 h-9 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-full border border-[#EAEAEA] bg-[#FFFFFF] hover:bg-[#F7F7F8] text-[#111111] flex items-center justify-center shrink-0 transition-colors cursor-pointer touch-manipulation"
         >
           <X className="w-4 h-4" />
         </button>

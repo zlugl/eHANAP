@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { ROXAS_BARANGAYS, JOB_CATEGORIES } from '../constants';
 import { getOrCalculateMatch } from '../utils/matchResolver';
 import { isJobVisibleToSeekers } from '../utils/routeGuards';
+import { useViewportMode } from '../hooks/useViewportMode';
 import { JobCardAppliedStatusBar } from '../components/JobCardAppliedStatusBar';
 import { 
   Search, 
@@ -73,10 +74,12 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   const [selectedCareerLevels, setSelectedCareerLevels] = useState<string[]>([]);
   
   // UI Display Controls
+  const { isMobile } = useViewportMode();
   const [sortBy, setSortBy] = useState<'newest' | 'match' | 'deadline'>('newest');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [expandedMobileJobId, setExpandedMobileJobId] = useState<string | null>(null);
 
   const ITEMS_PER_PAGE = 8;
 
@@ -471,6 +474,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input 
                   type="text"
+                  aria-label="Search job title, keywords, or skills"
                   placeholder="Job title, keywords, or skills..."
                   value={searchQuery}
                   onChange={(e) => {
@@ -488,6 +492,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               <div className="flex-1 flex items-center gap-2.5 px-3 sm:px-4 py-2 sm:py-1.5 w-full relative">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
+                  aria-label="Filter by barangay"
                   value={selectedBarangay}
                   onChange={(e) => {
                     setSelectedBarangay(e.target.value);
@@ -510,6 +515,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               <div className="flex-1 flex items-center gap-2.5 px-3 sm:px-4 py-2 sm:py-1.5 w-full relative">
                 <Folder className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
+                  aria-label="Filter by job category"
                   value={selectedCategory}
                   onChange={(e) => {
                     setSelectedCategory(e.target.value);
@@ -552,11 +558,11 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
           </div>
 
           {/* Quick Filter Strip & Filter Launcher for Mobile */}
-          <div className="pt-2 lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <div className={`pt-2 ${isMobile ? 'flex' : 'lg:hidden flex'} items-center gap-2 overflow-x-auto no-scrollbar pb-1`}>
             <button
               type="button"
               onClick={() => setShowMobileFilters(true)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 ${
                 activeFilterCount > 0
                   ? 'bg-indigo-600 text-white'
                   : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
@@ -639,11 +645,11 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
       {/* Mobile Slide-Up Filters Bottom Sheet Modal */}
       {showMobileFilters && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          className={`${isMobile ? 'flex' : 'lg:hidden flex'} fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150`}
           onClick={() => setShowMobileFilters(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+            className="w-full sm:max-w-md bg-white rounded-t-[24px] sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden mobile-sheet-enter"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -698,12 +704,13 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
       {/* ======================================================== */}
       {/* 2. MAIN 2-COLUMN LAYOUT (Matches image.png on PC/Laptops) */}
       {/* ======================================================== */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        <div className={isMobile ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
 
           {/* ---------------------------------------------------- */}
           {/* LEFT COLUMN: FILTER SIDEBAR (Desktop Only)           */}
           {/* ---------------------------------------------------- */}
+          {!isMobile && (
           <aside className="hidden lg:block lg:col-span-3 space-y-7">
             <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-6">
               
@@ -725,11 +732,12 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 
             </div>
           </aside>
+          )}
 
           {/* ---------------------------------------------------- */}
           {/* RIGHT COLUMN: JOB LISTINGS                           */}
           {/* ---------------------------------------------------- */}
-          <section className="lg:col-span-9 space-y-4">
+          <section className={isMobile ? 'space-y-3' : 'lg:col-span-9 space-y-4'}>
             
             {/* Top Summary Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl border border-slate-200/90 shadow-xs">
@@ -785,6 +793,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                   <span className="text-slate-400 font-medium hidden sm:inline">Sort:</span>
                   <div className="relative">
                     <select
+                      aria-label="Sort job vacancies"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
                       className="text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-6 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none"
@@ -825,13 +834,169 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
               </div>
             ) : (
 
-              /* Job Cards List */
-              <div className={viewMode === 'grid' ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "space-y-3"}>
-                {paginatedJobs.map(({ job, matchScore, theme, initial, daysLeft }) => {
+              /* Job Cards List: Single-Column Expandable Cards on Mobile vs Multi-Column on Desktop */
+              <div className={!isMobile && viewMode === 'grid' ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "space-y-3"}>
+                {paginatedJobs.map(({ job, matchScore, daysLeft }) => {
                   const isBookmarked = bookmarkedJobIds.includes(job.id);
                   const ongoingApp = currentSeekerProfile 
                     ? applications.find(a => a.jobId === job.id && a.jobSeekerId === currentSeekerProfile.id)
                     : null;
+
+                  if (isMobile) {
+                    const isExpanded = expandedMobileJobId === job.id;
+                    const topSkills = Array.from(
+                      new Set([...(job.requiredSkills || []), ...(job.preferredSkills || [])].filter(Boolean))
+                    ).slice(0, 4);
+
+                    return (
+                      <article
+                        key={job.id}
+                        className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden"
+                      >
+                        <div
+                          onClick={() => setExpandedMobileJobId(isExpanded ? null : job.id)}
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isExpanded}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setExpandedMobileJobId(isExpanded ? null : job.id);
+                            }
+                          }}
+                          className="p-4 flex items-start justify-between gap-3 cursor-pointer touch-manipulation"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="font-bold text-slate-900 text-sm leading-snug">
+                                {job.title}
+                              </h3>
+                              {job.companyVerified && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                                  <span>PESO Verified</span>
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="text-xs font-medium text-slate-600 truncate">
+                              {job.companyName} · {job.workLocation || 'Roxas, Oriental Mindoro'}
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/70 inline-flex items-center gap-1 tabular-nums">
+                                <Banknote className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                                <span>{job.salaryRange || 'Competitive'}</span>
+                              </span>
+                              {currentSeekerProfile && (
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200/70 inline-flex items-center gap-1 tabular-nums">
+                                  <Sparkles className="w-3 h-3 text-amber-600 shrink-0" aria-hidden="true" />
+                                  <span>{matchScore}% Match</span>
+                                </span>
+                              )}
+                              {ongoingApp && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                                  Applied
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleBookmarkJob(job.id);
+                                showToast({
+                                  title: isBookmarked ? 'Bookmark Removed' : 'Job Bookmarked',
+                                  message: isBookmarked
+                                    ? `Removed ${job.title} from saved jobs.`
+                                    : `Saved ${job.title} to your bookmarked jobs.`,
+                                  type: 'info',
+                                });
+                              }}
+                              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
+                              className="w-11 h-11 rounded-xl text-slate-400 hover:text-rose-500 flex items-center justify-center cursor-pointer touch-manipulation"
+                            >
+                              <Heart
+                                className={`w-5 h-5 ${
+                                  isBookmarked ? 'fill-rose-500 text-rose-500' : 'text-slate-300'
+                                }`}
+                              />
+                            </button>
+                            <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                              <ChevronDown
+                                className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/70 space-y-3">
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
+                                <span className="text-[10px] font-semibold uppercase text-slate-500 block">
+                                  Education
+                                </span>
+                                <span className="font-semibold text-slate-900">
+                                  {job.minEducationalAttainment || 'Any Qualified'}
+                                </span>
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
+                                <span className="text-[10px] font-semibold uppercase text-slate-500 block">
+                                  Employment Type
+                                </span>
+                                <span className="font-semibold text-slate-900">
+                                  {job.employmentType}
+                                </span>
+                              </div>
+                            </div>
+
+                            {topSkills.length > 0 && (
+                              <div className="space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  Key Decision Tree Skills
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {topSkills.map((skill) => (
+                                    <span
+                                      key={skill}
+                                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700"
+                                    >
+                                      {skill}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {ongoingApp && (
+                              <JobCardAppliedStatusBar
+                                application={ongoingApp}
+                                onTrackApplication={(applicationId) =>
+                                  onNavigate('seeker-applications', { applicationId })
+                                }
+                              />
+                            )}
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => onNavigate('job-detail', { jobId: job.id })}
+                                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+                              >
+                                <span>View Vacancy &amp; Apply</span>
+                                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  }
 
                   return (
                     <div

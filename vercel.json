@@ -28,7 +28,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!assets/|api/|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|apple-touch-icon\\.png|og-image\\.png).*)",
+      "source": "/((?!assets/|api/|robots\\.txt|sitemap\\.xml|favicon\\.png|logo\\.png|favicon\\.ico|favicon\\.svg|apple-touch-icon\\.png|og-image\\.png).*)",
       "destination": "/index.html"
     }
   ]

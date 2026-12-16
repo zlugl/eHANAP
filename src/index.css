@@ -106,12 +106,36 @@
   scrollbar-width: none;
 }
 
-/* Mobile Touch Ergonomics & Safe-Area Utilities */
+/* Mobile Touch Ergonomics, Dynamic Safari Viewport & Safe-Area Utilities */
+.min-h-app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.min-h-hero-stable {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.h-app-modal {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
 .safe-pb {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 .safe-pt {
-  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 .touch-target {
   min-height: 44px;
@@ -119,15 +143,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  touch-action: manipulation;
 }
 
-/* Prevent iOS Safari auto-zoom on input focus when font-size is below 16px */
-@media screen and (max-width: 640px) {
-  input:not([type="checkbox"]):not([type="radio"]),
+@keyframes mobileSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.mobile-sheet-enter {
+  animation: mobileSheetSlideUp 0.2s ease-out forwards;
+}
+
+/* Prevent iOS Safari auto-zoom on input focus across mobile viewports, landscape phones & simulated mobile QA mode */
+@media screen and (max-width: 767px), screen and (max-height: 499px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
     font-size: 16px !important;
   }
+}
+html[data-viewport-mode="mobile"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-viewport-mode="mobile"] select,
+html[data-viewport-mode="mobile"] textarea {
+  font-size: 16px !important;
 }
 
 /* App Screens & Surfaces Craft */
@@ -177,6 +221,11 @@
 .table-clean tr:hover td {
   background: var(--color-paper-3);
 }
+}
+
+/* WCAG 2.1 AA High-Contrast Foreground Override for Accent Text */
+.text-\[var\(--color-accent\)\] {
+  color: var(--color-accent-text) !important;
 }
 
 /* Universal Focus Visible */
