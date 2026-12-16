@@ -1,11 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 export type ViewportMode = 'mobile' | 'desktop';
-export type ViewportOverride = 'auto' | 'mobile' | 'desktop';
-export type MobilePreviewWidth = 320 | 375 | 390 | 440;
-
-const OVERRIDE_STORAGE_KEY = 'ehanap_viewport_override_v1';
-const PREVIEW_WIDTH_STORAGE_KEY = 'ehanap_mobile_preview_width_v1';
 
 const MOBILE_WIDTH_QUERY = '(max-width: 767px)';
 const LANDSCAPE_PHONE_HEIGHT_QUERY = '(max-height: 499px)';
@@ -20,54 +15,31 @@ function evaluateNativeMobile(): boolean {
   );
 }
 
-function readStoredOverride(): ViewportOverride {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) return 'auto';
-    const raw = window.sessionStorage.getItem(OVERRIDE_STORAGE_KEY);
-    if (raw === 'mobile' || raw === 'desktop' || raw === 'auto') return raw;
-    return 'auto';
-  } catch {
-    return 'auto';
-  }
-}
-
-function readStoredPreviewWidth(): MobilePreviewWidth {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) return 390;
-    const num = Number(window.sessionStorage.getItem(PREVIEW_WIDTH_STORAGE_KEY));
-    if (num === 320 || num === 375 || num === 390 || num === 440) return num;
-    return 390;
-  } catch {
-    return 390;
-  }
-}
-
 export interface ViewportModeContextValue {
-  /** Effective layout mode taking both native viewport and QA override into account */
+  /** Active layout mode derived strictly from actual viewport dimensions */
   mode: ViewportMode;
   isMobile: boolean;
   isDesktop: boolean;
-  /** True when the physical browser viewport is < 768px wide OR < 500px tall */
+  /** True when the browser viewport is < 768px wide OR < 500px tall */
   isNativeMobile: boolean;
-  /** True when QA Preview Toggle is forcing Mobile View on a desktop browser */
-  isSimulatedMobile: boolean;
-  overrideMode: ViewportOverride;
-  setOverrideMode: (next: ViewportOverride) => void;
-  togglePreviewMode: () => void;
-  previewWidth: MobilePreviewWidth;
-  setPreviewWidth: (width: MobilePreviewWidth) => void;
 }
 
 const ViewportModeContext = createContext<ViewportModeContextValue | null>(null);
 
 export const ViewportModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isNativeMobile, setIsNativeMobile] = useState<boolean>(() => evaluateNativeMobile());
-  const [overrideMode, setOverrideModeState] = useState<ViewportOverride>(() => readStoredOverride());
-  const [previewWidth, setPreviewWidthState] = useState<MobilePreviewWidth>(() =>
-    readStoredPreviewWidth()
-  );
 
   useEffect(() => {
+    // Clean up any legacy QA preview override keys from earlier sessions
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.removeItem('ehanap_viewport_override_v1');
+        window.sessionStorage.removeItem('ehanap_mobile_preview_width_v1');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
 
     const widthMql = window.matchMedia(MOBILE_WIDTH_QUERY);
@@ -103,50 +75,13 @@ export const ViewportModeProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, []);
 
-  const setOverrideMode = useCallback((next: ViewportOverride) => {
-    setOverrideModeState(next);
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        if (next === 'auto') {
-          window.sessionStorage.removeItem(OVERRIDE_STORAGE_KEY);
-        } else {
-          window.sessionStorage.setItem(OVERRIDE_STORAGE_KEY, next);
-        }
-      }
-    } catch {
-      // Ignore private browsing storage restrictions
-    }
-  }, []);
-
-  const setPreviewWidth = useCallback((width: MobilePreviewWidth) => {
-    setPreviewWidthState(width);
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem(PREVIEW_WIDTH_STORAGE_KEY, String(width));
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  const effectiveMode: ViewportMode = useMemo(() => {
-    if (overrideMode === 'mobile') return 'mobile';
-    if (overrideMode === 'desktop') return 'desktop';
-    return isNativeMobile ? 'mobile' : 'desktop';
-  }, [overrideMode, isNativeMobile]);
-
-  const togglePreviewMode = useCallback(() => {
-    setOverrideMode(effectiveMode === 'mobile' ? 'desktop' : 'mobile');
-  }, [effectiveMode, setOverrideMode]);
+  const effectiveMode: ViewportMode = isNativeMobile ? 'mobile' : 'desktop';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-viewport-mode', effectiveMode);
-    document.documentElement.setAttribute(
-      'data-simulated-mobile',
-      !isNativeMobile && effectiveMode === 'mobile' ? 'true' : 'false'
-    );
-  }, [effectiveMode, isNativeMobile]);
+    document.documentElement.removeAttribute('data-simulated-mobile');
+  }, [effectiveMode]);
 
   const value = useMemo<ViewportModeContextValue>(
     () => ({
@@ -154,22 +89,8 @@ export const ViewportModeProvider: React.FC<{ children: React.ReactNode }> = ({ 
       isMobile: effectiveMode === 'mobile',
       isDesktop: effectiveMode === 'desktop',
       isNativeMobile,
-      isSimulatedMobile: !isNativeMobile && effectiveMode === 'mobile',
-      overrideMode,
-      setOverrideMode,
-      togglePreviewMode,
-      previewWidth,
-      setPreviewWidth,
     }),
-    [
-      effectiveMode,
-      isNativeMobile,
-      overrideMode,
-      setOverrideMode,
-      togglePreviewMode,
-      previewWidth,
-      setPreviewWidth,
-    ]
+    [effectiveMode, isNativeMobile]
   );
 
   return React.createElement(ViewportModeContext.Provider, { value }, children);
@@ -209,11 +130,5 @@ export function useViewportMode(): ViewportModeContextValue {
     isMobile: mode === 'mobile',
     isDesktop: mode === 'desktop',
     isNativeMobile: fallbackNativeMobile,
-    isSimulatedMobile: false,
-    overrideMode: 'auto',
-    setOverrideMode: () => {},
-    togglePreviewMode: () => {},
-    previewWidth: 390,
-    setPreviewWidth: () => {},
   };
 }

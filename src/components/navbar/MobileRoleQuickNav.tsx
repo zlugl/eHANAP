@@ -31,7 +31,7 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
   onNavigate,
   onOpenAuth,
 }) => {
-  const { isMobile, isSimulatedMobile } = useViewportMode();
+  const { isMobile } = useViewportMode();
 
   // Only render in Mobile Mode (and never on setup wizards or views with their own sticky action bars)
   if (
@@ -73,14 +73,10 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
     </button>
   );
 
-  const positionClasses = isSimulatedMobile
-    ? 'sticky bottom-0 inset-x-0 z-40 shrink-0'
-    : 'fixed bottom-0 inset-x-0 z-40';
-
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className={`${positionClasses} bg-[var(--color-paper-2)]/95 backdrop-blur-md border-t border-[var(--color-rule)] shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))]`}
+      className="fixed bottom-0 inset-x-0 z-40 bg-[var(--color-paper-2)]/95 backdrop-blur-md border-t border-[var(--color-rule)] shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))]"
     >
       <div className="max-w-lg mx-auto px-1 pt-1">
         {/* 1. GUEST NAVIGATION (4 Tabs) */}

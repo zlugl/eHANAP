@@ -58,8 +58,7 @@ import {
 import { ShieldAlert, LogIn, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-// Color UI Design System Modals & Device Frame
-import { MobileDeviceShell } from './components/MobileDeviceShell';
+// Adaptive Layout Shells & Global Modals
 import { DesktopRoleSidebar } from './components/layout/DesktopRoleSidebar';
 import { MobileTopHeader } from './components/layout/MobileTopHeader';
 import { MobileRoleQuickNav } from './components/navbar/MobileRoleQuickNav';
@@ -204,7 +203,7 @@ function getPathForView(view: string, params?: any): string | null {
 
 function AppContent() {
   const { currentUser, currentSeekerProfile, currentEmployerProfile, jobSeekers, employers, isPasswordRecovery, showToast, dismissToast } = useApp();
-  const { isMobile, isDesktop, isSimulatedMobile } = useViewportMode();
+  const { isMobile, isDesktop } = useViewportMode();
   const initialRoute = React.useMemo(
     () => (typeof window !== 'undefined' ? resolveInitialRouteFromPath(window.location.pathname) : { view: 'landing', params: {} }),
     []
@@ -220,8 +219,7 @@ function AppContent() {
   const [isPostJobModalOpen, setIsPostJobModalOpen] = useState(false);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
 
-  // Color UI Interactive Modals State
-  const [isMobileDeviceMode, setIsMobileDeviceMode] = useState(false);
+  // Interactive Modals State
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
   const [loginSuccessToastKey, setLoginSuccessToastKey] = useState<number>(0);
   const prevAuthUserIdRef = React.useRef<string | null>(null);
@@ -546,13 +544,7 @@ function AppContent() {
     isDesktop && Boolean(currentUser) && !isSetupWizard && currentView !== 'landing';
 
   return (
-    <MobileDeviceShell
-      isMobileDeviceMode={isMobileDeviceMode}
-      onToggleMobileMode={() => setIsMobileDeviceMode(!isMobileDeviceMode)}
-      currentView={currentView}
-      onNavigate={handleNavigate}
-      onOpenBookmarks={() => setIsBookmarksOpen(true)}
-    >
+    <div className="relative min-h-app-shell [overflow-x:clip]">
       <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
         {/* Top Navigation Chrome: Mobile Header vs Desktop Public Navbar */}
         {isMobile ? (
@@ -589,9 +581,7 @@ function AppContent() {
       <main
         className={`flex-1 min-w-0 ${
           isMobile
-            ? isSimulatedMobile
-              ? 'pb-4 safe-x'
-              : 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] safe-x'
+            ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] safe-x'
             : ''
         }`}
       >
@@ -935,7 +925,7 @@ function AppContent() {
       onClose={() => setIsBookmarksOpen(false)}
       onSelectJob={(jId) => handleNavigate('job-detail', { jobId: jId })}
     />
-  </MobileDeviceShell>
+  </div>
   );
 }
 
