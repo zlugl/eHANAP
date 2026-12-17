@@ -289,12 +289,25 @@ function AppContent() {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
       const resolved = resolveInitialRouteFromPath(window.location.pathname);
+      if (resolved.view === 'landing' && currentUser) {
+        if (currentUser.role === 'admin') {
+          setCurrentView('admin-dashboard');
+        } else if (currentUser.role === 'employer') {
+          const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
+          setCurrentView(done ? 'employer-dashboard' : 'employer-profile-setup');
+        } else if (currentUser.role === 'job_seeker') {
+          const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
+          setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
+        }
+        setViewParams({});
+        return;
+      }
       setCurrentView(resolved.view);
       setViewParams(resolved.params);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [currentUser, currentEmployerProfile, currentSeekerProfile]);
 
   const handleNavigate = (
     view: string,
@@ -340,6 +353,26 @@ function AppContent() {
       params = { ...(params || {}), userId: params?.userId || extractedId };
     } else if (routeAliases[cleanView]) {
       cleanView = routeAliases[cleanView];
+    }
+
+    // STRICT AUTH GUARD ON LANDING PAGE:
+    // Logged-in users navigating to 'landing' or 'home' are routed to their role Dashboard.
+    if (effectiveUser && (cleanView === 'landing' || cleanView === 'home' || cleanView === '')) {
+      if (effectiveUser.role === 'admin') {
+        cleanView = 'admin-dashboard';
+      } else if (effectiveUser.role === 'employer') {
+        const empDone =
+          overrideProfileCompleted !== undefined
+            ? overrideProfileCompleted
+            : isEmployerProfileComplete(effectiveUser, currentEmployerProfile);
+        cleanView = empDone ? 'employer-dashboard' : 'employer-profile-setup';
+      } else if (effectiveUser.role === 'job_seeker') {
+        const seekerDone =
+          overrideProfileCompleted !== undefined
+            ? overrideProfileCompleted
+            : isSeekerProfileComplete(effectiveUser, currentSeekerProfile);
+        cleanView = seekerDone ? 'seeker-dashboard' : 'seeker-profile-setup';
+      }
     }
 
     // MANDATORY ROLE GATEKEEPING & ROUTE PROTECTION:
@@ -631,9 +664,10 @@ function AppContent() {
               transition={{ duration: 0.22, ease: "easeInOut" }}
             >
               <Suspense fallback={<RouteLoadingFallback />}>
-                {currentView === 'landing' && (
+                {currentView === 'landing' && !currentUser && (
                   <LandingPage onNavigate={handleNavigate} onOpenAuth={handleOpenAuth} />
                 )}
+                {currentView === 'landing' && currentUser && <RouteLoadingFallback />}
 
               {currentView === 'jobs' && (
                 <JobSearchPage

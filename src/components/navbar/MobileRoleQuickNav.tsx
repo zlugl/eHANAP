@@ -115,8 +115,8 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
             {renderTabButton(
               'Home',
               <Home className="w-5 h-5" aria-hidden="true" />,
-              currentView === 'landing' || currentView === 'seeker-dashboard',
-              () => onNavigate('landing')
+              currentView === 'seeker-dashboard',
+              () => onNavigate('seeker-dashboard')
             )}
             {renderTabButton(
               'Vacancies',
