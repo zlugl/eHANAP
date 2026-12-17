@@ -64,7 +64,7 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
       <div className={`transition-transform ${isActive ? 'scale-105 text-[var(--color-accent)]' : ''}`}>
         {icon}
       </div>
-      <span className="text-[11px] leading-tight tracking-tight mt-0.5 truncate max-w-full">
+      <span className="text-[10px] sm:text-[11px] leading-tight tracking-tight mt-0.5 whitespace-nowrap truncate max-w-full">
         {label}
       </span>
       {isActive && (
@@ -109,13 +109,19 @@ export const MobileRoleQuickNav: React.FC<MobileRoleQuickNavProps> = ({
           </div>
         )}
 
-        {/* 2. JOB SEEKER NAVIGATION (4 Tabs: Vacancies, Applications, Interviews, Profile) */}
+        {/* 2. JOB SEEKER NAVIGATION (5 Tabs: Home, Vacancies, Applications, Interviews, Profile) */}
         {currentUser?.role === 'job_seeker' && (
-          <div className="grid grid-cols-4 gap-0.5 items-center">
+          <div className="grid grid-cols-5 gap-0.5 items-center">
+            {renderTabButton(
+              'Home',
+              <Home className="w-5 h-5" aria-hidden="true" />,
+              currentView === 'landing' || currentView === 'seeker-dashboard',
+              () => onNavigate('landing')
+            )}
             {renderTabButton(
               'Vacancies',
               <Search className="w-5 h-5" aria-hidden="true" />,
-              currentView === 'jobs' || currentView === 'seeker-dashboard',
+              currentView === 'jobs',
               () => onNavigate('jobs')
             )}
             {renderTabButton(

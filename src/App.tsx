@@ -581,7 +581,7 @@ function AppContent() {
       <main
         className={`flex-1 min-w-0 ${
           isMobile
-            ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] safe-x'
+            ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x'
             : ''
         }`}
       >

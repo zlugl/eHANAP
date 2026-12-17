@@ -237,23 +237,23 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
   };
 
   return (
-    <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
+    <div className="bg-[var(--color-paper-2)] p-3 sm:p-5 md:p-6 rounded-3xl border border-[var(--color-rule)] shadow-xs space-y-5 sm:space-y-6">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-[var(--color-rule)] pb-4 sm:pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600">
-              <CalendarIcon className="w-5 h-5" />
+            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-500/20 border border-blue-200 dark:border-blue-400/30 text-blue-700 dark:text-blue-200">
+              <CalendarIcon className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h2 className="text-lg font-black text-slate-900 tracking-tight">
+            <h2 className="text-base sm:text-lg font-black text-[var(--color-ink)] tracking-tight">
               Built-In Interview Calendar
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[var(--color-muted)] mt-1 leading-relaxed">
             {userRole === 'employer' 
-              ? 'Click any date to inspect scheduled interviews, view applicant details, or reschedule and cancel appointments.' 
-              : 'Click any highlighted date to inspect your scheduled interviews, meeting links, venue addresses, and preparation instructions.'}
+              ? 'Select any date to inspect scheduled interviews, view applicant details, or reschedule and cancel appointments.' 
+              : 'Select any highlighted date to inspect your scheduled interviews, meeting links, venue addresses, and preparation instructions.'}
           </p>
         </div>
 
@@ -269,38 +269,39 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
               setSlotInstructions('');
               setIsProposingSlotModal(true);
             }}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2 shrink-0 self-start sm:self-auto"
+            className="btn btn--primary px-4 py-2.5 min-h-[44px] text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 shrink-0 self-start sm:self-auto"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Schedule Interview</span>
           </button>
         )}
       </div>
 
       {/* Main Grid: Calendar Grid & Day Details Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         
         {/* Calendar Left Column */}
-        <div className="lg:col-span-7 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-4">
+        <div className="lg:col-span-7 bg-[var(--color-paper)] p-2.5 sm:p-4 md:p-5 rounded-2xl border border-[var(--color-rule)] space-y-3.5 sm:space-y-4">
           
-          {/* Month Navigation */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-black text-slate-900 font-mono">
+          {/* Responsive Month Navigation Toolbar */}
+          <div className="flex flex-col min-[400px]:flex-row min-[400px]:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base font-black text-[var(--color-ink)] font-mono">
                 {monthNames[month]} {year}
               </h3>
-              <span className="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full">
+              <span className="text-[11px] bg-blue-50 text-blue-800 border border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30 font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">
                 {relevantInterviews.length} Scheduled
               </span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5 self-start min-[400px]:self-auto">
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+                aria-label="Previous month"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors flex items-center justify-center cursor-pointer"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -309,22 +310,23 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                   setCurrentDate(now);
                   setSelectedDay(now.toISOString().split('T')[0]);
                 }}
-                className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition-colors"
+                className="min-h-[40px] px-3 rounded-xl bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] text-xs font-bold transition-colors cursor-pointer"
               >
                 Today
               </button>
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+                aria-label="Next month"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-paper-2)] border border-[var(--color-rule)] text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] transition-colors flex items-center justify-center cursor-pointer"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           {/* Calendar Weekday Names Header */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-bold text-[var(--color-muted)] uppercase tracking-wider">
             <span>Sun</span>
             <span>Mon</span>
             <span>Tue</span>
@@ -334,10 +336,14 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
             <span>Sat</span>
           </div>
 
-          {/* Days Grid */}
-          <div className="grid grid-cols-7 gap-1.5">
+          {/* Days Grid: Compact square tiles on mobile, rich cells on desktop */}
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="h-18 sm:h-20 bg-slate-100/50 rounded-xl" />
+              <div
+                key={`empty-${idx}`}
+                aria-hidden="true"
+                className="aspect-square min-h-[44px] md:aspect-auto md:h-20 rounded-xl bg-transparent pointer-events-none"
+              />
             ))}
 
             {Array.from({ length: daysInMonth }).map((_, idx) => {
@@ -352,48 +358,71 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                   key={dateKey}
                   type="button"
                   onClick={() => setSelectedDay(dateKey)}
-                  className={`h-18 sm:h-20 p-1.5 rounded-xl border text-left transition-all flex flex-col justify-between relative overflow-hidden ${
-                    isSelected 
-                      ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm ring-2 ring-indigo-400' 
-                      : dayInterviews.length > 0 
-                      ? 'bg-white border-indigo-300 hover:border-indigo-500 text-slate-900 shadow-2xs' 
+                  aria-pressed={isSelected}
+                  aria-label={`${monthNames[month]} ${dayNum}, ${year}${dayInterviews.length > 0 ? `, ${dayInterviews.length} scheduled` : ''}`}
+                  className={`aspect-square min-h-[44px] md:aspect-auto md:h-20 p-1 md:p-1.5 rounded-xl border transition-all flex flex-col items-center justify-center gap-0.5 md:items-stretch md:justify-between relative overflow-hidden cursor-pointer touch-manipulation ${
+                    isSelected
+                      ? 'bg-[#2563EB] !text-[#FFFFFF] border-[#2563EB] shadow-sm font-semibold'
                       : isToday
-                      ? 'bg-indigo-50/60 border-indigo-200 text-slate-900'
-                      : 'bg-white/80 border-slate-200/80 hover:border-slate-300 text-slate-700'
+                      ? 'bg-[var(--color-paper-2)] ring-1 ring-emerald-600 dark:ring-emerald-400 border-emerald-600/40 dark:border-emerald-400/40 text-[var(--color-ink)] font-bold'
+                      : dayInterviews.length > 0
+                      ? 'bg-[var(--color-paper-2)] border-[var(--color-accent)]/60 hover:border-[var(--color-accent)] text-[var(--color-ink)] shadow-2xs'
+                      : 'bg-[var(--color-paper-2)] border-[var(--color-rule)] hover:border-[var(--color-ink)]/40 text-[var(--color-ink)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-bold font-mono ${isSelected ? 'text-white' : isToday ? 'text-indigo-600 font-black' : 'text-slate-800'}`}>
+                  <div className="flex items-center justify-center md:justify-between w-full">
+                    <span
+                      className={`text-xs sm:text-sm md:text-xs font-mono leading-none ${
+                        isSelected
+                          ? '!text-[#FFFFFF] font-semibold'
+                          : isToday
+                          ? 'text-[var(--color-accent-text)] font-black'
+                          : 'text-[var(--color-ink)] font-semibold'
+                      }`}
+                    >
                       {dayNum}
                     </span>
                     {isToday && !isSelected && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+                      <span
+                        className="hidden md:inline-block w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                        aria-hidden="true"
+                      />
                     )}
                   </div>
 
-                  {/* Day Badges */}
+                  {/* Mobile Compact Event Dot Indicator */}
                   {dayInterviews.length > 0 && (
-                    <div className="space-y-1 w-full">
+                    <span
+                      className={`md:hidden w-1.5 h-1.5 rounded-full ${
+                        isSelected ? 'bg-[#FFFFFF]' : 'bg-[#059669] dark:bg-[#34D399]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Desktop Day Event Badges */}
+                  {dayInterviews.length > 0 && (
+                    <div className="hidden md:block space-y-1 w-full">
                       {dayInterviews.slice(0, 2).map((inv, iIdx) => (
                         <div 
                           key={iIdx} 
                           className={`text-[9px] font-bold px-1.5 py-0.5 rounded truncate uppercase ${
                             isSelected 
-                              ? 'bg-indigo-800 text-white' 
+                              ? 'bg-blue-800 !text-[#FFFFFF]' 
                               : inv.status === 'accepted'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
                               : inv.status === 'cancelled' || inv.status === 'declined'
-                              ? 'bg-rose-100 text-rose-800 border border-rose-200 line-through'
+                              ? 'bg-rose-100 text-rose-800 border border-rose-200 line-through dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700'
                               : inv.status === 'rescheduled' || inv.status === 'reschedule_requested'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                              : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                              : 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
                           }`}
                         >
                           {inv.time} • {userRole === 'employer' ? (inv.applicantName || '').split(' ')[0] : (inv.companyName || '').split(' ')[0]}
                         </div>
                       ))}
                       {dayInterviews.length > 2 && (
-                        <span className={`text-[8px] font-extrabold block text-right ${isSelected ? 'text-indigo-200' : 'text-slate-400'}`}>
+                        <span className={`text-[8px] font-extrabold block text-right ${isSelected ? 'text-blue-100' : 'text-[var(--color-muted)]'}`}>
                           +{dayInterviews.length - 2} more
                         </span>
                       )}
@@ -405,8 +434,8 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
           </div>
 
           {/* Calendar Legend */}
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-2 border-t border-slate-200/60">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Scheduled</span>
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] text-[var(--color-muted)] pt-2 border-t border-[var(--color-rule)]">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Scheduled</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Confirmed / Accepted</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Rescheduled</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Cancelled</span>
