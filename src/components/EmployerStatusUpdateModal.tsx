@@ -469,13 +469,27 @@ export const EmployerStatusUpdateModal: React.FC<EmployerStatusUpdateModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="block text-[11px] font-medium text-[#6B7280]">Offered Compensation</label>
-                <input
-                  type="text"
-                  value={offerSalary}
-                  onChange={(e) => setOfferSalary(e.target.value)}
-                  placeholder="e.g. ₱18,000 / Monthly"
-                  className="w-full rounded-[12px] border border-[#EAEAEA] bg-[#FFFFFF] px-3 py-2 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    value={offerSalary}
+                    onChange={(e) => setOfferSalary(e.target.value)}
+                    placeholder="e.g. ₱18,000 / Monthly"
+                    className="w-full rounded-[12px] border border-[#EAEAEA] bg-[#FFFFFF] pl-3 pr-9 py-2 text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    title="Insert Philippine Peso sign (₱)"
+                    aria-label="Insert Philippine Peso sign (₱)"
+                    onClick={() => {
+                      const trimmed = offerSalary.trimStart();
+                      setOfferSalary(trimmed.startsWith('₱') ? offerSalary : `₱${trimmed}`);
+                    }}
+                    className="absolute right-1.5 px-1.5 py-0.5 rounded-md text-xs font-semibold text-[#6B7280] hover:text-[#111111] hover:bg-[#F3F4F6] transition-colors"
+                  >
+                    ₱
+                  </button>
+                </div>
               </div>
               <div className="space-y-1">
                 <label className="block text-[11px] font-medium text-[#6B7280]">Target Start Date</label>
