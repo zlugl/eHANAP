@@ -44,7 +44,11 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
   const [selectedStatusUpdateApp, setSelectedStatusUpdateApp] = useState<Application | null>(null);
   const [isRenewalModalOpen, setIsRenewalModalOpen] = useState(false);
   const [logoLoadError, setLogoLoadError] = useState(false);
-  const employerLogoUrl = currentEmployerProfile?.logoUrl || currentUser?.avatarUrl || '';
+  const employerLogoUrl =
+    currentEmployerProfile?.logoUrl ||
+    currentUser?.avatar ||
+    (currentUser as any)?.avatarUrl ||
+    '';
 
   React.useEffect(() => {
     setLogoLoadError(false);

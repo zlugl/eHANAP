@@ -59,7 +59,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
   const [sidebarLogoError, setSidebarLogoError] = useState(false);
   const employerThumbUrl =
     currentUser?.role === 'employer'
-      ? currentEmployerProfile?.logoUrl || currentUser?.avatarUrl || ''
+      ? currentEmployerProfile?.logoUrl || currentUser?.avatar || (currentUser as any)?.avatarUrl || ''
       : '';
 
   if (!currentUser) return null;
