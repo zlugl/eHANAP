@@ -79,14 +79,12 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
     applications, 
     applyForJob, 
     showToast,
-    companyReviews,
     candidateMatches
   } = useApp();
 
-  // 3 Tabs: About (Description), Company, Review (matching design image)
-  const [activeTab, setActiveTab] = useState<'about' | 'company' | 'review'>('about');
+  // 2 Tabs: About (Description) and Company
+  const [activeTab, setActiveTab] = useState<'about' | 'company'>('about');
   const [isApplyWindowOpen, setIsApplyWindowOpen] = useState(false);
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
   // Find linked database job post if available
   const fullJobPost = jobPosts.find(j => j.id === job.id);
@@ -410,12 +408,12 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
           </div>
         </div>
 
-        {/* TAB NAVIGATION SWITCHER (About, Company, Review matching design image) */}
-        <div className="bg-white rounded-2xl p-1.5 border border-slate-200/90 shadow-xs flex items-center gap-2">
+        {/* TAB NAVIGATION SWITCHER (About & Company) */}
+        <div className="bg-white rounded-2xl p-1.5 border border-slate-200/90 shadow-xs grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('about')}
-            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
               activeTab === 'about'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -428,7 +426,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('company')}
-            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
               activeTab === 'company'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -436,19 +434,6 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
           >
             <Building2 className="w-4 h-4" />
             <span>Company</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('review')}
-            className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-              activeTab === 'review'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Star className="w-4 h-4" />
-            <span>Review</span>
           </button>
         </div>
 
@@ -942,92 +927,6 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
               </div>
             )}
 
-            {/* TAB 3: REVIEW (Exact match to design image) */}
-            {activeTab === 'review' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                {/* Overall Rating Overview */}
-                <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-6">
-                  <div className="flex items-center gap-5">
-                    <div className="text-center sm:text-left">
-                      <div className="text-4xl font-black text-slate-900 tracking-tight">
-                        4.8
-                      </div>
-                      <div className="flex items-center gap-1 justify-center sm:justify-start text-amber-400 my-1">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star key={s} className="w-4 h-4 fill-amber-400" />
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-medium">
-                        Based on {companyReviews.length + 18} verified worker reviews
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsReviewModalOpen(true)}
-                    className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                  >
-                    <Star className="w-4 h-4" />
-                    <span>Write Company Review</span>
-                  </button>
-                </div>
-
-                {/* Reviews List */}
-                <div className="space-y-4">
-                  {companyReviews.map((rev) => (
-                    <div
-                      key={rev.id}
-                      className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          {rev.reviewerAvatar ? (
-                            <img
-                              src={rev.reviewerAvatar}
-                              alt={rev.reviewerName}
-                              className="w-10 h-10 rounded-full object-cover shadow-xs border border-slate-200"
-                              referrerPolicy="no-referrer"
-                            loading="lazy" decoding="async"/>
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 shrink-0" />
-                          )}
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <h5 className="text-xs font-bold text-slate-900">{rev.reviewerName}</h5>
-                              <ShieldCheck className="w-3 h-3 text-blue-600" />
-                            </div>
-                            <div className="flex items-center gap-1 text-amber-400 mt-0.5">
-                              {Array.from({ length: rev.rating }).map((_, i) => (
-                                <Star key={i} className="w-3 h-3 fill-amber-400" />
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        <span className="text-[10px] text-slate-400 font-medium">Verified Applicant</span>
-                      </div>
-
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                        {rev.comment}
-                      </p>
-
-                      {rev.photoUrl && (
-                        <div className="w-48 h-28 rounded-2xl overflow-hidden border border-slate-100 bg-slate-50 mt-2">
-                          <img
-                            src={rev.photoUrl}
-                            alt="Review attachment"
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                          loading="lazy" decoding="async"/>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
           </div>
 
           {/* SIDEBAR COLUMN (Website Version At-a-Glance Overview) */}
@@ -1227,16 +1126,6 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
           )}
         </div>
       </div>
-
-      {/* Write Company Review Modal */}
-      {isReviewModalOpen && (
-        <WriteCompanyReviewModal
-          isOpen={isReviewModalOpen}
-          onClose={() => setIsReviewModalOpen(false)}
-          employerId={employer?.id || job.id}
-          companyName={job.companyName}
-        />
-      )}
 
     </div>
   );

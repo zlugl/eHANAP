@@ -147,8 +147,24 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
   const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    const syncTheme = () => setTheme(getStoredTheme());
+    const onThemeChange = (e: Event) => {
+      const next = (e as CustomEvent<AppTheme>).detail;
+      if (next === 'light' || next === 'dark') setTheme(next);
+    };
+    window.addEventListener('ehanap-theme-change', onThemeChange);
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      window.removeEventListener('ehanap-theme-change', onThemeChange);
+      window.removeEventListener('storage', syncTheme);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeModal === 'theme') {
+      setTheme(getStoredTheme());
+    }
+  }, [activeModal]);
 
   // Password form state (persisted via Supabase Auth)
   const [currentPassword, setCurrentPassword] = useState('');

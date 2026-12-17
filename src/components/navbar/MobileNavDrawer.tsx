@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Home,
   Search,
@@ -15,6 +15,7 @@ import {
   PlusCircle,
   Lock,
   FileCheck2,
+  CheckCircle2,
   User,
   LogOut,
   Compass,
@@ -22,7 +23,7 @@ import {
   Shield
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { isEmployerVerifiedToPostJobs } from '../../utils/routeGuards';
+import { isEmployerVerifiedToPostJobs, isJobVisibleToSeekers } from '../../utils/routeGuards';
 
 export interface MobileNavDrawerProps {
   isOpen: boolean;
@@ -55,10 +56,41 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
   onOpenSubscriptions,
   onOpenPostJobModal
 }) => {
-  const { currentEmployerProfile } = useApp();
+  const {
+    currentEmployerProfile,
+    jobs,
+    employerProfiles,
+    applications,
+    candidateInvitations,
+  } = useApp();
+
+  const [activeSeekerTab, setActiveSeekerTab] = useState<'vacancies' | 'scouted' | 'applications'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = (window as any).__ehanapSeekerDashboardTab;
+      if (saved === 'vacancies' || saved === 'scouted' || saved === 'applications') return saved;
+    }
+    return 'vacancies';
+  });
+
+  useEffect(() => {
+    const onTabChanged = (e: Event) => {
+      const next = (e as CustomEvent<'vacancies' | 'scouted' | 'applications'>).detail;
+      if (next === 'vacancies' || next === 'scouted' || next === 'applications') {
+        setActiveSeekerTab(next);
+      }
+    };
+    window.addEventListener('ehanap-seeker-dashboard-tab-changed', onTabChanged);
+    return () => window.removeEventListener('ehanap-seeker-dashboard-tab-changed', onTabChanged);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
+    if (typeof window !== 'undefined') {
+      const saved = (window as any).__ehanapSeekerDashboardTab;
+      if (saved === 'vacancies' || saved === 'scouted' || saved === 'applications') {
+        setActiveSeekerTab(saved);
+      }
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -67,6 +99,30 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const recommendedJobsCount = (jobs || []).filter((j) =>
+    isJobVisibleToSeekers(j, employerProfiles || [])
+  ).length;
+  const myAppliedJobsCount = currentUser
+    ? (applications || []).filter((a) => a.seekerId === currentUser.id).length
+    : 0;
+  const pendingScoutCount = currentUser
+    ? (candidateInvitations || []).filter(
+        (inv) => inv.seekerId === currentUser.id && inv.status === 'pending'
+      ).length
+    : 0;
+
+  const handleSeekerFeedTab = (tab: 'vacancies' | 'scouted' | 'applications') => {
+    if (typeof window !== 'undefined') {
+      (window as any).__ehanapSeekerDashboardTab = tab;
+      window.dispatchEvent(new CustomEvent('ehanap-seeker-dashboard-tab', { detail: tab }));
+    }
+    setActiveSeekerTab(tab);
+    onClose();
+    if (currentView !== 'seeker-dashboard') {
+      onNavigate('seeker-dashboard');
+    }
+  };
 
   const canPostJobs = isEmployerVerifiedToPostJobs(currentEmployerProfile);
 
@@ -437,9 +493,9 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => handleNav('seeker-dashboard')}
-                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
-                        currentView === 'seeker-dashboard'
+                      onClick={() => handleSeekerFeedTab('vacancies')}
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                        currentView === 'seeker-dashboard' && activeSeekerTab === 'vacancies'
                           ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
                           : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                       }`}
@@ -447,6 +503,62 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                       <Home className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
                       <span>Seeker dashboard</span>
                     </button>
+
+                    {/* Job Feed Sub-navigation (moved from dashboard canvas) */}
+                    <div className="pt-1 pb-1 pl-2 space-y-1 border-l-2 border-[var(--color-rule)] ml-3">
+                      <p className="px-2 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                        Job Feed
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleSeekerFeedTab('vacancies')}
+                        className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                          currentView === 'seeker-dashboard' && activeSeekerTab === 'vacancies'
+                            ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0068FF] dark:text-[#60A5FA] font-semibold'
+                            : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Briefcase className="w-4 h-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+                          <span className="truncate">Recommended Jobs ({recommendedJobsCount})</span>
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSeekerFeedTab('scouted')}
+                        className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                          currentView === 'seeker-dashboard' && activeSeekerTab === 'scouted'
+                            ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0068FF] dark:text-[#60A5FA] font-semibold'
+                            : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Sparkles className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+                          <span className="truncate">Scouted / Invitations</span>
+                        </span>
+                        {pendingScoutCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] shrink-0">
+                            {pendingScoutCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSeekerFeedTab('applications')}
+                        className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                          currentView === 'seeker-dashboard' && activeSeekerTab === 'applications'
+                            ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0068FF] dark:text-[#60A5FA] font-semibold'
+                            : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
+                          <span className="truncate">My Applied Jobs ({myAppliedJobsCount})</span>
+                        </span>
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={() => handleNav('jobs')}

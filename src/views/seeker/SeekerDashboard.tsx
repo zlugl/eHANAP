@@ -120,7 +120,31 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
   // Filter criteria
   const [filterWorkSetup, setFilterWorkSetup] = useState<'all' | 'Remote' | 'On-site' | 'Hybrid'>('all');
   const [filterJobType, setFilterJobType] = useState<'all' | 'Full-Time' | 'Part-Time' | 'Contract'>('all');
-  const [activeDashboardTab, setActiveDashboardTab] = useState<'vacancies' | 'scouted' | 'applications'>('vacancies');
+  const [activeDashboardTab, setActiveDashboardTab] = useState<'vacancies' | 'scouted' | 'applications'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = (window as any).__ehanapSeekerDashboardTab;
+      if (saved === 'vacancies' || saved === 'scouted' || saved === 'applications') return saved;
+    }
+    return 'vacancies';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).__ehanapSeekerDashboardTab = activeDashboardTab;
+    window.dispatchEvent(new CustomEvent('ehanap-seeker-dashboard-tab-changed', { detail: activeDashboardTab }));
+  }, [activeDashboardTab]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onSelectTab = (e: Event) => {
+      const next = (e as CustomEvent<'vacancies' | 'scouted' | 'applications'>).detail;
+      if (next === 'vacancies' || next === 'scouted' || next === 'applications') {
+        setActiveDashboardTab(next);
+      }
+    };
+    window.addEventListener('ehanap-seeker-dashboard-tab', onSelectTab);
+    return () => window.removeEventListener('ehanap-seeker-dashboard-tab', onSelectTab);
+  }, []);
   const [applyingForJob, setApplyingForJob] = useState<DisplayJob | null>(null);
 
   // Scout Invitations for Current Job Seeker
@@ -452,7 +476,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
       <div className="max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-3 sm:px-4 pt-3 sm:pt-5 space-y-6">
 
         {/* TOP CONTOURED HEADER BANNER */}
-        <div className="relative rounded-2xl overflow-hidden bg-[var(--color-ink)] text-[var(--color-paper)] p-5 sm:p-6 border border-[var(--color-rule)]">
+        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-5 sm:p-6 border border-[#2563EB]/30 shadow-md">
           
           {/* Subtle Organic Topographical Contour Curves */}
           <svg 
@@ -474,15 +498,15 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             {/* Top Row: Location & Notification Bell */}
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] text-[var(--color-paper)]/70 font-medium">
+                <p className="text-[11px] text-[#DBEAFE] font-medium">
                   Location
                 </p>
                 <div className="relative">
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-[var(--color-paper)] mt-0.5 cursor-default"
+                    className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-[#FFFFFF] mt-0.5 cursor-default"
                   >
-                    <MapPin className="w-4 h-4 text-[var(--color-accent)] shrink-0" aria-hidden="true" />
+                    <MapPin className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                     <span>{currentLocation}</span>
                   </button>
                 </div>
@@ -491,13 +515,13 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               {/* Notification Bell Button */}
               <button
                 onClick={() => setIsNotifDrawerOpen(true)}
-                className="relative p-2.5 bg-[var(--color-paper)]/10 hover:bg-[var(--color-paper)]/20 active:opacity-85 text-[var(--color-paper)] rounded-xl border border-[var(--color-paper)]/20 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+                className="relative p-2.5 bg-white/15 hover:bg-white/25 active:opacity-85 text-[#FFFFFF] rounded-xl border border-white/25 backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#34D399] disabled:opacity-50"
                 title="Notifications"
                 aria-label="View notifications"
               >
-                <Bell className="w-5 h-5 text-[var(--color-paper)]" aria-hidden="true" />
+                <Bell className="w-5 h-5 text-[#FFFFFF]" aria-hidden="true" />
                 {unreadNotifCount > 0 && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[var(--color-ink)]" />
+                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#34D399] ring-2 ring-[#0B5FFF]" />
                 )}
               </button>
             </div>
@@ -505,19 +529,19 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             {/* Bottom Row: Search Bar & Filter Button */}
             <div className="flex items-center gap-2.5 pt-1">
               {/* Search Input Card */}
-              <div className="flex-1 bg-[var(--color-paper)] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 border border-[var(--color-rule)] text-[var(--color-ink)]">
-                <Search className="w-4.5 h-4.5 text-[var(--color-ink-muted)] shrink-0" aria-hidden="true" />
+              <div className="flex-1 bg-[#FFFFFF] rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 border border-white/25 text-[#0F172A] shadow-xs">
+                <Search className="w-4.5 h-4.5 text-[#475569] shrink-0" aria-hidden="true" />
                 <input
                   type="text"
                   placeholder="Search jobs, categories or companies"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs sm:text-sm font-medium text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/60 focus:outline-none bg-transparent"
+                  className="w-full text-xs sm:text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none bg-transparent"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="p-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] rounded-lg cursor-pointer"
+                    className="p-1 text-[#64748B] hover:text-[#0F172A] rounded-lg cursor-pointer"
                     aria-label="Clear search"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -528,11 +552,11 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               {/* Filter Button */}
               <button
                 onClick={() => setIsFilterModalOpen(true)}
-                className="p-3 bg-[var(--color-paper)] hover:bg-[var(--color-paper-warm)] active:opacity-85 text-[var(--color-ink)] rounded-xl border border-[var(--color-rule)] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+                className="p-3 bg-[#FFFFFF] hover:bg-[#F8FAFC] active:opacity-85 text-[#0F172A] rounded-xl border border-white/25 shadow-xs transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#34D399] disabled:opacity-50"
                 title="Filter preferences"
                 aria-label="Filter preferences"
               >
-                <SlidersHorizontal className="w-5 h-5 text-[var(--color-ink)]" aria-hidden="true" />
+                <SlidersHorizontal className="w-5 h-5 text-[#0F172A]" aria-hidden="true" />
               </button>
             </div>
 
@@ -567,53 +591,6 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             </button>
           </div>
         )}
-
-        {/* DASHBOARD NAVIGATION TABS: 1. Recommended Jobs vs 2. Scouted / Employer Invitations vs 3. My Applied Jobs & Status */}
-        <div className="bg-[var(--color-paper)] p-1.5 rounded-2xl border border-[var(--color-rule)] grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('vacancies')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeDashboardTab === 'vacancies'
-                ? 'bg-[var(--color-ink)] text-[var(--color-paper)] shadow-xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)]'
-            }`}
-          >
-            <Briefcase className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Recommended Jobs ({registeredDisplayJobs.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('scouted')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer relative ${
-              activeDashboardTab === 'scouted'
-                ? 'bg-[var(--color-ink)] text-[var(--color-paper)] shadow-xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)]'
-            }`}
-          >
-            <Sparkles className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
-            <span>Scouted / Invitations</span>
-            {pendingScoutCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-black text-[10px]">
-                {pendingScoutCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('applications')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeDashboardTab === 'applications'
-                ? 'bg-[var(--color-ink)] text-[var(--color-paper)] shadow-xs'
-                : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)]'
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>My Applied Jobs ({myApplicationsMap.size})</span>
-          </button>
-        </div>
 
         {activeDashboardTab === 'scouted' ? (
           <div className="space-y-3.5">

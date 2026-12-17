@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Sun, Moon, Menu, X, LogIn } from 'lucide-react';
+import { Bell, Menu, X, LogIn } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useViewportMode } from '../../hooks/useViewportMode';
 import { NotificationDrawer } from '../NotificationDrawer';
 import { MobileNavDrawer } from '../navbar/MobileNavDrawer';
 import { getFilteredUserNotifications } from '../../utils/notificationUtils';
 import { isSeekerProfileComplete, isEmployerProfileComplete } from '../../utils/routeGuards';
-import { applyTheme, AppTheme, getStoredTheme } from '../../utils/theme';
 import ehanapLogo from '../../assets/ehanap-logo.png';
 
 export interface MobileTopHeaderProps {
@@ -67,18 +66,8 @@ export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
 
   const { mode } = useViewportMode();
   const headerRef = useRef<HTMLElement>(null);
-  const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    const onThemeChange = (e: Event) => {
-      const next = (e as CustomEvent<AppTheme>).detail;
-      if (next === 'light' || next === 'dark') setTheme(next);
-    };
-    window.addEventListener('ehanap-theme-change', onThemeChange);
-    return () => window.removeEventListener('ehanap-theme-change', onThemeChange);
-  }, []);
 
   // Auto-close mobile menu when switching between Mobile and Desktop viewports or changing routes
   useEffect(() => {
@@ -137,11 +126,6 @@ export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
     }
   };
 
-  const handleToggleTheme = () => {
-    const next: AppTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(applyTheme(next));
-  };
-
   const handleLogout = () => {
     logout();
     setIsDrawerOpen(false);
@@ -180,22 +164,8 @@ export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
           </div>
         </button>
 
-        {/* Right: Theme Toggle, Notifications / Log In, and 44x44 Menu Toggle */}
+        {/* Right: Notifications / Log In and 44x44 Menu Toggle */}
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            className="w-11 h-11 rounded-xl text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] flex items-center justify-center transition-colors cursor-pointer touch-manipulation shrink-0"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-4.5 h-4.5" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4.5 h-4.5" aria-hidden="true" />
-            )}
-          </button>
-
           {currentUser ? (
             <div className="relative">
               <button

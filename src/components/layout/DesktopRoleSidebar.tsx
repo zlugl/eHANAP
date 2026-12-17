@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   Search,
@@ -15,8 +15,6 @@ import {
   Sparkles,
   PlusCircle,
   Bell,
-  Sun,
-  Moon,
   LogOut,
   GitBranch,
   MapPin,
@@ -24,7 +22,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import { NotificationDrawer } from '../NotificationDrawer';
 import { getFilteredUserNotifications } from '../../utils/notificationUtils';
-import { applyTheme, AppTheme, getStoredTheme } from '../../utils/theme';
 import ehanapLogo from '../../assets/ehanap-logo.png';
 
 export interface DesktopRoleSidebarProps {
@@ -58,17 +55,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
     currentEmployerProfile,
   } = useApp();
 
-  const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-
-  useEffect(() => {
-    const onThemeChange = (e: Event) => {
-      const next = (e as CustomEvent<AppTheme>).detail;
-      if (next === 'light' || next === 'dark') setTheme(next);
-    };
-    window.addEventListener('ehanap-theme-change', onThemeChange);
-    return () => window.removeEventListener('ehanap-theme-change', onThemeChange);
-  }, []);
 
   if (!currentUser) return null;
 
@@ -207,11 +194,6 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
       ? `${currentSeekerProfile.firstName} ${currentSeekerProfile.lastName}`.trim()
       : currentUser.name;
 
-  const toggleTheme = () => {
-    const next: AppTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(applyTheme(next));
-  };
-
   const handleLogout = () => {
     logout();
     onNavigate('landing');
@@ -331,20 +313,6 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
               <span className="num min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-ink)] text-[10px] font-bold inline-flex items-center justify-center">
                 {unreadNotifs}
               </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="w-11 h-11 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] flex items-center justify-center cursor-pointer transition-colors shrink-0"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4" aria-hidden="true" />
             )}
           </button>
 
