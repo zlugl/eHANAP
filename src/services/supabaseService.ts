@@ -222,6 +222,8 @@ export const TABLE_ALLOWED_COLUMNS: Record<SupabaseTableName, Set<string>> = {
     'id', 'user_id', 'company_name', 'representative_name', 'contact_number',
     'email', 'address', 'municipality', 'barangay', 'industry',
     'company_description', 'description', 'website', 'logo_url', 'status',
+    'employer_type', 'is_renewal_exempt', 'verified_at', 'verification_expires_at',
+    'renewal_submitted_at', 'annual_permits_updated_at',
     'is_profile_completed', 'profile_setup_completed_at', 'establishment_type',
     'authorized_branch_manager', 'hr_contact_person', 'hr_contact_number',
     'branch_location', 'mayors_permit_file', 'dti_sec_file', 'dti_sec_registration',

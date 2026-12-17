@@ -7,13 +7,19 @@ import { ChatSocialProvider, useChatSocial } from './ChatSocialContext';
 import { JobsProvider, useJobs, UpdateApplicationStatusOptions } from './JobsContext';
 import { PesoLraProvider, usePesoLra } from './PesoLraContext';
 import {
-  User, UserRole, EmployerProfile, JobSeekerProfile, JobPost, Application,
+  User, UserRole, EmployerProfile, EmployerType, EmployerVerificationDocument, JobSeekerProfile, JobPost, Application,
   Interview, NotificationItem, AuditLog, SystemAnnouncement, ApplicationStatus,
   EmployerStatus, MatchResult, JobAlertSubscription, ToastNotification, AssessmentResult,
   JobStatus, PesoReferralSlip, LocalRecruitmentActivity, LraCandidate, ChatMessage,
   ChatConversation, CompanyReview, ProfileViewEvent, CandidateInvitation, CandidateMatch,
   MatchResolverOptions,
 } from '../types';
+import {
+  classifyEmployerDocument,
+  computeDefaultExpiryIso,
+  evaluateEmployerVerification,
+} from '../utils/verificationExpiry';
+import { insertEmployerVerificationLog } from '../services/employerVerificationLogService';
 import { getOrCalculateMatch, invalidateMatchCache } from '../utils/matchResolver';
 import { COLLECTIONS, LocalToSupabaseSyncResult } from '../services/supabaseService';
 import { markProfileCompletedInStorage, isJobVisibleToSeekers } from '../utils/routeGuards';
@@ -67,7 +73,25 @@ export interface AppContextType {
   verifyOtp: (identifier: string, code: string) => { success: boolean; error?: string };
   requestPasswordReset: (email: string) => Promise<{ success: boolean; code?: string; error?: string }>;
   recoverPassword: (identifier: string, code: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  verifyEmployer: (employerId: string, status: EmployerStatus, notes?: string) => void;
+  verifyEmployer: (
+    employerId: string,
+    status: EmployerStatus,
+    notes?: string,
+    options?: {
+      employerType?: EmployerType;
+      isRenewalExempt?: boolean;
+      expiresAt?: string;
+    }
+  ) => void;
+  submitEmployerAnnualRenewal: (
+    employerId: string,
+    payload: {
+      mayorsPermitDoc: EmployerVerificationDocument;
+      sanitaryPermitDoc: EmployerVerificationDocument;
+      optionalPermanentDocs?: EmployerVerificationDocument[];
+      notes?: string;
+    }
+  ) => void;
   createJobPost: (jobData: Omit<JobPost, 'id' | 'postedDate' | 'status' | 'companyVerified'>) => JobPost | null;
   reviewJobVacancy: (jobId: string, status: 'active' | 'for_compliance' | 'rejected' | 'closed', remarks?: string) => void;
   updateJobVacancyStatus: (jobId: string, status: JobStatus) => void;
@@ -203,10 +227,26 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     [authRegisterUser, setEmployers, setJobSeekers]
   );
 
-  // Verify Employer (Admin Action - Enforces Profile & Uploaded Document Completeness Gate)
-  const verifyEmployer = (employerId: string, status: EmployerStatus, notes?: string) => {
+  // Verify Employer (Admin Action - Supports 1-Year Smart Renewal & Government Exemption)
+  const verifyEmployer = (
+    employerId: string,
+    status: EmployerStatus,
+    notes?: string,
+    options?: {
+      employerType?: EmployerType;
+      isRenewalExempt?: boolean;
+      expiresAt?: string;
+    }
+  ) => {
     const emp = employers.find(e => e.id === employerId);
     if (!emp) return;
+
+    const nextEmployerType: EmployerType =
+      options?.employerType || emp.employerType || 'private';
+    const nextIsExempt =
+      options?.isRenewalExempt !== undefined
+        ? options.isRenewalExempt
+        : nextEmployerType === 'government' || Boolean(emp.isRenewalExempt);
 
     const hasProfileDetails = Boolean(
       emp.isProfileCompleted &&
@@ -223,18 +263,58 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
       emp.barangayClearanceFile?.trim()
     );
 
-    if (status === 'verified' && (!hasProfileDetails || !hasUploadedDocs)) {
+    if (status === 'verified' && !nextIsExempt && (!hasProfileDetails || !hasUploadedDocs)) {
       showToast({
         title: 'Verification Blocked: Incomplete Requirements',
-        message: 'Cannot verify an employer whose profile is incomplete or who has zero uploaded verification documents.',
+        message: 'Cannot verify a private employer whose profile is incomplete or who has zero uploaded verification documents.',
         type: 'alert',
       });
       return;
     }
 
+    const nowIso = new Date().toISOString();
+    const prevStatus = emp.status;
+    const prevExpiresAt = emp.verificationExpiresAt;
+
+    let nextDocuments = emp.documents || [];
+    if (status === 'verified' && nextDocuments.length > 0) {
+      const hasPendingAnnual = nextDocuments.some(
+        (d) => classifyEmployerDocument(d) === 'annual' && d.reviewStatus === 'pending_review'
+      );
+      nextDocuments = nextDocuments.map((doc) => {
+        const cat = classifyEmployerDocument(doc);
+        if (hasPendingAnnual && cat === 'annual') {
+          if (doc.reviewStatus === 'pending_review') {
+            return { ...doc, docCategory: cat, reviewStatus: 'approved' as const };
+          }
+          if (doc.reviewStatus !== 'superseded') {
+            return { ...doc, docCategory: cat, reviewStatus: 'superseded' as const, supersededAt: nowIso };
+          }
+        }
+        return {
+          ...doc,
+          docCategory: cat,
+          reviewStatus: doc.reviewStatus === 'superseded' ? 'superseded' as const : 'approved' as const,
+        };
+      });
+    }
+
+    const nextVerifiedAt = status === 'verified' ? nowIso : emp.verifiedAt;
+    const nextExpiresAt =
+      status === 'verified'
+        ? nextIsExempt
+          ? undefined
+          : options?.expiresAt || computeDefaultExpiryIso(nowIso)
+        : emp.verificationExpiresAt;
+
     const updated: EmployerProfile = {
       ...emp,
       status,
+      employerType: nextEmployerType,
+      isRenewalExempt: nextIsExempt,
+      verifiedAt: nextVerifiedAt,
+      verificationExpiresAt: nextExpiresAt,
+      documents: nextDocuments,
       verificationNotes: notes || emp.verificationNotes,
       complianceRemarks: (status === 'for_compliance' || status === 'rejected')
         ? (notes || 'Additional requirements needed.')
@@ -245,42 +325,65 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setEmployers(nextEmployers);
     saveDocument(COLLECTIONS.EMPLOYERS, updated);
 
+    void insertEmployerVerificationLog({
+      employerId,
+      actorUserId: currentUser?.id,
+      actorName: currentUser?.name || 'PESO Administrator',
+      actorRole: currentUser?.role || 'admin',
+      action:
+        status === 'verified'
+          ? prevStatus === 'renewal_pending'
+            ? 'renewal_approved'
+            : 'initial_approved'
+          : status === 'rejected'
+          ? 'rejected'
+          : 'revision_requested',
+      previousStatus: prevStatus,
+      newStatus: status,
+      previousExpiresAt: prevExpiresAt,
+      newExpiresAt: nextExpiresAt,
+      notes: notes || undefined,
+    });
+
     const notifItem: NotificationItem = {
       id: `notif-${crypto.randomUUID()}`,
       recipientId: emp.userId,
       recipientRole: 'employer',
       title: status === 'verified'
-        ? 'Employer Verification Approved!'
+        ? prevStatus === 'renewal_pending'
+          ? 'Annual Verification Renewed (1-Year Validity)!'
+          : 'Employer Verification Approved!'
         : status === 'for_compliance'
-        ? 'Employer Verification: Additional Compliance Required'
+        ? 'Employer Verification: Revision Requested'
         : status === 'rejected'
         ? 'Employer Verification Not Approved — Action Required'
         : `Employer Status Updated to ${status.replace(/_/g, ' ').toUpperCase()}`,
       message: status === 'verified'
-        ? 'Your business requirements have been verified by PESO Oriental Mindoro. You may now create and publish job vacancies.'
+        ? nextIsExempt
+          ? 'Your agency is verified by PESO Roxas as a Government Agency (exempt from annual private permit renewals).'
+          : 'Your business verification has been approved by PESO Roxas with 1-year validity. You may create and publish job vacancies.'
         : status === 'for_compliance' || status === 'rejected'
-        ? `PESO Oriental Mindoro reviewed your documents: ${notes || 'Please re-upload clear copies of your business verification documents in the Profile tab.'}`
+        ? `PESO Oriental Mindoro reviewed your documents: ${notes || 'Please re-upload clear copies of your business verification documents.'}`
         : `Your employer account status was updated: ${notes || status}`,
       type: status === 'verified' ? 'success' : 'warning',
       read: false,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       link: status === 'verified' ? 'employer-dashboard' : 'employer-profile',
     };
     setNotifications(n => [notifItem, ...n]);
     saveDocument(COLLECTIONS.NOTIFICATIONS, notifItem);
 
+    const effectivelyVerified = evaluateEmployerVerification(updated).isVisibleToSeekers;
     const updatedJobs = jobs.jobPosts
       .filter(j => j.employerId === employerId)
-      .map(job => ({ ...job, companyVerified: status === 'verified' }));
+      .map(job => ({ ...job, companyVerified: effectivelyVerified }));
     if (updatedJobs.length > 0) {
       saveDocuments(COLLECTIONS.JOB_POSTS, updatedJobs);
       jobs.setJobPosts(prev => prev.map(job =>
-        job.employerId === employerId ? { ...job, companyVerified: status === 'verified' } : job
+        job.employerId === employerId ? { ...job, companyVerified: effectivelyVerified } : job
       ));
 
-      // When PESO Admin approves an employer, immediately trigger subscription alerts
-      // and Decision Tree matching for their pre-posted active vacancies.
-      if (status === 'verified') {
+      if (effectivelyVerified) {
         updatedJobs
           .filter(j => j.status === 'active')
           .forEach(verifiedJob => {
@@ -291,6 +394,92 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
 
     logAudit('EMPLOYER_STATUS_CHANGED', 'EmployerProfile', employerId, `Status updated to ${status}. Notes: ${notes || 'N/A'}`);
+  };
+
+  // Submit Fast-Track Annual Renewal (Employer Action)
+  const submitEmployerAnnualRenewal = (
+    employerId: string,
+    payload: {
+      mayorsPermitDoc: EmployerVerificationDocument;
+      sanitaryPermitDoc: EmployerVerificationDocument;
+      optionalPermanentDocs?: EmployerVerificationDocument[];
+      notes?: string;
+    }
+  ) => {
+    const emp = employers.find((e) => e.id === employerId);
+    if (!emp) return;
+
+    const nowIso = new Date().toISOString();
+    const prevStatus = emp.status;
+    const existingDocs = emp.documents || [];
+
+    const newAnnualDocs: EmployerVerificationDocument[] = [
+      {
+        ...payload.mayorsPermitDoc,
+        requirementId: 'mayors_permit',
+        requirementTitle: "Mayor's Business Permit (Annual Renewal)",
+        docCategory: 'annual',
+        reviewStatus: 'pending_review',
+        uploadedAt: payload.mayorsPermitDoc.uploadedAt || nowIso,
+      },
+      {
+        ...payload.sanitaryPermitDoc,
+        requirementId: 'sanitary_permit',
+        requirementTitle: 'Sanitary Clearance (Annual Renewal)',
+        docCategory: 'annual',
+        reviewStatus: 'pending_review',
+        uploadedAt: payload.sanitaryPermitDoc.uploadedAt || nowIso,
+      },
+    ];
+
+    const optionalPermDocs = (payload.optionalPermanentDocs || []).map((d) => ({
+      ...d,
+      docCategory: 'permanent' as const,
+      reviewStatus: 'pending_review' as const,
+      uploadedAt: d.uploadedAt || nowIso,
+    }));
+
+    const mergedDocs = [...existingDocs, ...newAnnualDocs, ...optionalPermDocs];
+
+    const updated: EmployerProfile = {
+      ...emp,
+      status: 'renewal_pending',
+      renewalSubmittedAt: nowIso,
+      annualPermitsUpdatedAt: nowIso,
+      mayorsPermitFile: payload.mayorsPermitDoc.fileUrl,
+      sanitaryPermitFile: payload.sanitaryPermitDoc.fileUrl,
+      documents: mergedDocs,
+      verificationNotes: payload.notes?.trim() || emp.verificationNotes,
+    };
+
+    setEmployers((prev) => prev.map((e) => (e.id === employerId ? updated : e)));
+    saveDocument(COLLECTIONS.EMPLOYERS, updated);
+
+    void insertEmployerVerificationLog({
+      employerId,
+      actorUserId: currentUser?.id,
+      actorName: currentUser?.name || emp.companyName,
+      actorRole: currentUser?.role || 'employer',
+      action: 'renewal_submitted',
+      previousStatus: prevStatus,
+      newStatus: 'renewal_pending',
+      previousExpiresAt: emp.verificationExpiresAt,
+      newExpiresAt: emp.verificationExpiresAt,
+      notes: payload.notes?.trim() || "Uploaded updated annual Mayor's Permit and Sanitary Clearance.",
+    });
+
+    showToast({
+      title: 'Fast-Track Renewal Submitted',
+      message: "Your updated Mayor's Permit and Sanitary Clearance have been sent to PESO Roxas for review.",
+      type: 'success',
+    });
+
+    logAudit(
+      'EMPLOYER_RENEWAL_SUBMITTED',
+      'EmployerProfile',
+      employerId,
+      `Submitted annual renewal documents (previous status: ${prevStatus}).`
+    );
   };
 
   // Cross-domain: updating a seeker profile enforces owner permission, normalizes to ALL CAPS, recalculates match scores, and syncs Auth user metadata
@@ -578,6 +767,7 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         switchUserRole, loginAs, continueWithGoogle, logout,
         sendOtp, verifyOtp, requestPasswordReset, recoverPassword,
         verifyEmployer,
+        submitEmployerAnnualRenewal,
         createJobPost: jobs.createJobPost, reviewJobVacancy: jobs.reviewJobVacancy,
         updateJobVacancyStatus: jobs.updateJobVacancyStatus, updateJobPost: jobs.updateJobPost, deleteJobPost: jobs.deleteJobPost,
         applyForJob: jobs.applyForJob, updateApplicationStatus: jobs.updateApplicationStatus,

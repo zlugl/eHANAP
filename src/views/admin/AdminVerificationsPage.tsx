@@ -1,21 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useViewportMode } from '../../hooks/useViewportMode';
-import { EmployerStatus, EmployerVerificationDocument } from '../../types';
-import { PESO_EMPLOYER_REQUIREMENTS } from '../../data/pesoEmployerRequirements';
+import {
+  EmployerProfile,
+  EmployerStatus,
+  EmployerType,
+  EmployerVerificationDocument,
+  EmployerVerificationLog,
+} from '../../types';
 import { SecureDocumentViewer } from '../../components/SecureDocumentViewer';
-import { 
-  Building2, 
-  ShieldCheck, 
-  ShieldAlert, 
-  FileText, 
+import {
+  classifyEmployerDocument,
+  computeDefaultExpiryIso,
+  evaluateEmployerVerification,
+  formatShortDate,
+  normalizeDateInputToIso,
+} from '../../utils/verificationExpiry';
+import { fetchEmployerVerificationLogs } from '../../services/employerVerificationLogService';
+import {
+  Building2,
+  ShieldCheck,
+  ShieldAlert,
+  FileText,
   Check,
   X,
-  FileCheck,
   Eye,
   AlertCircle,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Clock,
+  RefreshCw,
+  Lock,
+  History,
+  Calendar,
 } from 'lucide-react';
 
 interface AdminVerificationsPageProps {
@@ -23,589 +40,625 @@ interface AdminVerificationsPageProps {
   onNavigate: (view: string, params?: any) => void;
 }
 
-export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({ initialEmployerId }) => {
+type QueueFilter =
+  | 'pending_initial'
+  | 'renewal_pending'
+  | 'expiring_soon'
+  | 'expired'
+  | 'verified'
+  | 'government_exempt'
+  | 'all';
+
+function toDateInputValue(iso?: string | null): string {
+  const d = iso ? new Date(iso) : new Date(computeDefaultExpiryIso());
+  if (Number.isNaN(d.getTime())) return computeDefaultExpiryIso().slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
+  initialEmployerId,
+}) => {
   const { employers, verifyEmployer, showToast } = useApp();
   const { isMobile } = useViewportMode();
-  const [filter, setFilter] = useState<'all' | 'pending_verification' | 'for_compliance' | 'verified' | 'rejected' | 'incomplete'>('all');
-  const [selectedEmployerId, setSelectedEmployerId] = useState<string | null>(initialEmployerId || null);
-  const [expandedMobileEmpId, setExpandedMobileEmpId] = useState<string | null>(initialEmployerId || null);
+
+  const [filter, setFilter] = useState<QueueFilter>('all');
+  const [selectedEmployerId, setSelectedEmployerId] = useState<string | null>(
+    initialEmployerId || null
+  );
   const [verificationNotes, setVerificationNotes] = useState('');
+  const [employerTypeInput, setEmployerTypeInput] = useState<EmployerType>('private');
+  const [expiryDateInput, setExpiryDateInput] = useState<string>(() =>
+    computeDefaultExpiryIso().slice(0, 10)
+  );
   const [previewDoc, setPreviewDoc] = useState<EmployerVerificationDocument | null>(null);
+  const [auditLogs, setAuditLogs] = useState<EmployerVerificationLog[]>([]);
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
 
-  const filteredEmployers = employers.filter(e => {
-    if (filter === 'all') return true;
-    if (filter === 'pending_verification') {
-      return e.status === 'pending_verification' || e.status === 'pending';
+  const evaluatedEmployers = useMemo(
+    () =>
+      employers.map((emp) => ({
+        emp,
+        state: evaluateEmployerVerification(emp),
+      })),
+    [employers]
+  );
+
+  const counts = useMemo(() => {
+    let pendingInitial = 0;
+    let renewalPending = 0;
+    let expiringSoon = 0;
+    let expired = 0;
+    let verified = 0;
+    let governmentExempt = 0;
+
+    for (const { emp, state } of evaluatedEmployers) {
+      if (state.isGovernmentExempt) governmentExempt++;
+      if (emp.status === 'renewal_pending') renewalPending++;
+      else if (state.effectiveStatus === 'pending' || state.effectiveStatus === 'unverified') {
+        pendingInitial++;
+      }
+      if (state.effectiveStatus === 'expired') expired++;
+      if (state.effectiveStatus === 'verified') verified++;
+      if (
+        !state.isGovernmentExempt &&
+        (state.urgency === 'expiring_soon' || state.urgency === 'urgent')
+      ) {
+        expiringSoon++;
+      }
     }
-    return e.status === filter;
-  });
 
-  const selectedEmployer = employers.find(e => e.id === selectedEmployerId) || filteredEmployers[0];
+    return {
+      all: employers.length,
+      pendingInitial,
+      renewalPending,
+      expiringSoon,
+      expired,
+      verified,
+      governmentExempt,
+    };
+  }, [evaluatedEmployers, employers.length]);
 
-  const selectedEmployerDocs: EmployerVerificationDocument[] = selectedEmployer?.documents || [];
+  const filteredList = useMemo(() => {
+    return evaluatedEmployers.filter(({ emp, state }) => {
+      if (filter === 'all') return true;
+      if (filter === 'pending_initial') {
+        return (
+          emp.status !== 'renewal_pending' &&
+          (state.effectiveStatus === 'pending' || state.effectiveStatus === 'unverified')
+        );
+      }
+      if (filter === 'renewal_pending') return emp.status === 'renewal_pending';
+      if (filter === 'expiring_soon') {
+        return (
+          !state.isGovernmentExempt &&
+          (state.urgency === 'expiring_soon' || state.urgency === 'urgent')
+        );
+      }
+      if (filter === 'expired') return state.effectiveStatus === 'expired';
+      if (filter === 'verified') return state.effectiveStatus === 'verified';
+      if (filter === 'government_exempt') return state.isGovernmentExempt;
+      return true;
+    });
+  }, [evaluatedEmployers, filter]);
 
-  const isSelectedEmployerProfileComplete = Boolean(
-    selectedEmployer &&
-    selectedEmployer.isProfileCompleted &&
-    selectedEmployer.companyName?.trim() &&
-    selectedEmployer.representativeName?.trim() &&
-    selectedEmployer.contactNumber?.trim() &&
-    selectedEmployer.address?.trim()
-  );
+  const selectedItem =
+    evaluatedEmployers.find((item) => item.emp.id === selectedEmployerId) ||
+    filteredList[0] ||
+    null;
 
-  const canVerifySelectedEmployer = Boolean(
-    isSelectedEmployerProfileComplete && selectedEmployerDocs.length > 0
-  );
+  const selectedEmployer: EmployerProfile | null = selectedItem?.emp || null;
+  const selectedState = selectedItem?.state || null;
 
-  const handleStatusUpdate = (status: EmployerStatus) => {
+  // Sync admin review controls whenever selected employer changes
+  useEffect(() => {
     if (!selectedEmployer) return;
-    if (status === 'verified' && !canVerifySelectedEmployer) {
-      showToast({
-        type: 'alert',
-        title: 'Cannot Verify Employer Yet',
-        message: 'This employer cannot be verified because their company profile is incomplete or they have zero uploaded verification documents.'
-      });
+    setEmployerTypeInput(selectedEmployer.employerType === 'government' ? 'government' : 'private');
+    setExpiryDateInput(toDateInputValue(computeDefaultExpiryIso()));
+    setVerificationNotes('');
+  }, [selectedEmployer?.id]);
+
+  // Load verification & renewal audit log for selected employer
+  useEffect(() => {
+    if (!selectedEmployer) {
+      setAuditLogs([]);
       return;
     }
-    verifyEmployer(selectedEmployer.id, status, verificationNotes);
+    let active = true;
+    setIsLoadingLogs(true);
+    fetchEmployerVerificationLogs(selectedEmployer.id)
+      .then((logs) => {
+        if (active) setAuditLogs(logs);
+      })
+      .finally(() => {
+        if (active) setIsLoadingLogs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedEmployer?.id, selectedEmployer?.status, selectedEmployer?.verifiedAt]);
+
+  const allDocs = selectedEmployer?.documents || [];
+  const permanentDocs = allDocs.filter(
+    (d) => d.reviewStatus !== 'superseded' && classifyEmployerDocument(d) === 'permanent'
+  );
+  const annualDocs = allDocs.filter((d) => classifyEmployerDocument(d) === 'annual');
+
+  const isGovernmentSelection = employerTypeInput === 'government';
+
+  const handleApprove = () => {
+    if (!selectedEmployer) return;
+    const isExempt = isGovernmentSelection;
+    const expiresAtIso = isExempt ? undefined : normalizeDateInputToIso(expiryDateInput);
+
+    verifyEmployer(selectedEmployer.id, 'verified', verificationNotes.trim() || undefined, {
+      employerType: employerTypeInput,
+      isRenewalExempt: isExempt,
+      expiresAt: expiresAtIso,
+    });
     setVerificationNotes('');
   };
 
-  const pendingCount = employers.filter(e => e.status === 'pending_verification' || e.status === 'pending').length;
-  const incompleteCount = employers.filter(e => e.status === 'incomplete').length;
+  const handleRejectOrRevision = (status: EmployerStatus) => {
+    if (!selectedEmployer) return;
+    if (!verificationNotes.trim()) {
+      showToast({
+        type: 'alert',
+        title: 'Reviewer Notes Required',
+        message: 'Please enter clear notes explaining what needs revision or why the submission was rejected.',
+      });
+      return;
+    }
+    verifyEmployer(selectedEmployer.id, status, verificationNotes.trim(), {
+      employerType: employerTypeInput,
+      isRenewalExempt: isGovernmentSelection,
+    });
+    setVerificationNotes('');
+  };
+
+  const filterTabs: Array<{ id: QueueFilter; label: string; count: number }> = [
+    { id: 'pending_initial', label: 'Pending Initial', count: counts.pendingInitial },
+    { id: 'renewal_pending', label: 'Renewal Pending', count: counts.renewalPending },
+    { id: 'expiring_soon', label: 'Expiring Soon (≤30d)', count: counts.expiringSoon },
+    { id: 'expired', label: 'Expired', count: counts.expired },
+    { id: 'verified', label: 'Verified', count: counts.verified },
+    { id: 'government_exempt', label: 'Government Exempt', count: counts.governmentExempt },
+    { id: 'all', label: 'All', count: counts.all },
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
-      
-      {/* Header Bar */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-body">
+      {/* Header */}
+      <div className="bg-[var(--color-paper-2)] p-5 sm:p-6 rounded-2xl border border-[var(--color-rule)] shadow-xs space-y-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Employer Business Verification Console
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--color-ink)]">
+            PESO Employer Verification &amp; 1-Year Smart Renewal Console
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Inspect real uploaded employer verification documents (DTI/SEC, Mayor&apos;s Permit, BIR 2303, Clearances) before approving PESO accreditation.
+          <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-1">
+            Review initial accreditations, fast-track annual permit renewals, government exemptions, and verification audit logs.
           </p>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${filter === 'all' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            All (<span className="tabular-nums">{employers.length}</span>)
-          </button>
-          <button
-            onClick={() => setFilter('pending_verification')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${filter === 'pending_verification' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            Pending Review (<span className="tabular-nums">{pendingCount}</span>)
-          </button>
-          <button
-            onClick={() => setFilter('incomplete')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${filter === 'incomplete' ? 'bg-slate-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            Incomplete (<span className="tabular-nums">{incompleteCount}</span>)
-          </button>
-          <button
-            onClick={() => setFilter('for_compliance')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${filter === 'for_compliance' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            For Compliance (<span className="tabular-nums">{employers.filter(e => e.status === 'for_compliance').length}</span>)
-          </button>
-          <button
-            onClick={() => setFilter('verified')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${filter === 'verified' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            Verified (<span className="tabular-nums">{employers.filter(e => e.status === 'verified').length}</span>)
-          </button>
-        </div>
-      </div>
-
-      {/* Main Grid: List + Detail Inspector */}
-      {filteredEmployers.length === 0 ? (
-        <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 space-y-3">
-          <ShieldCheck className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">No Employer Records</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">
-            {filter !== 'all' 
-              ? `There are currently no employers with "${filter.replace(/_/g, ' ')}" status.`
-              : 'There are currently no employers registered in the system.'}
-          </p>
-        </div>
-      ) : isMobile ? (
-        /* Mobile Single-Column Expandable Employer Verification Queue */
-        <div className="space-y-3">
-          {filteredEmployers.map((emp) => {
-            const isExpanded = expandedMobileEmpId === emp.id;
-            const docs = emp.documents || [];
-            const isEmpComplete = Boolean(
-              emp.isProfileCompleted &&
-                emp.companyName?.trim() &&
-                emp.representativeName?.trim() &&
-                emp.contactNumber?.trim() &&
-                emp.address?.trim()
-            );
-            const canVerifyEmp = Boolean(isEmpComplete && docs.length > 0);
-
+        {/* Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Employer verification queue filters"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {filterTabs.map((tab) => {
+            const active = filter === tab.id;
             return (
-              <article
-                key={emp.id}
-                className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.id)}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+                  active
+                    ? 'bg-[var(--color-primary)] text-[var(--color-primary-ink)] border-[var(--color-primary)]'
+                    : 'bg-[var(--color-paper)] text-[var(--color-ink)] border-[var(--color-rule)] hover:bg-[var(--color-paper-3)]'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExpandedMobileEmpId(isExpanded ? null : emp.id);
-                    setSelectedEmployerId(emp.id);
-                  }}
-                  aria-expanded={isExpanded}
-                  className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left cursor-pointer touch-manipulation"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">
-                        {emp.companyName || 'Unnamed Employer'}
-                      </h3>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase shrink-0 border ${
-                          emp.status === 'verified'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : emp.status === 'pending_verification' || emp.status === 'pending'
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : emp.status === 'for_compliance'
-                            ? 'bg-amber-50 text-amber-800 border-amber-300'
-                            : 'bg-slate-100 text-slate-700 border-slate-300'
-                        }`}
-                      >
-                        {emp.status.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">
-                      {emp.municipality || 'Roxas'} · {docs.length} file{docs.length === 1 ? '' : 's'} uploaded
-                    </p>
-                  </div>
-                  <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                    )}
-                  </span>
-                </button>
-
-                {isExpanded && (
-                  <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/70 space-y-4">
-                    <div className="grid grid-cols-1 gap-2 text-xs bg-white p-3.5 rounded-xl border border-slate-200/80">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Representative</span>
-                        <span className="font-semibold text-slate-800">{emp.representativeName || 'Not provided'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Email &amp; Contact</span>
-                        <span className="font-semibold text-slate-800">
-                          {emp.email || 'Not provided'} · {emp.contactNumber || 'No phone'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Permits / DTI / BIR</span>
-                        <span className="font-mono text-[11px] font-semibold text-slate-800">
-                          {emp.businessPermitNo || 'No permit #'} · {emp.dtiSecRegistration || 'No DTI/SEC'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="text-xs font-bold text-slate-900">
-                        Uploaded Verification Documents ({docs.length})
-                      </p>
-                      {docs.length === 0 ? (
-                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                          No documents uploaded yet. Approval unlocks after documents are uploaded.
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {docs.map((doc, idx) => (
-                            <button
-                              key={doc.id || idx}
-                              type="button"
-                              onClick={() => setPreviewDoc(doc)}
-                              className="w-full min-h-[48px] p-3 rounded-xl border border-emerald-200 bg-white flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation"
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-900 truncate">
-                                  {doc.requirementTitle || 'Verification Document'}
-                                </p>
-                                <p className="text-[11px] font-mono text-indigo-700 truncate">
-                                  {doc.fileName}
-                                </p>
-                              </div>
-                              <span className="px-3 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0">
-                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Inspect</span>
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-2.5 pt-2 border-t border-slate-200">
-                      <textarea
-                        rows={2}
-                        value={verificationNotes}
-                        onChange={(e) => setVerificationNotes(e.target.value)}
-                        placeholder="Verification notes or compliance remarks..."
-                        className="w-full px-3 py-2.5 text-base border border-slate-300 rounded-xl bg-white"
-                      />
-                      <div className="grid grid-cols-1 gap-2">
-                        <button
-                          type="button"
-                          disabled={!canVerifyEmp}
-                          onClick={() => {
-                            verifyEmployer(emp.id, 'verified', verificationNotes);
-                            setVerificationNotes('');
-                          }}
-                          className="w-full min-h-[44px] px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
-                        >
-                          <Check className="w-4 h-4" aria-hidden="true" />
-                          <span>Approve &amp; Verify Employer</span>
-                        </button>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const notes =
-                                verificationNotes ||
-                                "Please submit a clear copy of your updated Mayor's Business Permit and valid BIR 2303 Certificate.";
-                              verifyEmployer(emp.id, 'for_compliance', notes);
-                              setVerificationNotes('');
-                            }}
-                            className="min-h-[44px] px-3 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
-                          >
-                            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Compliance</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              verifyEmployer(emp.id, 'rejected', verificationNotes);
-                              setVerificationNotes('');
-                            }}
-                            className="min-h-[44px] px-3 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1 cursor-pointer touch-manipulation"
-                          >
-                            <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Reject</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </article>
+                <span>{tab.label}</span>{' '}
+                <span className="num opacity-85">({tab.count})</span>
+              </button>
             );
           })}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* Left List */}
-          <div className="lg:col-span-5 space-y-3">
-            {filteredEmployers.map(emp => {
-              const isSelected = selectedEmployer?.id === emp.id;
-              const docCount = emp.documents?.length || 0;
-              return (
-                <div
-                  key={emp.id}
-                  onClick={() => setSelectedEmployerId(emp.id)}
-                  className={`p-4 rounded-xl border transition-all cursor-pointer ${
-                    isSelected 
-                      ? 'bg-indigo-50/60 border-indigo-400 shadow-sm' 
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {emp.logoUrl ? (
-                        <img
-                          src={emp.logoUrl}
-                          alt={emp.companyName}
-                          className="w-10 h-10 rounded-lg object-cover ring-1 ring-slate-200 shrink-0"
-                        loading="lazy" decoding="async"/>
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="text-xs font-bold text-slate-900 truncate">{emp.companyName || 'Unnamed Employer'}</h3>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {emp.municipality} • {docCount} file{docCount === 1 ? '' : 's'} uploaded
-                        </p>
-                      </div>
-                    </div>
+      </div>
 
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase shrink-0 border ${
-                      emp.status === 'verified' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                      emp.status === 'pending_verification' || emp.status === 'pending' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                      emp.status === 'incomplete' ? 'bg-slate-100 text-slate-700 border-slate-300' :
-                      emp.status === 'for_compliance' ? 'bg-amber-50 text-amber-800 border-amber-300' :
-                      'bg-rose-50 text-rose-700 border-rose-200'
-                    }`}>
-                      {emp.status.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-        {/* Right Detail Inspector */}
-        <div className="lg:col-span-7">
-          {selectedEmployer ? (
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-              
-              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-4">
-                  {selectedEmployer.logoUrl ? (
-                    <img
-                      src={selectedEmployer.logoUrl}
-                      alt={selectedEmployer.companyName}
-                      className="w-14 h-14 rounded-xl object-cover ring-2 ring-indigo-500/20"
-                    loading="lazy" decoding="async"/>
-                  ) : (
-                    <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 shrink-0" />
-                  )}
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">{selectedEmployer.companyName || 'Unnamed Employer'}</h2>
-                    <p className="text-xs text-slate-500">{selectedEmployer.industry || 'Industry not specified'} • {selectedEmployer.municipality}, Oriental Mindoro</p>
-                  </div>
-                </div>
-
-                <span className={`text-xs font-bold px-3 py-1 rounded-lg uppercase border ${
-                  selectedEmployer.status === 'verified' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                  selectedEmployer.status === 'for_compliance' ? 'bg-amber-50 text-amber-800 border-amber-300' :
-                  selectedEmployer.status === 'pending_verification' || selectedEmployer.status === 'pending' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                  selectedEmployer.status === 'incomplete' ? 'bg-slate-100 text-slate-700 border-slate-300' :
-                  selectedEmployer.status === 'suspended' ? 'bg-slate-100 text-slate-700 border-slate-300' :
-                  'bg-rose-50 text-rose-700 border-rose-200'
-                }`}>
-                  {selectedEmployer.status.replace(/_/g, ' ')}
-                </span>
-              </div>
-
-              {/* Company Details & Compliance Grid (Zero Fake Fallback Numbers) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Representative</p>
-                  <p className="font-semibold text-slate-800">{selectedEmployer.representativeName || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Contact Email</p>
-                  <p className="font-semibold text-slate-800">{selectedEmployer.email || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Contact Number</p>
-                  <p className="font-semibold text-slate-800">{selectedEmployer.contactNumber || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Business Permit No.</p>
-                  <p className="font-mono font-semibold text-slate-800">{selectedEmployer.businessPermitNo || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">DTI / SEC Registration</p>
-                  <p className="font-mono font-semibold text-slate-800">{selectedEmployer.dtiSecRegistration || 'Not provided'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">BIR Form 2303 (TIN)</p>
-                  <p className="font-mono font-semibold text-slate-800">{selectedEmployer.bir2303No || 'Not provided'}</p>
-                </div>
-              </div>
-
-              {/* Employer-Uploaded Verification Documents (Clickable & Inspectable) */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <FileCheck className="w-4 h-4 text-indigo-600" />
-                    <span>Employer-Uploaded Verification Documents ({selectedEmployerDocs.length})</span>
-                  </p>
-                  <span className="text-[10px] text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-md font-bold">
-                    Click any file to inspect securely in-app
-                  </span>
-                </div>
-
-                {selectedEmployerDocs.length === 0 ? (
-                  <div className="p-6 bg-amber-50/70 border border-amber-200 rounded-2xl text-center space-y-1.5">
-                    <ShieldAlert className="w-7 h-7 text-amber-600 mx-auto" />
-                    <p className="text-xs font-bold text-amber-950">No documents uploaded yet</p>
-                    <p className="text-[11px] text-amber-800 max-w-md mx-auto">
-                      This employer has not uploaded any business verification documents yet. Approval is locked until the employer uploads their documents and completes their profile.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    {selectedEmployerDocs.map((doc, idx) => {
-                      const reqMeta = PESO_EMPLOYER_REQUIREMENTS.find(r => r.id === doc.requirementId);
-                      return (
-                        <div
-                          key={doc.id || idx}
-                          onClick={() => setPreviewDoc(doc)}
-                          className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50/80 hover:border-emerald-400 transition-all cursor-pointer flex items-start justify-between gap-2.5 group"
-                        >
-                          <div className="space-y-1 min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                                {idx + 1}
-                              </span>
-                              <p className="font-bold text-slate-900 text-xs truncate">
-                                {doc.requirementTitle || reqMeta?.title || 'Business Verification Document'}
-                              </p>
-                            </div>
-                            <p className="text-[11px] font-mono font-semibold text-indigo-700 group-hover:underline truncate pl-6">
-                              📄 {doc.fileName}
-                            </p>
-                            <p className="text-[10px] text-slate-500 pl-6">
-                              {doc.fileSize} • Uploaded {new Date(doc.uploadedAt).toLocaleDateString()}
-                            </p>
-                          </div>
-
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                setPreviewDoc(doc);
-                              }}
-                              className="px-3 py-1.5 bg-[#111111] hover:bg-[#262626] text-white font-semibold text-[10px] rounded-full flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>View In-App</span>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Remarks History if any */}
-              {(selectedEmployer.complianceRemarks || selectedEmployer.verificationNotes) && (
-                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-1">
-                  <p className="font-bold text-amber-900">Current PESO Remarks / Requirements:</p>
-                  <p className="text-amber-800">{selectedEmployer.complianceRemarks || selectedEmployer.verificationNotes}</p>
-                </div>
-              )}
-
-              {/* Description */}
-              <div>
-                <p className="text-xs font-bold text-slate-700 mb-1">Company Profile Description</p>
-                <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg leading-relaxed">
-                  {selectedEmployer.companyDescription || 'No company description provided yet.'}
-                </p>
-              </div>
-
-              {/* Verification Decision Controls */}
-              <div className="pt-4 border-t border-slate-100 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-900">PESO Officer Verification Action</p>
-                  {!canVerifySelectedEmployer && (
-                    <span className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                      <span>
-                        Approval disabled: {!isSelectedEmployerProfileComplete ? 'Incomplete profile details' : 'Zero documents uploaded'}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={verificationNotes}
-                  onChange={e => setVerificationNotes(e.target.value)}
-                  placeholder="Enter specific verification notes or compliance instructions for the employer..."
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500"
-                />
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={!canVerifySelectedEmployer}
-                    title={
-                      !canVerifySelectedEmployer
-                        ? 'Cannot approve: Employer must complete profile details and upload at least 1 verification document.'
-                        : 'Approve & Verify Employer'
-                    }
-                    onClick={() => handleStatusUpdate('verified')}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    Approve &amp; Verify Employer
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!selectedEmployer) return;
-                      const notes = verificationNotes || "Please submit a clear copy of your updated Mayor's Business Permit and valid BIR 2303 Certificate.";
-                      verifyEmployer(selectedEmployer.id, 'for_compliance', notes);
-                      setVerificationNotes('');
-                    }}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-amber-500 cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4" />
-                    Return for Compliance
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleStatusUpdate('rejected')}
-                    className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-rose-600 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                    Reject Registration
-                  </button>
-
-                  {selectedEmployer.status === 'verified' && (
-                    <button
-                      type="button"
-                      onClick={() => handleStatusUpdate('suspended')}
-                      className="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition-colors flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-700 cursor-pointer"
-                    >
-                      Suspend Account
-                    </button>
-                  )}
-                </div>
-              </div>
-
+      {/* Main Split Layout (Desktop) / Stacked (Mobile) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Queue List */}
+        <div className="lg:col-span-4 space-y-2.5">
+          {filteredList.length === 0 ? (
+            <div className="p-6 bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] text-center text-xs text-[var(--color-muted)]">
+              No employers match this filter.
             </div>
           ) : (
-            <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-              <Building2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-700">Select an employer record to inspect</p>
-            </div>
+            filteredList.map(({ emp, state }) => {
+              const isSelected = selectedEmployer?.id === emp.id;
+              return (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => setSelectedEmployerId(emp.id)}
+                  className={`w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
+                    isSelected
+                      ? 'bg-[var(--color-paper-2)] border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]'
+                      : 'bg-[var(--color-paper-2)] border-[var(--color-rule)] hover:border-[var(--color-ink)]/40'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-[var(--color-ink)] truncate">
+                        {emp.companyName}
+                      </p>
+                      <p className="text-[11px] text-[var(--color-muted)] truncate">
+                        {emp.email}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        state.effectiveStatus === 'verified'
+                          ? 'bg-[var(--color-green-soft)] text-[var(--color-green)]'
+                          : state.effectiveStatus === 'renewal_pending'
+                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
+                          : state.effectiveStatus === 'expired'
+                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                          : state.effectiveStatus === 'rejected'
+                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                          : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {state.effectiveStatus.replace(/_/g, ' ').toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-muted)]">
+                    {state.isGovernmentExempt ? (
+                      <span className="inline-flex items-center gap-1 text-[var(--color-green)] font-semibold">
+                        <Building2 className="w-3 h-3" aria-hidden="true" />
+                        Government Exempt
+                      </span>
+                    ) : state.daysRemaining !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${
+                          state.daysRemaining <= 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : state.daysRemaining <= 7
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : state.daysRemaining <= 30
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-[var(--color-muted)]'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3" aria-hidden="true" />
+                        {state.daysRemaining <= 0
+                          ? 'Expired'
+                          : `${state.daysRemaining}d remaining`}
+                      </span>
+                    ) : (
+                      <span>No expiry set yet</span>
+                    )}
+                    <span>·</span>
+                    <span>{(emp.documents || []).length} doc(s)</span>
+                  </div>
+                </button>
+              );
+            })
           )}
         </div>
 
+        {/* Right Review Panel */}
+        <div className="lg:col-span-8 space-y-5">
+          {!selectedEmployer || !selectedState ? (
+            <div className="p-8 bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] text-center text-sm text-[var(--color-muted)]">
+              Select an employer from the queue to inspect documents and manage verification validity.
+            </div>
+          ) : (
+            <>
+              {/* Employer Overview Card */}
+              <div className="bg-[var(--color-paper-2)] p-5 sm:p-6 rounded-2xl border border-[var(--color-rule)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[var(--color-rule)]">
+                  <div>
+                    <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--color-ink)]">
+                      {selectedEmployer.companyName}
+                    </h2>
+                    <p className="text-xs text-[var(--color-muted)] mt-0.5">
+                      {selectedEmployer.representativeName || 'Representative not set'} ·{' '}
+                      {selectedEmployer.email} · {selectedEmployer.municipality || 'Roxas'}
+                    </p>
+                  </div>
+                  <div className="text-xs sm:text-right space-y-0.5">
+                    <p className="font-semibold text-[var(--color-ink)]">
+                      Verified: {formatShortDate(selectedState.verifiedAt)}
+                    </p>
+                    <p className="text-[var(--color-muted)]">
+                      {selectedState.isGovernmentExempt
+                        ? 'Annual Renewal: Exempt (Government)'
+                        : `Expires: ${formatShortDate(selectedState.expiresAt)}`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Side-by-Side (Desktop) / Stacked (Mobile) Document Comparison */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Permanent On-File Documents */}
+                  <div className="p-4 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-[var(--color-green)]" aria-hidden="true" />
+                        <span>Permanent On-File Docs</span>
+                      </h3>
+                      <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                        DTI/SEC · Letter of Intent
+                      </span>
+                    </div>
+
+                    {permanentDocs.length === 0 ? (
+                      <p className="text-xs text-[var(--color-muted)] py-2">
+                        No permanent documents uploaded yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {permanentDocs.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className="p-2.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper-2)] flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
+                                {doc.requirementTitle || doc.fileName}
+                              </p>
+                              <p className="text-[11px] text-[var(--color-muted)] truncate">
+                                {doc.fileName}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="min-h-[36px] px-2.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>View</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Annual Expiring / Newly Uploaded Renewal Documents */}
+                  <div className="p-4 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-1.5">
+                        <RefreshCw className="w-3.5 h-3.5 text-[var(--color-accent-text)]" aria-hidden="true" />
+                        <span>Annual Renewal Docs</span>
+                      </h3>
+                      <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                        Mayor&apos;s Permit · Sanitary
+                      </span>
+                    </div>
+
+                    {annualDocs.length === 0 ? (
+                      <p className="text-xs text-[var(--color-muted)] py-2">
+                        No annual permits uploaded yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {annualDocs.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className={`p-2.5 rounded-lg border bg-[var(--color-paper-2)] flex items-center justify-between gap-2 ${
+                              doc.reviewStatus === 'pending_review'
+                                ? 'border-blue-400 dark:border-blue-600'
+                                : 'border-[var(--color-rule)]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
+                                  {doc.requirementTitle || doc.fileName}
+                                </p>
+                                {doc.reviewStatus === 'pending_review' && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 shrink-0">
+                                    NEW
+                                  </span>
+                                )}
+                                {doc.reviewStatus === 'superseded' && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--color-paper-3)] text-[var(--color-muted)] shrink-0">
+                                    SUPERSEDED
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[var(--color-muted)] truncate">
+                                {doc.fileName} · {formatShortDate(doc.uploadedAt)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="min-h-[36px] px-2.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-paper)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>View</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Employer Type & 1-Year Validity Override Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--color-rule)]">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="peso-employer-type"
+                      className="text-xs font-semibold text-[var(--color-ink)] block"
+                    >
+                      Employer Type
+                    </label>
+                    <select
+                      id="peso-employer-type"
+                      value={employerTypeInput}
+                      onChange={(e) => setEmployerTypeInput(e.target.value as EmployerType)}
+                      className="w-full min-h-[44px] bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-xl px-3 py-2 text-base sm:text-sm text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-focus)]"
+                    >
+                      <option value="private">Private Business (1-Year Rolling Validity)</option>
+                      <option value="government">
+                        Government Agency — Exempt from Annual Renewal
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="peso-expiry-date"
+                      className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-[var(--color-muted)]" aria-hidden="true" />
+                      <span>Verification Expiry Date (Defaults to +1 Year)</span>
+                    </label>
+                    <input
+                      id="peso-expiry-date"
+                      type="date"
+                      disabled={isGovernmentSelection}
+                      value={isGovernmentSelection ? '' : expiryDateInput}
+                      onChange={(e) => setExpiryDateInput(e.target.value)}
+                      className="w-full min-h-[44px] bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-xl px-3 py-2 text-base sm:text-sm text-[var(--color-ink)] disabled:opacity-50 focus:outline-none focus:border-[var(--color-focus)]"
+                    />
+                  </div>
+                </div>
+
+                {/* Reviewer Notes */}
+                <div className="space-y-1">
+                  <label
+                    htmlFor="peso-verification-notes"
+                    className="text-xs font-semibold text-[var(--color-ink)] block"
+                  >
+                    PESO Reviewer Notes (Required for Revision / Rejection)
+                  </label>
+                  <textarea
+                    id="peso-verification-notes"
+                    rows={2}
+                    value={verificationNotes}
+                    onChange={(e) => setVerificationNotes(e.target.value.toUpperCase())}
+                    placeholder="ENTER COMPLIANCE REMARKS OR PERMIT VERIFICATION NOTES..."
+                    className="w-full bg-[var(--color-paper)] border border-[var(--color-rule)] rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)]/60 focus:outline-none focus:border-[var(--color-focus)]"
+                  />
+                </div>
+
+                {/* Decision Buttons */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    className="btn btn--primary min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-bold flex-1"
+                  >
+                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {isGovernmentSelection
+                        ? 'Approve Government Agency (Exempt)'
+                        : 'Approve & Set 1-Year Validity'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectOrRevision('for_compliance')}
+                    className="btn btn--quiet min-h-[44px] px-4 py-2.5 text-xs sm:text-sm font-semibold"
+                  >
+                    <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                    <span>Request Revision</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectOrRevision('rejected')}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Collapsible Verification & Renewal Audit Log */}
+              <div className="bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={isAuditOpen}
+                  onClick={() => setIsAuditOpen((prev) => !prev)}
+                  className="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--color-paper-3)]/50 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--color-ink)]">
+                    <History className="w-4 h-4 text-[var(--color-accent-text)]" aria-hidden="true" />
+                    <span>
+                      Verification &amp; Renewal Audit Log ({auditLogs.length})
+                    </span>
+                  </span>
+                  {isAuditOpen ? (
+                    <ChevronUp className="w-4 h-4 text-[var(--color-muted)]" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[var(--color-muted)]" aria-hidden="true" />
+                  )}
+                </button>
+
+                {isAuditOpen && (
+                  <div className="px-5 pb-4 pt-2 border-t border-[var(--color-rule)] space-y-2.5">
+                    {isLoadingLogs ? (
+                      <p className="text-xs text-[var(--color-muted)] py-2">Loading audit history...</p>
+                    ) : auditLogs.length === 0 ? (
+                      <p className="text-xs text-[var(--color-muted)] py-2">
+                        No verification or renewal actions logged yet for this employer.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[var(--color-rule)]">
+                        {auditLogs.map((log) => (
+                          <div key={log.id} className="py-2.5 text-xs space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-[var(--color-ink)]">
+                                {log.action.replace(/_/g, ' ').toUpperCase()}
+                              </span>
+                              <span className="num text-[11px] text-[var(--color-muted)]">
+                                {new Date(log.createdAt).toLocaleString('en-PH')}
+                              </span>
+                            </div>
+                            <p className="text-[var(--color-muted)]">
+                              Actor: <strong className="text-[var(--color-ink)]">{log.actorName || 'System'}</strong>{' '}
+                              ({log.actorRole || 'admin'}) · {log.previousStatus || '—'} →{' '}
+                              <strong className="text-[var(--color-ink)]">{log.newStatus || '—'}</strong>
+                              {log.newExpiresAt ? ` · Expires ${formatShortDate(log.newExpiresAt)}` : ''}
+                            </p>
+                            {log.notes && (
+                              <p className="text-[11px] text-[var(--color-ink)] bg-[var(--color-paper)] px-2.5 py-1.5 rounded-lg border border-[var(--color-rule)]">
+                                {log.notes}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
+
+      {/* In-App Watermarked Document Previewer */}
+      {previewDoc && (
+        <SecureDocumentViewer
+          isOpen={true}
+          fileUrl={previewDoc.fileUrl}
+          fileName={previewDoc.fileName}
+          mimeType={previewDoc.mimeType}
+          documentTitle={previewDoc.requirementTitle || previewDoc.fileName}
+          onClose={() => setPreviewDoc(null)}
+        />
       )}
-
-      {/* Secure In-App Document Viewer (Watermarked, Zero Download/Print) */}
-      <SecureDocumentViewer
-        isOpen={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
-        file={
-          previewDoc
-            ? {
-                fileName: previewDoc.fileName,
-                fileUrl: previewDoc.fileUrl,
-                mimeType: previewDoc.mimeType,
-                fileSize: previewDoc.fileSize,
-                documentType: previewDoc.requirementTitle || 'Verification Document',
-              }
-            : null
-        }
-      />
-
     </div>
   );
 };

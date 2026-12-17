@@ -1,16 +1,49 @@
 export type UserRole = 'admin' | 'employer' | 'job_seeker';
 
-export type EmployerStatus = 'incomplete' | 'pending_verification' | 'pending' | 'verified' | 'for_compliance' | 'rejected' | 'suspended';
+export type EmployerType = 'private' | 'government';
+
+export type EmployerStatus =
+  | 'unverified'
+  | 'incomplete'
+  | 'pending_verification'
+  | 'pending'
+  | 'verified'
+  | 'renewal_pending'
+  | 'for_compliance'
+  | 'expired'
+  | 'rejected'
+  | 'suspended';
+
+export type EmployerDocumentCategory = 'permanent' | 'annual';
+export type EmployerDocumentReviewStatus = 'pending_review' | 'approved' | 'superseded' | 'rejected';
 
 export interface EmployerVerificationDocument {
   id: string;
   requirementId?: string;
   requirementTitle?: string;
+  docCategory?: EmployerDocumentCategory;
+  reviewStatus?: EmployerDocumentReviewStatus;
   fileName: string;
   fileSize: string;
   mimeType: string;
-  fileUrl: string; // data URL or object URL for in-app preview & download
+  fileUrl: string; // data URL or Supabase Storage URL for in-app preview & download
   uploadedAt: string;
+  supersededAt?: string;
+}
+
+export interface EmployerVerificationLog {
+  id: string;
+  employerId: string;
+  actorUserId?: string;
+  actorName?: string;
+  actorRole?: string;
+  action: string;
+  previousStatus?: string;
+  newStatus?: string;
+  previousExpiresAt?: string;
+  newExpiresAt?: string;
+  notes?: string;
+  createdAt: string;
 }
 
 export type JobStatus = 'active' | 'closed' | 'paused' | 'pending_approval' | 'for_compliance' | 'rejected' | 'archived';
@@ -85,6 +118,12 @@ export interface EmployerProfile {
   website?: string;
   logoUrl?: string;
   status: EmployerStatus;
+  employerType?: EmployerType;
+  isRenewalExempt?: boolean;
+  verifiedAt?: string;
+  verificationExpiresAt?: string;
+  renewalSubmittedAt?: string;
+  annualPermitsUpdatedAt?: string;
   isProfileCompleted?: boolean;
   profileSetupCompletedAt?: string;
 

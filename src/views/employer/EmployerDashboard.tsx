@@ -3,6 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { ApplicantMatchReportModal } from './ApplicantMatchReportModal';
 import { ScheduleInterviewModal } from './ScheduleInterviewModal';
 import { EmployerStatusUpdateModal } from '../../components/EmployerStatusUpdateModal';
+import { EmployerVerificationBanner } from '../../components/employer/EmployerVerificationBanner';
+import { FastTrackRenewalModal } from '../../components/employer/FastTrackRenewalModal';
 import { ApplicationStatus, Application } from '../../types';
 import { isEmployerVerifiedToPostJobs } from '../../utils/routeGuards';
 import { 
@@ -35,11 +37,12 @@ interface EmployerDashboardProps {
 }
 
 export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate, onOpenPostJobModal }) => {
-  const { currentEmployerProfile, jobPosts, applications, interviews, jobSeekers, updateApplicationStatus, updateJobVacancyStatus, showToast } = useApp();
+  const { currentEmployerProfile, jobPosts, applications, interviews, jobSeekers, updateApplicationStatus, updateJobVacancyStatus, submitEmployerAnnualRenewal, showToast } = useApp();
 
   const [selectedMatchReportAppId, setSelectedMatchReportAppId] = useState<string | null>(null);
   const [selectedInterviewAppId, setSelectedInterviewAppId] = useState<string | null>(null);
   const [selectedStatusUpdateApp, setSelectedStatusUpdateApp] = useState<Application | null>(null);
+  const [isRenewalModalOpen, setIsRenewalModalOpen] = useState(false);
 
   if (!currentEmployerProfile) {
     return (
@@ -109,7 +112,12 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
 
   return (
     <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-body">
-      
+      {/* 1-Year Smart Renewal Countdown / Soft-Pause / Government Exempt Banner */}
+      <EmployerVerificationBanner
+        employer={currentEmployerProfile}
+        onOpenRenewal={() => setIsRenewalModalOpen(true)}
+      />
+
       {/* Upcoming Interview Reminder Banner */}
       {interviewsWithin24h.length > 0 && (
         <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-indigo-950 shadow-2xs">
@@ -749,6 +757,16 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           }}
         />
       )}
+
+      {/* Fast-Track Annual Verification Renewal Modal / Bottom Sheet */}
+      <FastTrackRenewalModal
+        isOpen={isRenewalModalOpen}
+        employer={currentEmployerProfile}
+        onClose={() => setIsRenewalModalOpen(false)}
+        onSubmitRenewal={(payload) =>
+          submitEmployerAnnualRenewal(currentEmployerProfile.id, payload)
+        }
+      />
 
     </div>
   );

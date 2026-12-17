@@ -1,5 +1,6 @@
 import { UserRole, User, JobSeekerProfile, EmployerProfile, JobPost } from '../types';
 import { storageAdapter } from '../lib/storageAdapter';
+import { evaluateEmployerVerification } from './verificationExpiry';
 
 export const PUBLIC_ROUTES = [
   'landing',
@@ -215,15 +216,18 @@ export function isEmployerVerifiedToPostJobs(
     profile.mayorsPermitFile?.trim() ||
     profile.businessPermitFile?.trim()
   );
-  const isVerifiedStatus = profile.status === 'verified';
-  return isDetailsComplete && hasUploadedDocs && isVerifiedStatus;
+  const verification = evaluateEmployerVerification(profile);
+  // Government agencies verified by PESO may post without private permit docs if needed
+  if (verification.isGovernmentExempt && verification.canPostNewJobs && isDetailsComplete) {
+    return true;
+  }
+  return isDetailsComplete && hasUploadedDocs && verification.canPostNewJobs;
 }
 
 /**
- * Returns true strictly when the owning employer of a job vacancy is officially
- * verified by LGU/PESO. When an employers list is provided and contains the
- * owning employer record, its live `status === 'verified'` is authoritative;
- * otherwise falls back to `job.companyVerified === true`.
+ * Returns true strictly when the owning employer of a job vacancy is effectively
+ * verified by LGU/PESO (verified and unexpired, government-exempt, or renewal_pending
+ * while verification_expires_at is still in the future).
  */
 export function isJobFromVerifiedEmployer(
   job?: Partial<JobPost> | null,
@@ -233,7 +237,7 @@ export function isJobFromVerifiedEmployer(
   if (Array.isArray(employers) && employers.length > 0 && job.employerId) {
     const owner = employers.find((e) => e.id === job.employerId);
     if (owner) {
-      return owner.status === 'verified';
+      return evaluateEmployerVerification(owner).isVisibleToSeekers;
     }
   }
   return Boolean(job.companyVerified);
@@ -265,7 +269,7 @@ export function canViewSeekerProfile(
   if (!viewer || !seeker) return false;
   if (viewer.role === 'admin') return true;
   if (viewer.role === 'employer') {
-    return viewerEmployerProfile?.status === 'verified';
+    return evaluateEmployerVerification(viewerEmployerProfile).isVisibleToSeekers;
   }
   if (viewer.role === 'job_seeker') {
     return Boolean(
