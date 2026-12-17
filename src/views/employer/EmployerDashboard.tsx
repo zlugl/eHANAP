@@ -37,12 +37,18 @@ interface EmployerDashboardProps {
 }
 
 export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate, onOpenPostJobModal }) => {
-  const { currentEmployerProfile, jobPosts, applications, interviews, jobSeekers, updateApplicationStatus, updateJobVacancyStatus, submitEmployerAnnualRenewal, showToast } = useApp();
+  const { currentUser, currentEmployerProfile, jobPosts, applications, interviews, jobSeekers, updateApplicationStatus, updateJobVacancyStatus, submitEmployerAnnualRenewal, showToast } = useApp();
 
   const [selectedMatchReportAppId, setSelectedMatchReportAppId] = useState<string | null>(null);
   const [selectedInterviewAppId, setSelectedInterviewAppId] = useState<string | null>(null);
   const [selectedStatusUpdateApp, setSelectedStatusUpdateApp] = useState<Application | null>(null);
   const [isRenewalModalOpen, setIsRenewalModalOpen] = useState(false);
+  const [logoLoadError, setLogoLoadError] = useState(false);
+  const employerLogoUrl = currentEmployerProfile?.logoUrl || currentUser?.avatarUrl || '';
+
+  React.useEffect(() => {
+    setLogoLoadError(false);
+  }, [employerLogoUrl]);
 
   if (!currentEmployerProfile) {
     return (
@@ -231,33 +237,62 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       )}
 
       {/* Hero Banner: "Find Qualified Candidates for Your Job Vacancies" */}
-      <div className="bg-[var(--color-ink)] text-[var(--color-paper)] p-6 sm:p-8 rounded-3xl border border-[var(--color-rule)] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="flex items-center gap-4 relative z-10">
-          {currentEmployerProfile.logoUrl ? (
-            <img
-              src={currentEmployerProfile.logoUrl}
-              alt={currentEmployerProfile.companyName}
-              className="w-16 h-16 rounded-2xl object-cover ring-1 ring-white/20 shrink-0"
-            loading="lazy" decoding="async"/>
+      <div className="bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-6 sm:p-8 rounded-3xl border border-[#2563EB]/30 shadow-md flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
+        {/* Subtle Organic Topographical Wave Curves (matching Job Offer Details) */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-20"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 500 240"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M-20,40 Q150,-10 280,60 T520,30" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,80 Q140,20 290,100 T520,60" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,120 Q160,50 310,140 T520,90" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,160 Q180,80 330,180 T520,130" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,200 Q200,120 350,220 T520,170" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+        </svg>
+
+        <div className="flex items-center gap-4 relative z-10 min-w-0">
+          {employerLogoUrl && !logoLoadError ? (
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shrink-0 border-2 border-white/30 bg-white/10 shadow-sm">
+              <img
+                src={employerLogoUrl}
+                alt={`${currentEmployerProfile.companyName} profile picture`}
+                className="w-full h-full object-cover"
+                onError={() => setLogoLoadError(true)}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
           ) : (
-            <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 shrink-0" />
+            <div
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/15 border border-white/30 shrink-0"
+              aria-hidden="true"
+            />
           )}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold bg-white/10 text-white/90 border border-white/20 px-2.5 py-0.5 rounded-full">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold bg-white/15 text-[#FFFFFF] border border-white/25 backdrop-blur-sm px-2.5 py-0.5 rounded-full">
                 Employer Recruitment Center
               </span>
               {currentEmployerProfile.status === 'verified' && (
-                <span className="text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Verified
+                <span className="text-xs font-semibold bg-emerald-500/25 text-emerald-50 border border-emerald-300/40 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-200" aria-hidden="true" /> Verified
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white mt-1">
+            <h1 className="text-xl sm:text-2xl font-black text-[#FFFFFF] mt-1.5 leading-tight">
               Find Qualified Candidates for Your Job Vacancies
             </h1>
-            <p className="text-xs text-slate-300 mt-0.5">
-              {currentEmployerProfile.companyName} • {currentEmployerProfile.industry} • {currentEmployerProfile.municipality}, Oriental Mindoro
+            <p className="text-xs text-[#DBEAFE] mt-1">
+              {[
+                currentEmployerProfile.companyName,
+                currentEmployerProfile.industry,
+                `${currentEmployerProfile.municipality || 'Roxas'}, Oriental Mindoro`,
+              ]
+                .filter((part) => Boolean(part && part.trim()))
+                .join(' • ')}
             </p>
           </div>
         </div>

@@ -56,6 +56,11 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
   } = useApp();
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [sidebarLogoError, setSidebarLogoError] = useState(false);
+  const employerThumbUrl =
+    currentUser?.role === 'employer'
+      ? currentEmployerProfile?.logoUrl || currentUser?.avatarUrl || ''
+      : '';
 
   if (!currentUser) return null;
 
@@ -285,7 +290,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs sm:text-[13px] transition-colors cursor-pointer text-left ${
                 isActive
-                  ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-semibold shadow-xs'
+                  ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] font-medium'
               }`}
             >
@@ -331,9 +336,21 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
         </div>
 
         <div className="p-2.5 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule)] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
-            <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {employerThumbUrl && !sidebarLogoError && (
+              <img
+                src={employerThumbUrl}
+                alt={`${displayName} logo`}
+                className="w-9 h-9 rounded-lg object-cover border border-[var(--color-rule)] shrink-0"
+                onError={() => setSidebarLogoError(true)}
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
+              <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>
+            </div>
           </div>
           <button
             type="button"
