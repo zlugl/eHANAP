@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Search,
   MapPin,
@@ -17,6 +17,7 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { ROXAS_BARANGAYS } from '../constants/municipal';
 import { EmployerProfile, JobPost } from '../types';
 import { isJobVisibleToSeekers } from '../utils/routeGuards';
@@ -71,8 +72,22 @@ function deriveQualificationType(job: JobPost): string {
     (job.requiredCertifications &&
       job.requiredCertifications.some((c) => /tesda|nc\s?i+/i.test(c)))
   );
+  const isNonDegreeOrStudent =
+    /high\s*school|\bshs\b|elementary|college\s*student|undergraduate|college\s*level|skill-based/i.test(edu) &&
+    !/bachelor|college\s*graduate|degree\s*required|\bbs\b|\bab\b/i.test(edu);
+
+  if (isNonDegreeOrStudent) {
+    if (hasTesda || /vocational|tesda|associate|technical/i.test(edu)) {
+      return 'Skill-Based / Vocational';
+    }
+    if (/college\s*student|undergraduate|college\s*level/i.test(edu)) {
+      return 'SHS / Undergraduate';
+    }
+    return 'Skill-Based';
+  }
+
   const needsDegree =
-    /bachelor|college|degree|bs\b|ab\b/i.test(edu) ||
+    /bachelor|college\s*graduate|degree|\bbs\b|\bab\b/i.test(edu) ||
     Boolean(job.preferredCourses && job.preferredCourses.length > 0);
 
   if (needsDegree && hasLicense) return 'Degree + License Required';
@@ -314,6 +329,63 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
   const [selectedBarangay, setSelectedBarangay] = useState<string>('');
   const [activePreviewTab, setActivePreviewTab] = useState<PreviewTabId>('vacancies');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [publicStats, setPublicStats] = useState<{
+    jobVacanciesCount: number;
+    verifiedEmployersCount: number;
+  } | null>(null);
+
+  const fetchPublicStats = useCallback(async () => {
+    if (!isSupabaseConfigured() || !supabase) return;
+    try {
+      const { data, error } = await supabase.rpc('get_public_landing_stats');
+      if (error || !data) return;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && typeof row.job_vacancies_count !== 'undefined') {
+        setPublicStats({
+          jobVacanciesCount: Number(row.job_vacancies_count) || 0,
+          verifiedEmployersCount: Number(row.verified_employers_count) || 0,
+        });
+      }
+    } catch {
+      // Fall back gracefully to live context arrays
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchPublicStats();
+
+    const handleFocus = () => {
+      void fetchPublicStats();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchPublicStats();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+    if (isSupabaseConfigured() && supabase) {
+      channel = supabase
+        .channel('public-landing-stats')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'job_posts' }, () => {
+          void fetchPublicStats();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'employer_profiles' }, () => {
+          void fetchPublicStats();
+        })
+        .subscribe();
+    }
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [fetchPublicStats]);
 
   // Live active job vacancies from verified employers stored in Supabase
   const visibleJobs = useMemo(
@@ -325,6 +397,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
     () => employers.filter((emp) => emp.status === 'verified').length,
     [employers]
   );
+
+  const liveVacanciesCount = publicStats ? publicStats.jobVacanciesCount : visibleJobs.length;
+  const liveVerifiedEmployersCount = publicStats
+    ? publicStats.verifiedEmployersCount
+    : verifiedEmployersCount;
 
   const showcaseVacancies = useMemo<ShowcaseVacancy[]>(() => {
     if (visibleJobs.length === 0) return [];
@@ -497,7 +574,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
               <div className="pt-2 border-t border-[#FFFFFF]/15 grid grid-cols-2 gap-6 max-w-sm">
                 <div>
                   <span className="num font-display text-2xl sm:text-3xl font-bold text-[#FFFFFF] block leading-tight">
-                    {visibleJobs.length}
+                    {liveVacanciesCount}
                   </span>
                   <span className="text-xs sm:text-sm text-[#CBD5E1] block mt-0.5">
                     Job Vacancies
@@ -505,7 +582,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 </div>
                 <div>
                   <span className="num font-display text-2xl sm:text-3xl font-bold text-[#FFFFFF] block leading-tight">
-                    {verifiedEmployersCount}
+                    {liveVerifiedEmployersCount}
                   </span>
                   <span className="text-xs sm:text-sm text-[#CBD5E1] block mt-0.5">
                     Employers (PESO Verified)
@@ -515,35 +592,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
             </div>
 
             {/* Right Column: Live Job Vacancies Showcase Card */}
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-7 min-w-0 self-start">
               <div
                 data-slot="hero"
                 data-kind="product"
-                className="entry notebook p-4 sm:p-6 border border-[var(--color-ink)] shadow-[var(--shadow-lift)]"
+                className="entry notebook p-5 sm:p-6 min-w-0 border border-[var(--color-ink)] shadow-[var(--shadow-lift)]"
               >
                 {activeVacancy ? (
                   <>
-                    {/* Header Row */}
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 pb-3.5 sm:pb-4 border-b border-[var(--color-ink)]">
-                      <div className="min-w-0">
-                        <span className="text-xs text-[var(--color-muted)] block">
+                    {/* Header Row: Row 1 Eyebrow + Salary caption, Row 2 Job Title & full-width Salary */}
+                    <div className="pb-3.5 sm:pb-4 border-b border-[var(--color-ink)] space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-3 min-w-0">
+                        <span className="text-xs text-[var(--color-muted)] whitespace-nowrap truncate min-w-0">
                           Decision tree matching engine
                         </span>
-                        <span className="font-display text-lg font-semibold text-[var(--color-ink)] block truncate">
-                          {activeVacancy.job.title}
+                        <span className="text-xs text-[var(--color-muted)] shrink-0 text-right">
+                          Salary
                         </span>
                       </div>
-                      <div className="sm:text-right shrink-0">
-                        <span className="text-xs text-[var(--color-muted)] block">Salary rate</span>
-                        <span className="num font-display text-base sm:text-lg font-semibold text-[var(--color-accent-text)]">
-                          {activeVacancy.salaryDisplay}
-                        </span>
+                      <div className="font-display text-lg font-semibold text-[var(--color-ink)] leading-snug break-words">
+                        {activeVacancy.job.title}
+                      </div>
+                      <div className="num font-display text-sm sm:text-base font-semibold text-[var(--color-accent-text)] w-full break-words leading-snug">
+                        {activeVacancy.salaryDisplay}
                       </div>
                     </div>
 
                     {/* Live Job Vacancy Selector Switcher */}
                     <div
-                      className="py-3 flex items-center gap-2 border-b border-[var(--color-rule)] overflow-x-auto no-scrollbar max-w-full pb-1"
+                      className="py-3 flex flex-nowrap items-center justify-start gap-2 border-b border-[var(--color-rule)] overflow-x-auto no-scrollbar max-w-full"
                       role="tablist"
                       aria-label="Live posted job vacancies"
                     >
@@ -556,27 +633,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                             role="tab"
                             aria-selected={isSelected}
                             onClick={() => setSelectedJobId(item.job.id)}
-                            className={`btn btn--quiet text-xs py-1.5 px-3 min-h-[44px] whitespace-nowrap shrink-0 ${isSelected
+                            title={`${item.job.title} (${item.companyName})`}
+                            className={`btn btn--quiet text-xs py-1.5 px-3 min-h-[40px] max-w-[220px] whitespace-nowrap shrink-0 ${isSelected
                               ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)] border-[var(--color-accent)] font-semibold'
                               : ''
                               }`}
                           >
-                            {item.job.title} ({item.companyName})
+                            <span className="truncate block">
+                              {item.job.title} ({item.companyName})
+                            </span>
                           </button>
                         );
                       })}
                     </div>
 
                     {/* Vacancy & Employer Overview */}
-                    <div className="py-3 text-xs text-[var(--color-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--color-rule)]">
-                      <span>
+                    <div className="py-3 text-xs text-[var(--color-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-[var(--color-rule)] min-w-0">
+                      <span className="min-w-0 break-words">
                         <strong className="text-[var(--color-ink)] font-medium">
                           {activeVacancy.companyName}
                         </strong>{' '}
                         · {activeVacancy.location}
                       </span>
-                      <span className="flex items-center gap-2 flex-wrap">
-                        <span>{activeVacancy.qualificationType}</span>
+                      <span className="flex items-center gap-2 flex-wrap shrink-0">
+                        <span className="font-medium text-[var(--color-ink)]">
+                          {activeVacancy.qualificationType}
+                        </span>
                         <span className="text-[var(--color-rule)]">·</span>
                         <span className="text-[var(--color-green)] font-medium">
                           {activeVacancy.isVerified ? 'PESO verified employer' : 'Pending verification'}
@@ -589,22 +671,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                       {activeVacancy.nodes.map((node) => (
                         <div
                           key={node.label}
-                          className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2"
+                          className="py-2.5 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] gap-1 sm:gap-3 items-start"
                         >
-                          <div className="flex items-baseline gap-2 flex-wrap">
-                            <span className="font-medium text-[var(--color-ink)]">{node.label}</span>
-                            <span className="num text-xs text-[var(--color-muted)]">
+                          <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
+                            <span className="font-medium text-[var(--color-ink)] break-words">
+                              {node.label}
+                            </span>
+                            <span className="num text-xs text-[var(--color-muted)] shrink-0">
                               (weight {node.weight})
                             </span>
                           </div>
-                          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs sm:text-sm">
-                            <span className="text-[var(--color-muted)] sm:text-right">
-                              {node.detail}
-                            </span>
-                            <span className="num font-semibold text-[var(--color-accent-text)] sm:w-12 text-right shrink-0">
-                              {node.weight}
-                            </span>
+                          <div className="text-xs sm:text-sm text-[var(--color-muted)] sm:text-right break-words min-w-0">
+                            {node.detail}
                           </div>
+                          <span className="num font-semibold text-xs sm:text-sm text-[var(--color-accent-text)] sm:w-10 sm:text-right shrink-0">
+                            {node.weight}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -1168,7 +1250,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
           <div className="pt-6 border-t border-[#FFFFFF]/15 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 sm:p-5 border border-[var(--color-rule)] bg-[var(--color-paper-2)] rounded-[var(--radius-card)]">
               <span className="num font-display text-2xl sm:text-3xl font-bold text-[var(--color-ink)] block">
-                {visibleJobs.length}
+                {liveVacanciesCount}
               </span>
               <span className="text-xs sm:text-sm font-semibold text-[var(--color-ink)] block mt-1">
                 Active Vacancies
@@ -1180,13 +1262,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
 
             <div className="p-4 sm:p-5 border border-[var(--color-rule)] bg-[var(--color-paper-2)] rounded-[var(--radius-card)]">
               <span className="num font-display text-2xl sm:text-3xl font-bold text-[var(--color-ink)] block">
-                {employers.length}
+                {liveVerifiedEmployersCount}
               </span>
               <span className="text-xs sm:text-sm font-semibold text-[var(--color-ink)] block mt-1">
                 Local Employers
               </span>
               <span className="text-xs text-[var(--color-muted)]">
-                {verifiedEmployersCount} PESO verified · Roxas establishments
+                {liveVerifiedEmployersCount} PESO verified · Roxas establishments
               </span>
             </div>
 

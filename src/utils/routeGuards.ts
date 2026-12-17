@@ -203,25 +203,13 @@ export function isEmployerVerifiedToPostJobs(
   profile?: Partial<EmployerProfile> | null
 ): boolean {
   if (!profile) return false;
-  const isDetailsComplete = Boolean(
-    profile.isProfileCompleted &&
-    profile.companyName?.trim() &&
-    profile.representativeName?.trim() &&
-    profile.contactNumber?.trim() &&
-    profile.address?.trim()
-  );
-  const hasUploadedDocs = Boolean(
-    (profile.documents && profile.documents.length > 0) ||
-    profile.dtiSecFile?.trim() ||
-    profile.mayorsPermitFile?.trim() ||
-    profile.businessPermitFile?.trim()
-  );
   const verification = evaluateEmployerVerification(profile);
-  // Government agencies verified by PESO may post without private permit docs if needed
-  if (verification.isGovernmentExempt && verification.canPostNewJobs && isDetailsComplete) {
+  // Any employer already officially verified by PESO (and not expired) may post
+  // and publish vacancies even if no documents are attached on file.
+  if (verification.canPostNewJobs) {
     return true;
   }
-  return isDetailsComplete && hasUploadedDocs && verification.canPostNewJobs;
+  return false;
 }
 
 /**

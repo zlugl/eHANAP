@@ -148,7 +148,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
       )}
 
       {/* Actionable Verification Status Banners on Employer Dashboard */}
-      {(currentEmployerProfile.status === 'incomplete' || !hasUploadedDocs) && (
+      {!canPostJobs && (currentEmployerProfile.status === 'incomplete' || !hasUploadedDocs) && (
         <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-amber-950 shadow-2xs">
           <div className="flex items-start gap-3">
             <div className="p-2.5 bg-amber-500 text-white rounded-xl shrink-0">
