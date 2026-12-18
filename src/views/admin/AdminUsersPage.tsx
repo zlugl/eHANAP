@@ -93,11 +93,29 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
     return matchesSearch && matchesMuni && matchesType;
   });
 
-  // Demographics counts for summary
-  const collegeGradCount = jobSeekers.filter(s => s.educationCategory === 'College Graduate' || s.educationalAttainment.toLowerCase().includes('bachelor')).length;
-  const hsGradCount = jobSeekers.filter(s => s.educationCategory === 'High School Graduate' || s.educationalAttainment.toLowerCase().includes('high school')).length;
-  const osyCount = jobSeekers.filter(s => s.educationCategory === 'Out-of-School Youth').length;
-  const walkInCount = jobSeekers.filter(s => s.isWalkIn).length;
+  // Demographics counts for summary (normalized against educationalAttainment + educationCategory)
+  const collegeGradCount = jobSeekers.filter((s) => {
+    const cat = (s.educationCategory || '').toLowerCase();
+    const edu = (s.educationalAttainment || '').toLowerCase();
+    return (
+      cat.includes('college') ||
+      edu.includes('college graduate') ||
+      edu.includes('bachelor') ||
+      edu.includes('master') ||
+      edu.includes('doctorate')
+    );
+  }).length;
+  const hsGradCount = jobSeekers.filter((s) => {
+    const cat = (s.educationCategory || '').toLowerCase();
+    const edu = (s.educationalAttainment || '').toLowerCase();
+    return cat.includes('high school') || edu.includes('high school') || edu.includes('shs') || edu.includes('k-12');
+  }).length;
+  const osyCount = jobSeekers.filter((s) => {
+    const cat = (s.educationCategory || '').toLowerCase();
+    const edu = (s.educationalAttainment || '').toLowerCase();
+    return cat.includes('out-of-school') || edu.includes('out-of-school') || edu.includes('osy');
+  }).length;
+  const walkInCount = jobSeekers.filter((s) => Boolean(s.isWalkIn || s.registrationType === 'walk_in')).length;
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
@@ -106,7 +124,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded uppercase">
+            <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
               PESO/LGU ROXAS
             </span>
             <span className="text-xs text-slate-500 font-semibold">Demographics & Workforce Management</span>
@@ -122,7 +140,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsEncodeModalOpen(true)}
-            className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            className="px-4 py-2 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
             <UserPlus className="w-4 h-4 text-slate-950" />
             <span>+ Encode Walk-In Bio-Data</span>
@@ -200,7 +218,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
               onChange={e => setSelectedMunicipality(e.target.value)}
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 text-slate-800 font-medium"
             >
-              <option value="">All Municipalities (15)</option>
+              <option value="">All Roxas Barangays</option>
               {ORIENTAL_MINDORO_MUNICIPALITIES.map(m => (
                 <option key={m} value={m}>{m}</option>
               ))}
@@ -407,8 +425,8 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                       onClick={() => setAssessingSeeker(seeker)}
                       className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1"
                     >
-                      <Compass className="w-3 h-3 text-amber-600" />
-                      <span>Assess Skills</span>
+                      <Compass className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
+                      <span>View Job Matches</span>
                     </button>
 
                     <button
@@ -416,7 +434,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                       className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-[11px] font-black transition-colors flex items-center justify-center gap-1 shadow-2xs"
                     >
                       <FileCheck className="w-3 h-3 text-amber-950" />
-                      <span>Issue Slip</span>
+                      <span>Issue Referral Slip</span>
                     </button>
                   </div>
                 </div>
@@ -465,7 +483,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                             </span>
                           ) : (
                             <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded border border-amber-300 uppercase flex items-center gap-0.5">
-                              <ShieldAlert className="w-3 h-3 text-amber-600" />
+                              <ShieldAlert className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
                               Pending
                             </span>
                           )}

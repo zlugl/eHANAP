@@ -84,8 +84,24 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
     };
   };
 
-  // Filter logs by search query and role filter
-  const filteredLogs = auditLogs.filter(log => {
+  // Deduplicate identical log entries and filter by search query and role filter
+  const deduplicatedLogs = Array.from(
+    new Map<string, (typeof auditLogs)[number]>(
+      auditLogs.map((log) => [
+        `${log.userName}|${log.action}|${log.details}|${(log.timestamp || '').slice(0, 16)}`,
+        {
+          ...log,
+          details: (log.details || '')
+            .replace(/\bfor_compliance\b/gi, 'For Compliance')
+            .replace(/\bpending_verification\b/gi, 'Pending Verification')
+            .replace(/\brenewal_pending\b/gi, 'Renewal Pending')
+            .replace(/PESO Oriental Mindoro/gi, 'Municipal PESO of Roxas'),
+        },
+      ])
+    ).values()
+  );
+
+  const filteredLogs = deduplicatedLogs.filter(log => {
     const matchesRole = roleFilter === 'all' || log.userRole === roleFilter;
     const matchesSearch = 
       log.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -102,13 +118,13 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider bg-slate-900 text-slate-100 px-2 py-0.5 rounded">
+            <span className="text-[10px] font-black uppercase tracking-wider bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full">
               System Accountability
             </span>
-            <span className="text-xs text-slate-400 font-semibold"><span className="tabular-nums">{auditLogs.length}</span> events logged</span>
+            <span className="text-xs text-slate-400 font-semibold"><span className="tabular-nums">{deduplicatedLogs.length}</span> events logged</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 mt-1 flex items-center gap-2">
-            <History className="w-6 h-6 text-amber-600" />
+            <History className="w-6 h-6 text-[#0B5FFF] dark:text-blue-400" />
             Audit Logs & Activity Trail
           </h1>
           <p className="text-xs text-slate-500">
@@ -319,7 +335,7 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <button
                 onClick={() => setInspectLog(null)}
-                className="px-4 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold text-xs rounded-xl hover:bg-slate-800 transition-colors"
               >
                 Close Inspector
               </button>

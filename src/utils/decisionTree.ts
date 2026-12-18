@@ -217,7 +217,7 @@ function evaluateMultiCourseAlignment(
   }
 
   return {
-    score: 40,
+    score: 0,
     type: 'unrelated',
     reason: `Specialization "${seekerDegree || 'Unspecified'}" differs from accepted courses (${normalizedCourses.slice(0, 3).join(', ')}).`,
   };
@@ -269,7 +269,8 @@ export function calculateDecisionTreeMatch(
           .filter(Boolean)
       : [];
 
-  const seekerEduRank = getEducationRank(seeker.educationalAttainment, 3);
+  const hasSeekerEdu = Boolean(seeker.educationalAttainment && seeker.educationalAttainment.trim());
+  const seekerEduRank = hasSeekerEdu ? getEducationRank(seeker.educationalAttainment, 0) : 0;
   const acceptsAllEdu =
     acceptedEduLevels.length === 0 ||
     acceptedEduLevels.some(
@@ -280,31 +281,38 @@ export function calculateDecisionTreeMatch(
     );
 
   // Direct match against any selected education tier OR meeting the minimum accepted tier rank
-  const directEduLevelMatch = acceptedEduLevels.some(
-    lvl =>
-      normalize(lvl) === normalize(seeker.educationalAttainment) ||
-      (EDUCATION_LEVELS[lvl] !== undefined && EDUCATION_LEVELS[lvl] === seekerEduRank)
-  );
+  const directEduLevelMatch =
+    hasSeekerEdu &&
+    acceptedEduLevels.some(
+      lvl =>
+        normalize(lvl) === normalize(seeker.educationalAttainment) ||
+        (EDUCATION_LEVELS[lvl] !== undefined && EDUCATION_LEVELS[lvl] === seekerEduRank)
+    );
 
   const minAcceptedEduRank =
     acceptedEduLevels.length > 0
       ? Math.min(...acceptedEduLevels.map(lvl => getEducationRank(lvl, 4)))
       : 0;
 
-  let educationMatchScore = 100;
-  if (acceptsAllEdu || directEduLevelMatch || seekerEduRank >= minAcceptedEduRank) {
+  let educationMatchScore = 0;
+  if (!hasSeekerEdu) {
+    educationMatchScore = 0;
+    missingQualifications.push(
+      `Educational attainment is not specified on profile (accepted: ${acceptedEduLevels.join(' / ') || 'Any'}).`
+    );
+  } else if (acceptsAllEdu || directEduLevelMatch || seekerEduRank >= minAcceptedEduRank) {
     educationMatchScore = 100;
     matchedReasons.push(
       acceptsAllEdu
-        ? `Open to all educational levels (${seeker.educationalAttainment || 'Any'}).`
+        ? `Open to all educational levels (${seeker.educationalAttainment}).`
         : `Educational level (${seeker.educationalAttainment}) matches accepted levels (${acceptedEduLevels.join(', ')}).`
     );
   } else {
     const diff = minAcceptedEduRank - seekerEduRank;
-    educationMatchScore = Math.max(30, Math.round(100 - diff * 30));
+    educationMatchScore = Math.max(0, Math.round(100 - diff * 30));
     missingQualifications.push(
       `Accepted educational level is ${acceptedEduLevels.join(' / ')}, but profile has ${
-        seeker.educationalAttainment || 'unspecified'
+        seeker.educationalAttainment
       }.`
     );
   }
@@ -338,7 +346,7 @@ export function calculateDecisionTreeMatch(
     Boolean(job.anyCourseAllowed)
   );
 
-  const degreeAlignmentScore = degreeEval.score;
+  const degreeAlignmentScore = hasSeekerEdu ? degreeEval.score : 0;
   if (degreeEval.score >= 80) {
     matchedReasons.push(degreeEval.reason);
   } else if (combinedPreferredCourses.length > 0) {
@@ -465,7 +473,7 @@ export function calculateDecisionTreeMatch(
     }
   } else if (reqExperience > 0) {
     const ratio = totalSeekerExperienceYears / reqExperience;
-    experienceMatchScore = Math.round(Math.max(25, ratio * 100));
+    experienceMatchScore = Math.round(Math.max(0, Math.min(100, ratio * 100)));
     missingQualifications.push(
       `Requires ${reqExperience} year(s) experience, candidate currently has ${totalSeekerExperienceYears} year(s).`
     );
@@ -509,24 +517,13 @@ export function calculateDecisionTreeMatch(
     }
   });
 
-  // If no licenses are required ([]), do not penalize candidates — award 100% eligibility score
-  let certificationsMatchScore = 100;
+  // If no licenses are required ([]), score as 0% (N/A) and exclude from weighted denominator below
+  let certificationsMatchScore = 0;
   if (reqCerts.length === 0) {
-    certificationsMatchScore = 100;
+    certificationsMatchScore = 0;
     matchedReasons.push('No formal license required for this vacancy.');
   } else {
-    const licenseScore = Math.round((certsMatchedCount / reqCerts.length) * 100);
-    const locationScore =
-      job.workSetup === 'Remote' ||
-      !job.municipality ||
-      !seeker.municipality ||
-      normalize(seeker.municipality) === normalize(job.municipality) ||
-      seeker.geographicMobility === 'provincial' ||
-      seeker.geographicMobility === 'willing_to_relocate'
-        ? 100
-        : 85;
-
-    certificationsMatchScore = Math.round(licenseScore * 0.8 + locationScore * 0.2);
+    certificationsMatchScore = Math.round((certsMatchedCount / reqCerts.length) * 100);
     if (certsMatchedCount > 0) {
       matchedReasons.push(
         `Holds ${certsMatchedCount} of ${reqCerts.length} requested licenses/eligibilities.`

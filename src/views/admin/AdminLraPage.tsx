@@ -218,7 +218,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded uppercase">
+            <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
               PESO-LGU Recruitment
             </span>
             <span className="text-xs text-slate-500 font-semibold">External Recruitment Coordination</span>
@@ -233,7 +233,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
 
         <button
           onClick={() => setIsCreateModalOpen(true)}
-          className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="px-4 py-2.5 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         >
           <Plus className="w-4 h-4 text-slate-950" />
           <span>Schedule New LRA Event</span>
@@ -297,7 +297,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
               onClick={() => setStatusFilter(tab)}
               className={`px-3 py-1.5 rounded-xl font-bold uppercase text-[10px] transition-colors cursor-pointer ${
                 statusFilter === tab
-                  ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
+                  ? 'bg-[#0B5FFF] text-[#FFFFFF] shadow-xs font-black'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -551,7 +551,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                                   : candidate.status === 'for_interview'
                                   ? 'bg-blue-100 text-blue-900 border border-blue-300'
                                   : candidate.status === 'screened'
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                  ? 'bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                                   : 'bg-slate-100 text-slate-700'
                               }`}>
                                 {candidate.status.replace(/_/g, ' ')}

@@ -279,96 +279,97 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                   onClick={() => handleNav('admin-dashboard')}
                   className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-dashboard'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
-                  <Home className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Admin overview</span>
+                  <Home className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Dashboard</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNav('admin-verifications')}
                   className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-verifications'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Verify employers</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNav('admin-jobs')}
-                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
-                    currentView === 'admin-jobs'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
-                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
-                  }`}
-                >
-                  <Briefcase className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Monitor job postings</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNav('admin-job-matching')}
-                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
-                    currentView === 'admin-job-matching'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
-                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Decision tree matching</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNav('admin-lra')}
-                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
-                    currentView === 'admin-lra'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
-                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
-                  }`}
-                >
-                  <Building2 className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Visiting companies (LRA)</span>
+                  <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Employers</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNav('admin-users')}
                   className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-users'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
-                  <Users className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>User registry</span>
+                  <Users className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Seekers &amp; Walk-Ins</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('admin-jobs')}
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                    currentView === 'admin-jobs'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
+                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                  }`}
+                >
+                  <Briefcase className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Vacancies</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('admin-job-matching')}
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                    currentView === 'admin-job-matching'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
+                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Matching &amp; Referrals</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('admin-lra')}
+                  className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
+                    currentView === 'admin-lra'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
+                      : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
+                  }`}
+                >
+                  <Calendar className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>LRA &amp; Bulletins</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNav('admin-reports')}
                   className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-reports'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Labor reports</span>
+                  <FileSpreadsheet className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Reports &amp; Analytics</span>
                 </button>
+                <div className="my-1.5 border-t border-[var(--color-rule)]" role="separator" />
                 <button
                   type="button"
                   onClick={() => handleNav('admin-audit-logs')}
                   className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 ${
                     currentView === 'admin-audit-logs'
-                      ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)] font-semibold border border-[var(--color-rule)]'
+                      ? 'bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] font-semibold'
                       : 'text-[var(--color-ink)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
-                  <Clock className="w-4 h-4 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>System audit logs</span>
+                  <Clock className="w-4 h-4 text-[var(--color-muted)]" aria-hidden="true" />
+                  <span>Audit Logs</span>
                 </button>
               </>
             )}

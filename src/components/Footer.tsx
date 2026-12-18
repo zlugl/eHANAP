@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, Mail, Phone, Shield } from 'lucide-react';
 import { ROXAS_BARANGAYS } from '../constants';
+import { PESO_ADMIN_EMAIL } from '../utils/routeGuards';
 import ehanapLogo from '../assets/ehanap-logo.png';
 
 export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNavigate }) => {
@@ -114,7 +115,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
               {ROXAS_BARANGAYS.slice(0, 10).map(b => (
                 <span key={b}>Barangay {b}</span>
               ))}
-              <span className="text-[var(--color-accent-ink)] font-medium">+10 additional barangays</span>
+              <span className="text-[var(--color-ink)] font-medium">+10 additional barangays</span>
             </div>
           </div>
 
@@ -130,11 +131,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
-                <span>peso.roxas@ormindoro.gov.ph</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
-                <span className="num">(043) 289-ROXAS · 0917-PESO-RXS</span>
+                <span>{PESO_ADMIN_EMAIL}</span>
               </li>
             </ul>
           </div>
@@ -168,10 +165,8 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
             <span>·</span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-[var(--color-muted)]" aria-hidden="true" />
-              <span>Roxas, Oriental Mindoro</span>
+              <span>Municipal PESO · Roxas, Oriental Mindoro</span>
             </span>
-            <span>·</span>
-            <span>DOLE-PESO Accredited</span>
           </div>
         </div>
       </div>

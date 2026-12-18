@@ -236,7 +236,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
               Provincial Labor Statistics & Analytics
             </span>
-            <span className="text-[10px] text-slate-400 font-semibold">PESO Oriental Mindoro</span>
+            <span className="text-[10px] text-slate-400 font-semibold">Municipal PESO of Roxas</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             Employment Analytics & Report Center
@@ -314,7 +314,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
               : 'text-amber-900 bg-amber-50 hover:bg-amber-100 hover:text-amber-950 border border-amber-200 font-semibold'
           }`}
         >
-          <Award className="w-4 h-4 text-amber-500" />
+          <Award className="w-4 h-4 text-[#059669]" />
           <span>Strategic Skills Gap & TESDA Justification</span>
         </button>
 
@@ -426,7 +426,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
             <div>
               <p className="font-bold text-indigo-900">PESO Policy Recommendation</p>
               <p className="text-indigo-800 mt-0.5 leading-relaxed">
-                High demand is observed for <strong>TypeScript / React development</strong>, <strong>Agricultural Precision Technology</strong>, and <strong>Financial Accounting</strong>. PESO Oriental Mindoro recommends launching targeted vocational upskilling and TVET training programs in Calapan City and Naujan to bridge the skill deficit.
+                High demand is observed for <strong>TypeScript / React development</strong>, <strong>Agricultural Precision Technology</strong>, and <strong>Financial Accounting</strong>. Municipal PESO of Roxas recommends launching targeted vocational upskilling and TVET training programs in Calapan City and Naujan to bridge the skill deficit.
               </p>
             </div>
           </div>
@@ -895,7 +895,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
 
             <button
               onClick={() => handleExportCSV('Placements_HOTS')}
-              className="px-3.5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2"
+              className="px-3.5 py-2 bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2"
             >
               <Download className="w-4 h-4 text-emerald-400" />
               <span>Export Placement CSV</span>
@@ -1008,7 +1008,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
 
             <button
               onClick={() => handleExportCSV('Barangay_Labor_Distribution')}
-              className="px-3.5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2 cursor-pointer"
+              className="px-3.5 py-2 bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4 text-emerald-400" />
               <span>Export Barangay CSV</span>
@@ -1265,7 +1265,7 @@ export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }
                   <p className="text-slate-500">Prepared by:</p>
                   <div className="mt-8 border-b border-slate-900 w-48"></div>
                   <p className="font-bold mt-1">Labor Market Analyst</p>
-                  <p className="text-[10px] text-slate-500">PESO Oriental Mindoro</p>
+                  <p className="text-[10px] text-slate-500">Municipal PESO of Roxas</p>
                 </div>
                 <div className="text-right">
                   <p className="text-slate-500">Approved by:</p>

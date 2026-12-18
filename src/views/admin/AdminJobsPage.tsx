@@ -67,16 +67,16 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded uppercase">
+            <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
               PESO/LGU ADMIN
             </span>
             <span className="text-xs text-slate-500 font-semibold">Labor Market Oversight</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Provincial Job Vacancies Monitoring
+            Roxas Job Vacancies Monitoring
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Monitor, audit, and review all employment openings posted by employers across the 15 municipalities of Oriental Mindoro.
+            Monitor, audit, and review all employment openings posted by employers across the 20 barangays of Roxas, Oriental Mindoro.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
             onChange={e => setSelectedMunicipality(e.target.value)}
             className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 text-slate-800 font-medium"
           >
-            <option value="">All Municipalities (15)</option>
+            <option value="">All Roxas Barangays</option>
             {ORIENTAL_MINDORO_MUNICIPALITIES.map(m => (
               <option key={m} value={m}>{m}</option>
             ))}
@@ -177,7 +177,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                   onClick={() => setSelectedJobId(job.id)}
                   className={`p-5 rounded-2xl border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-50/70 border-amber-400 shadow-sm ring-1 ring-amber-300'
+                      ? 'bg-blue-50/70 dark:bg-blue-950/30 border-[#0B5FFF] shadow-sm ring-1 ring-[#0B5FFF]/30'
                       : 'bg-white border-slate-200/90 hover:border-slate-300 shadow-2xs'
                   }`}
                 >
@@ -238,7 +238,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 space-y-5 sticky top-20">
               <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
                     Job ID: {selectedJob.id}
                   </span>
                   <h2 className="text-base font-bold text-slate-900 mt-1">{selectedJob.title}</h2>
@@ -304,7 +304,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Required Skills</p>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {(selectedJob.requiredSkills || []).map(skill => (
-                      <span key={skill} className="px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded font-semibold text-[11px]">
+                      <span key={skill} className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded font-semibold text-[11px]">
                         {skill}
                       </span>
                     ))}
@@ -345,7 +345,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                       }
                       handleReviewAction('for_compliance');
                     }}
-                    className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-amber-500"
+                    className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-amber-500"
                   >
                     Return for Compliance
                   </button>

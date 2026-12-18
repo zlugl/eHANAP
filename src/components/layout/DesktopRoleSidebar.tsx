@@ -152,37 +152,37 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
       : [
           {
             id: 'admin-dashboard',
-            label: 'PESO Overview',
+            label: 'Dashboard',
             icon: <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-verifications',
-            label: 'Verify Employers',
+            label: 'Employers',
             icon: <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-users',
-            label: 'Walk-Ins & Users',
+            label: 'Seekers & Walk-Ins',
             icon: <Users className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-jobs',
-            label: 'All Vacancies',
+            label: 'Vacancies',
             icon: <Briefcase className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-job-matching',
-            label: 'Job Matching',
+            label: 'Matching & Referrals',
             icon: <GitBranch className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-lra',
-            label: 'LRA Events',
+            label: 'LRA & Bulletins',
             icon: <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
             id: 'admin-reports',
-            label: 'Reports',
+            label: 'Reports & Analytics',
             icon: <FileSpreadsheet className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
@@ -283,20 +283,24 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
             : currentView === item.id;
 
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs sm:text-[13px] transition-colors cursor-pointer text-left ${
-                isActive
-                  ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] font-medium'
-              }`}
-            >
-              {item.icon}
-              <span className="truncate">{item.label}</span>
-            </button>
+            <React.Fragment key={item.id}>
+              {item.id === 'admin-audit-logs' && (
+                <div className="my-2 border-t border-[var(--color-rule)]" role="separator" />
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs sm:text-[13px] transition-colors cursor-pointer text-left ${
+                  isActive
+                    ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
+                    : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-3)] font-medium'
+                }`}
+              >
+                {item.icon}
+                <span className="truncate">{item.label}</span>
+              </button>
+            </React.Fragment>
           );
         })}
       </nav>

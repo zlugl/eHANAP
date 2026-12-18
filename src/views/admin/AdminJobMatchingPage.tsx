@@ -166,7 +166,7 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded uppercase">
+            <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
               PESO-LGU Matchmaking
             </span>
             <span className="text-xs text-slate-500 font-semibold">Decision Tree Engine & Referral Slips</span>
@@ -175,7 +175,7 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
             Automated Job Matching & Endorsement Slips
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Evaluate workforce skills, education, and proximity against municipal vacancies to issue official PESO Referral Slips.
+            Evaluate workforce skills, education, and eligibility against municipal vacancies to issue official PESO Referral Slips.
           </p>
         </div>
 
@@ -340,7 +340,7 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
                           ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                           : tier === 'Qualified'
                           ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                          : 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : 'bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                       }`}>
                         {tier}
                       </span>
@@ -457,10 +457,10 @@ export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNa
 
                   <button
                     onClick={() => handleOpenReferralForSeeker(seeker)}
-                    className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                    className="px-3.5 py-2 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
                   >
                     <FileCheck className="w-4 h-4 text-slate-950" />
-                    <span>Generate Referral Slip</span>
+                    <span>Issue Referral Slip</span>
                   </button>
                 </div>
               </div>

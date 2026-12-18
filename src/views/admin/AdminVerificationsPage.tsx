@@ -154,9 +154,13 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
   useEffect(() => {
     if (!selectedEmployer) return;
     setEmployerTypeInput(selectedEmployer.employerType === 'government' ? 'government' : 'private');
-    setExpiryDateInput(toDateInputValue(computeDefaultExpiryIso()));
+    setExpiryDateInput(
+      selectedEmployer.verificationExpiresAt
+        ? toDateInputValue(selectedEmployer.verificationExpiresAt)
+        : toDateInputValue(computeDefaultExpiryIso())
+    );
     setVerificationNotes('');
-  }, [selectedEmployer?.id]);
+  }, [selectedEmployer?.id, selectedEmployer?.verificationExpiresAt]);
 
   // Load verification & renewal audit log for selected employer
   useEffect(() => {
