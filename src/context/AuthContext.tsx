@@ -646,8 +646,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             found = dbUser;
           } else if (authRes.success && authRes.user) {
             const meta = authRes.user.user_metadata || {};
+            const appMeta = authRes.user.app_metadata || {};
+            const rawRole = String(appMeta.role || meta.role || '').trim().toLowerCase();
             const resolvedRole: UserRole =
-              meta.role === 'employer' || meta.role === 'admin' ? meta.role : 'job_seeker';
+              rawRole === 'admin' || rawRole === 'peso_admin' || rawRole === 'lgu_admin'
+                ? 'admin'
+                : rawRole === 'employer'
+                ? 'employer'
+                : 'job_seeker';
             found = {
               id: authRes.user.id || `user-${Date.now()}`,
               email: cleanEmail,
@@ -655,6 +661,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               role: resolvedRole,
               avatar: meta.avatar_url,
               isAccountVerified: true,
+              isProfileCompleted: resolvedRole === 'admin' ? true : undefined,
               createdAt: authRes.user.created_at || new Date().toISOString(),
             };
           }

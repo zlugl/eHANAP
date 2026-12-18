@@ -294,78 +294,98 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
       
       {/* Hero: "Monitor and Manage Local Employment in Roxas" */}
-      <div className="bg-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-800 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-              PESO-LGU ROXAS OFFICIAL PORTAL • ORIENTAL MINDORO
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">
-            Municipal Employment Oversight & Facilitation
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-5 sm:p-7 rounded-2xl shadow-md border border-[#2563EB]/30 flex flex-col gap-5 w-full min-w-0">
+        {/* Subtle Organic Topographical Wave Curves (matching Job Offer Details, Seeker & Employer Portals) */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-20"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 500 240"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M-20,40 Q150,-10 280,60 T520,30" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,80 Q140,20 290,100 T520,60" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,120 Q160,50 310,140 T520,90" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,160 Q180,80 330,180 T520,130" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,200 Q200,120 350,220 T520,170" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+        </svg>
+
+        {/* Top Block: Full-Width Readable Header */}
+        <div className="relative z-10 space-y-2.5 min-w-0">
+          <span className="inline-flex w-fit max-w-full text-[10px] sm:text-[11px] font-bold bg-white/15 text-[#FFFFFF] border border-white/25 backdrop-blur-sm px-3 py-1 rounded-full uppercase tracking-wider">
+            PESO-LGU ROXAS OFFICIAL PORTAL • ORIENTAL MINDORO
+          </span>
+          <h1 className="max-w-3xl text-2xl sm:text-3xl font-bold leading-tight text-[#FFFFFF]">
+            Municipal Employment Oversight &amp; Facilitation
           </h1>
-          <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+          <p className="max-w-3xl text-sm sm:text-base text-[#DBEAFE] leading-relaxed">
             Centralized labor market monitoring for Roxas: Manage digital and walk-in applicants, enforce 11-point employer compliance, run automated Decision Tree job matching, issue referral slips, and coordinate visiting employer LRAs.
           </p>
         </div>
 
-        {/* Primary Operational Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        {/* Bottom Block: Wrapping Action Buttons Inside Card */}
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 w-full min-w-0">
           <button
+            type="button"
             onClick={() => {
               setSelectedSlipForModal(null);
               setIsReferralModalOpen(true);
             }}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-[#FFFFFF] font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 cursor-pointer"
           >
-            <FileCheck className="w-4 h-4 text-emerald-200" />
+            <FileCheck className="w-4 h-4 text-[#FFFFFF] shrink-0" aria-hidden="true" />
             <span>Issue Referral Slip</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onNavigate('admin-job-matching')}
-            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-white/15 hover:bg-white/25 text-[#FFFFFF] font-semibold text-xs rounded-xl border border-white/25 backdrop-blur-xs transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <GitPullRequest className="w-4 h-4 text-slate-950" />
-            <span>Job Matching & Referrals</span>
+            <GitPullRequest className="w-4 h-4 text-[#FFFFFF] shrink-0" aria-hidden="true" />
+            <span>Job Matching &amp; Referrals</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onNavigate('admin-reports')}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs rounded-xl border border-amber-400/30 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-white/15 hover:bg-white/25 text-[#FFFFFF] font-semibold text-xs rounded-xl border border-white/25 backdrop-blur-xs transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <BarChart3 className="w-4 h-4 text-amber-400" />
-            <span>Reports & Analytics</span>
+            <BarChart3 className="w-4 h-4 text-[#FFFFFF] shrink-0" aria-hidden="true" />
+            <span>Reports &amp; Analytics</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onNavigate('admin-lra')}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs rounded-xl border border-amber-400/30 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-white/15 hover:bg-white/25 text-[#FFFFFF] font-semibold text-xs rounded-xl border border-white/25 backdrop-blur-xs transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <Flame className="w-4 h-4 text-amber-400" />
-            <span>LRA & HOTS (<span className="tabular-nums">{hotsCount}</span>)</span>
+            <Flame className="w-4 h-4 text-[#FFFFFF] shrink-0" aria-hidden="true" />
+            <span>LRA &amp; HOTS (<span className="tabular-nums">{hotsCount}</span>)</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setIsEncodeWalkInOpen(true)}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-white/15 hover:bg-white/25 text-[#FFFFFF] font-semibold text-xs rounded-xl border border-white/25 backdrop-blur-xs transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <UserPlus className="w-4 h-4 text-amber-400" />
+            <UserPlus className="w-4 h-4 text-[#FFFFFF] shrink-0" aria-hidden="true" />
             <span>Upload Walk-In Bio-Data</span>
           </button>
 
           <button
+            type="button"
             onClick={handleManualCloudSync}
             disabled={isSyncingCloud}
             title={isSupabaseConnected ? 'Push all localStorage records to Supabase' : 'Check Supabase connection & sync local data'}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-white/15 hover:bg-white/25 disabled:opacity-60 text-[#FFFFFF] font-semibold text-xs rounded-xl border border-white/25 backdrop-blur-xs transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             {isSyncingCloud ? (
-              <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
+              <RefreshCw className="w-4 h-4 text-[#34D399] animate-spin shrink-0" aria-hidden="true" />
             ) : (
-              <CloudUpload className="w-4 h-4 text-emerald-400" />
+              <CloudUpload className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
             )}
-            <span>{isSyncingCloud ? 'Syncing to Supabase...' : 'Sync Local Data to Supabase'}</span>
+            <span>{isSyncingCloud ? 'Syncing to Supabase...' : 'Sync Local Data'}</span>
           </button>
         </div>
       </div>
@@ -421,15 +441,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         </div>
       </div>
 
-      {/* Main Metric Cards Grid (Direct Specification Mapping) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      {/* Main Metric Cards Grid (5 Distinct Metrics) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
         
         {/* 1. Job Seekers & Demographics */}
         <div 
           onClick={() => onNavigate('admin-users')}
           tabIndex={0}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigate('admin-users'); } }}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="min-w-0 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 cursor-pointer transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <div>
             <div className="flex items-center justify-between">
@@ -488,32 +508,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
         </div>
 
-        {/* 4. Active Job Vacancies */}
-        <div 
-          onClick={() => onNavigate('admin-jobs')}
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigate('admin-jobs'); } }}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Active Vacancies</span>
-              <Briefcase className="w-4 h-4 text-indigo-600" />
-            </div>
-            <p className="text-2xl font-black text-indigo-700 mt-1 tabular-nums">{activeJobVacancies.length}</p>
-          </div>
-          <div className="pt-2 text-[10px] text-slate-500 space-y-0.5 border-t border-slate-100 mt-2">
-            <p>Total openings: <strong className="tabular-nums">{activeJobVacancies.reduce((a, b) => a + (b.vacanciesCount || 1), 0)}</strong></p>
-            <p className="text-indigo-600 font-semibold">Ready for matching</p>
-          </div>
-        </div>
-
         {/* 5. Referral Slips Issued */}
         <div 
           onClick={() => onNavigate('admin-job-matching')}
           tabIndex={0}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigate('admin-job-matching'); } }}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="min-w-0 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 cursor-pointer transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <div>
             <div className="flex items-center justify-between">

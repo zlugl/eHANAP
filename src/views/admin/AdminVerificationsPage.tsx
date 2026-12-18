@@ -270,84 +270,112 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
 
       {/* Main Split Layout (Desktop) / Stacked (Mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Queue List */}
-        <div className="lg:col-span-4 space-y-2.5">
+        {/* Left Queue List (A-Z Alphabetical with Circular Letter Badges) */}
+        <div className="lg:col-span-4 space-y-4">
           {filteredList.length === 0 ? (
             <div className="p-6 bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] text-center text-xs text-[var(--color-muted)]">
               No employers match this filter.
             </div>
           ) : (
-            filteredList.map(({ emp, state }) => {
-              const isSelected = selectedEmployer?.id === emp.id;
-              return (
-                <button
-                  key={emp.id}
-                  type="button"
-                  onClick={() => setSelectedEmployerId(emp.id)}
-                  className={`w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
-                    isSelected
-                      ? 'bg-[var(--color-paper-2)] border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]'
-                      : 'bg-[var(--color-paper-2)] border-[var(--color-rule)] hover:border-[var(--color-ink)]/40'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm text-[var(--color-ink)] truncate">
-                        {emp.companyName}
-                      </p>
-                      <p className="text-[11px] text-[var(--color-muted)] truncate">
-                        {emp.email}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                        state.effectiveStatus === 'verified'
-                          ? 'bg-[var(--color-green-soft)] text-[var(--color-green)]'
-                          : state.effectiveStatus === 'renewal_pending'
-                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
-                          : state.effectiveStatus === 'expired'
-                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                          : state.effectiveStatus === 'rejected'
-                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                          : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {state.effectiveStatus.replace(/_/g, ' ').toUpperCase()}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-muted)]">
-                    {state.isGovernmentExempt ? (
-                      <span className="inline-flex items-center gap-1 text-[var(--color-green)] font-semibold">
-                        <Building2 className="w-3 h-3" aria-hidden="true" />
-                        Government Exempt
-                      </span>
-                    ) : state.daysRemaining !== null ? (
-                      <span
-                        className={`inline-flex items-center gap-1 font-semibold ${
-                          state.daysRemaining <= 0
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : state.daysRemaining <= 7
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : state.daysRemaining <= 30
-                            ? 'text-amber-700 dark:text-amber-400'
-                            : 'text-[var(--color-muted)]'
-                        }`}
-                      >
-                        <Clock className="w-3 h-3" aria-hidden="true" />
-                        {state.daysRemaining <= 0
-                          ? 'Expired'
-                          : `${state.daysRemaining}d remaining`}
-                      </span>
-                    ) : (
-                      <span>No expiry set yet</span>
-                    )}
-                    <span>·</span>
-                    <span>{(emp.documents || []).length} doc(s)</span>
-                  </div>
-                </button>
+            (() => {
+              const sorted = [...filteredList].sort((a, b) =>
+                (a.emp.companyName ?? '').trim().localeCompare((b.emp.companyName ?? '').trim(), 'en', {
+                  sensitivity: 'base',
+                })
               );
-            })
+              const grouped = new Map<string, typeof sorted>();
+              sorted.forEach((item) => {
+                const firstChar = (item.emp.companyName ?? '').trim().charAt(0).toUpperCase();
+                const letter = /^[A-Z]$/.test(firstChar) ? firstChar : '#';
+                const bucket = grouped.get(letter) || [];
+                bucket.push(item);
+                grouped.set(letter, bucket);
+              });
+
+              return Array.from(grouped.entries()).map(([letter, groupItems]) => (
+                <div key={letter} className="flex items-start gap-2.5">
+                  <div
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-full bg-[var(--color-paper-3)] border border-[var(--color-rule)] text-[11px] font-bold text-[var(--color-ink)] flex items-center justify-center shrink-0 mt-1 select-none"
+                  >
+                    {letter}
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    {groupItems.map(({ emp, state }) => {
+                      const isSelected = selectedEmployer?.id === emp.id;
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() => setSelectedEmployerId(emp.id)}
+                          className={`w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer space-y-2 ${
+                            isSelected
+                              ? 'bg-[var(--color-paper-2)] border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]'
+                              : 'bg-[var(--color-paper-2)] border-[var(--color-rule)] hover:border-[var(--color-ink)]/40'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-[var(--color-ink)] truncate">
+                                {emp.companyName}
+                              </p>
+                              <p className="text-[11px] text-[var(--color-muted)] truncate">
+                                {emp.email}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                state.effectiveStatus === 'verified'
+                                  ? 'bg-[var(--color-green-soft)] text-[var(--color-green)]'
+                                  : state.effectiveStatus === 'renewal_pending'
+                                  ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
+                                  : state.effectiveStatus === 'expired'
+                                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                  : state.effectiveStatus === 'rejected'
+                                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                  : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                              }`}
+                            >
+                              {state.effectiveStatus.replace(/_/g, ' ').toUpperCase()}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-muted)]">
+                            {state.isGovernmentExempt ? (
+                              <span className="inline-flex items-center gap-1 text-[var(--color-green)] font-semibold">
+                                <Building2 className="w-3 h-3" aria-hidden="true" />
+                                Government Exempt
+                              </span>
+                            ) : state.daysRemaining !== null ? (
+                              <span
+                                className={`inline-flex items-center gap-1 font-semibold ${
+                                  state.daysRemaining <= 0
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : state.daysRemaining <= 7
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : state.daysRemaining <= 30
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-[var(--color-muted)]'
+                                }`}
+                              >
+                                <Clock className="w-3 h-3" aria-hidden="true" />
+                                {state.daysRemaining <= 0
+                                  ? 'Expired'
+                                  : `${state.daysRemaining}d remaining`}
+                              </span>
+                            ) : (
+                              <span>No expiry set yet</span>
+                            )}
+                            <span>·</span>
+                            <span>{(emp.documents || []).length} doc(s)</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ));
+            })()
           )}
         </div>
 

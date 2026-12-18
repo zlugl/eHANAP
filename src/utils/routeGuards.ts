@@ -64,6 +64,25 @@ export function isPublicRoute(route: string): boolean {
   return PUBLIC_ROUTES.some((p) => p === clean);
 }
 
+export const PESO_ADMIN_EMAIL = 'peso.roxasormin@gmail.com';
+
+const ADMIN_ROLE_ALIASES = new Set(['admin', 'peso_admin', 'lgu_admin', 'peso', 'lgu']);
+
+/**
+ * Single canonical check for whether a role string or User object represents
+ * the official LGU / PESO Administrator.
+ */
+export function isPesoAdmin(
+  input?: string | { role?: string | null; email?: string | null } | null
+): boolean {
+  if (!input) return false;
+  if (typeof input === 'string') {
+    return ADMIN_ROLE_ALIASES.has(input.trim().toLowerCase());
+  }
+  const roleNorm = (input.role || '').trim().toLowerCase();
+  return ADMIN_ROLE_ALIASES.has(roleNorm);
+}
+
 /**
  * Checks if a specific route is allowed for a user role.
  * If role is undefined/null (guest), only public routes are allowed.
@@ -73,7 +92,7 @@ export function isRouteAllowedForRole(route: string, role?: UserRole | null): bo
   if (isPublicRoute(clean)) return true;
   if (!role) return false;
 
-  if (role === 'admin') {
+  if (isPesoAdmin(role)) {
     return ADMIN_ROUTES.some((r) => r === clean);
   }
 

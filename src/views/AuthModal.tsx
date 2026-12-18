@@ -81,7 +81,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     isPasswordRecovery,
     passwordRecoveryEmail,
     clearPasswordRecovery,
-    hasAdminAccount,
   } = useAuth();
   const { showToast } = useToast();
   const { isMobile } = useViewportMode();
@@ -122,16 +121,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSelectRole = (newRole: 'job_seeker' | 'employer' | 'admin') => {
     setRole(newRole);
     setErrorMessage('');
-    if (newRole === 'admin' && !hasAdminAccount) {
-      setMode('register');
-    }
   };
 
 
   useEffect(() => {
     if (isOpen) {
-      setMode(initialRole === 'admin' && !hasAdminAccount ? 'register' : initialMode);
-      setRole(initialRole);
+      setMode(initialMode);
+      setRole(initialMode === 'register' && initialRole === 'admin' ? 'job_seeker' : initialRole);
       if (!isPasswordRecovery) {
         setIsSplashScreen(initialShowSplash ?? false);
         setShowForgotPassword(false);
@@ -243,9 +239,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage('Please agree with the Terms & Conditions to proceed.');
       return;
     }
-    if (role === 'admin' && hasAdminAccount) {
+    if (role === 'admin') {
       setErrorMessage(
-        'The official LGU/PESO Administrator account has already been initialized. Please sign in instead.'
+        'Public registration is restricted to Job Seekers and Employers. Please sign in with the official LGU/PESO Administrator account.'
       );
       return;
     }
@@ -630,7 +626,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onClick={() => {
                     handleSelectRole('admin');
                     setIsSplashScreen(false);
-                    setMode(hasAdminAccount ? 'login' : 'register');
+                    setMode('login');
                   }}
                   className="w-full p-3.5 bg-[var(--color-paper)] hover:bg-[var(--color-paper-warm)] rounded-xl border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors flex items-center justify-between group cursor-pointer"
                 >
@@ -643,9 +639,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         LGU / PESO Administrator
                       </h3>
                       <p className="text-[11px] text-[var(--color-ink-muted)] leading-tight">
-                        {hasAdminAccount
-                          ? 'Sign in to verify employers & manage walk-in bio-data'
-                          : 'Initial setup: Register the official LGU/PESO Admin account'}
+                        Sign in to verify employers &amp; manage walk-in bio-data
                       </p>
                     </div>
                   </div>
@@ -889,7 +883,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => handleSelectRole('job_seeker')}
                     className={`min-h-[44px] py-2 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center ${
                       role === 'job_seeker'
-                        ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-bold shadow-xs'
+                        ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                         : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]'
                     }`}
                   >
@@ -902,7 +896,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => handleSelectRole('employer')}
                     className={`min-h-[44px] py-2 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center ${
                       role === 'employer'
-                        ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-bold shadow-xs'
+                        ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                         : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]'
                     }`}
                   >
@@ -915,7 +909,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => handleSelectRole('admin')}
                     className={`min-h-[44px] py-2 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center ${
                       role === 'admin'
-                        ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-bold shadow-xs'
+                        ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                         : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]'
                     }`}
                   >
@@ -948,20 +942,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         ? 'Sign in to view matched job vacancies and track your application status.'
                         : role === 'employer'
                         ? 'Sign in to upload verification documents, publish vacancies, and review ranked applicants.'
-                        : hasAdminAccount
-                        ? 'Sign in with your registered LGU/PESO Administrator credentials.'
-                        : 'No LGU/PESO Admin account has been set up yet. Click below to complete initial administrator registration.'}
+                        : 'Sign in with your registered LGU/PESO Administrator credentials.'}
                     </p>
-                    {role === 'admin' && !hasAdminAccount && (
-                      <button
-                        type="button"
-                        onClick={() => setMode('register')}
-                        className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
-                      >
-                        <span>Set Up Initial LGU/PESO Admin Account</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
@@ -975,6 +957,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     id="auth-login-email"
                     type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="name@example.com"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
@@ -1004,6 +990,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <input
                       id="auth-login-password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       placeholder="••••••••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
@@ -1087,7 +1077,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           ) : (
             /* ======================================================== */
-            /* CREATE ACCOUNT / INITIAL PESO ADMIN SETUP SCREEN         */
+            /* CREATE ACCOUNT SCREEN (Job Seeker & Employer Only)       */
             /* ======================================================== */
             <div className="space-y-3 sm:space-y-3.5 motion-safe:animate-in motion-safe:fade-in">
               <div className="text-center space-y-1">
@@ -1099,23 +1089,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-9 h-9 object-contain mx-auto"
                 />
                 <h1 className="text-2xl font-bold text-[var(--color-ink)] font-display tracking-tight leading-tight">
-                  {role === 'admin' ? 'Initial LGU/PESO Admin Setup' : 'Create Account'}
+                  Create Account
                 </h1>
                 <p className="text-xs text-[var(--color-ink-muted)] font-normal max-w-xs mx-auto leading-normal">
-                  {role === 'admin'
-                    ? 'Register the primary LGU/PESO Administrator account to manage employer verifications and walk-in applicants.'
-                    : 'Register your account below to get started.'}
+                  Register your account below to get started.
                 </p>
               </div>
 
-              {/* Role selector */}
-              <div className="bg-[var(--color-paper-warm)] p-1 rounded-xl flex gap-1 border border-[var(--color-rule)]">
+              {/* Role selector (2-column: Job Seeker & Employer only) */}
+              <div className="bg-[var(--color-paper-warm)] p-1 rounded-xl grid grid-cols-2 gap-1 border border-[var(--color-rule)]">
                 <button
                   type="button"
                   onClick={() => setRole('job_seeker')}
-                  className={`flex-1 min-h-[40px] py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    role === 'job_seeker'
-                      ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-bold shadow-xs'
+                  className={`min-h-[40px] py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    role !== 'employer'
+                      ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                       : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
                   }`}
                 >
@@ -1124,40 +1112,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setRole('employer')}
-                  className={`flex-1 min-h-[40px] py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[40px] py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     role === 'employer'
-                      ? 'bg-[var(--color-ink)] text-[var(--color-paper)] font-bold shadow-xs'
+                      ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                       : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
                   }`}
                 >
                   Employer
                 </button>
-                {!hasAdminAccount && (
-                  <button
-                    type="button"
-                    onClick={() => setRole('admin')}
-                    className={`flex-1 min-h-[40px] py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      role === 'admin'
-                        ? 'bg-amber-600 text-white font-bold shadow-xs'
-                        : 'text-amber-800 dark:text-amber-400 hover:text-amber-950'
-                    }`}
-                  >
-                    PESO Admin Setup
-                  </button>
-                )}
               </div>
-
-              {role === 'admin' && !hasAdminAccount && (
-                <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-950 dark:text-amber-100 flex items-start gap-2">
-                  <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="leading-tight">
-                    <span className="font-bold">Initial LGU/PESO Administrator Setup:</span>
-                    <p className="text-[11px] text-amber-900 dark:text-amber-200 mt-0.5">
-                      No administrator account exists yet in this clean-slate database. Create the official LGU/PESO Admin account below to unlock employer accreditation review and walk-in applicant management.
-                    </p>
-                  </div>
-                </div>
-              )}
 
               <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
                 <div className="sr-only" aria-hidden="true">
@@ -1221,6 +1184,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <input
                       id="auth-register-password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       placeholder="At least 6 characters"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
@@ -1290,8 +1257,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   >
                     {isLoading
                       ? 'Creating Account...'
-                      : role === 'admin'
-                      ? 'Initialize LGU/PESO Admin Account'
                       : role === 'employer'
                       ? 'Register Employer Account'
                       : 'Register Job Seeker Account'}
