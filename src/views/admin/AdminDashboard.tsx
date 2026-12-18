@@ -1225,12 +1225,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         <div className="lg:col-span-5 space-y-6">
           
           {/* Quick Decision Tree Link Card */}
-          <div className="bg-amber-50/80 p-5 rounded-2xl border border-amber-200/90 shadow-2xs space-y-2.5">
+          <div className="bg-blue-50/70 dark:bg-blue-950/30 p-5 rounded-2xl border border-blue-200 dark:border-blue-800/50 shadow-2xs space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider">
+              <span className="text-[10px] font-black uppercase text-[#1D4ED8] dark:text-blue-300 tracking-wider">
                 Automated Decision Tree
               </span>
-              <GitPullRequest className="w-4 h-4 text-amber-700" />
+              <GitPullRequest className="w-4 h-4 text-[#0B5FFF] dark:text-blue-400" />
             </div>
             <h3 className="font-black text-slate-900 text-sm">
               Workforce Matchmaking & Referral Slips
@@ -1239,8 +1239,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               Match candidate skills, education, and geographic mobility against open vacancies to produce formal municipal referral slips.
             </p>
             <button
+              type="button"
               onClick={() => onNavigate('admin-job-matching')}
-              className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+              className="w-full min-h-[44px] py-2 bg-gradient-to-r from-[#0B5FFF] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-[#FFFFFF] font-semibold rounded-xl text-xs transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] cursor-pointer"
             >
               Open Decision Tree Matcher →
             </button>
@@ -1249,7 +1250,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* Publish PESO Employment Announcements */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-amber-600" />
+              <Megaphone className="w-4 h-4 text-[#0B5FFF] dark:text-blue-400" />
               <h2 className="text-sm font-bold text-slate-900">Publish PESO Roxas Bulletin</h2>
             </div>
             <p className="text-xs text-slate-500">
@@ -1262,7 +1263,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <select
                   value={announcementAudience}
                   onChange={e => setAnnouncementAudience(e.target.value as any)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold text-slate-800 focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 focus-visible:outline-none cursor-pointer"
                 >
                   <option value="all">All Roxas Participants (Seekers & Employers)</option>
                   <option value="job_seeker">Job Seekers in Roxas Only</option>
@@ -1278,13 +1279,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   placeholder="e.g. PESO Roxas LRA Job Fair on Friday at Roxas Municipal Gymnasium for Batangas Logistics..."
                   value={announcementText}
                   onChange={e => setAnnouncementText(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 text-slate-900"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 focus-visible:outline-none text-slate-900"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                className="w-full min-h-[44px] py-2 bg-gradient-to-r from-[#0B5FFF] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-[#FFFFFF] font-semibold rounded-xl transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] cursor-pointer"
               >
                 Publish Municipal Bulletin
               </button>
