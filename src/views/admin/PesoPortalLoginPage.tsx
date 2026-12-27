@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import ehanapLogo from '../../assets/ehanap-logo.png';
 
 interface PesoPortalLoginPageProps {
-  onSuccess: (mustChangePassword?: boolean) => void;
+  onSuccess: (mustChangePassword?: boolean, loggedInUser?: any) => void;
   onGoPublic: () => void;
 }
 
@@ -89,7 +89,7 @@ export const PesoPortalLoginPage: React.FC<PesoPortalLoginPageProps> = ({
           : `Signed in as ${meJson.full_name}.`,
         type: 'status',
       });
-      onSuccess(needsActivation);
+      onSuccess(needsActivation, res.user);
     } catch {
       setErrorMessage('Unable to reach authentication service. Please try again.');
     } finally {

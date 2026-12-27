@@ -304,6 +304,9 @@ function AppContent() {
           const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
           setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
         }
+      } else if (currentView === 'peso-portal-login' && currentUser.role === 'admin') {
+        setAuthModalOpen(false);
+        setCurrentView('admin-dashboard');
       }
     }
   }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView, dismissToast, showLoginSuccessToast]);
@@ -882,7 +885,9 @@ function AppContent() {
                           <PesoSettingsPage onNavigate={handleNavigate} />
                         ) : (
                           <PesoPortalLoginPage
-                            onSuccess={() => handleNavigate('admin-settings')}
+                            onSuccess={(_needsActivation, loggedInUser) =>
+                              handleNavigate('admin-settings', undefined, loggedInUser, true)
+                            }
                             onGoPublic={() => handleNavigate('landing')}
                           />
                         )
@@ -893,7 +898,9 @@ function AppContent() {
                           <AdminDashboard onNavigate={handleNavigate} />
                         ) : (
                           <PesoPortalLoginPage
-                            onSuccess={() => handleNavigate('admin-dashboard')}
+                            onSuccess={(_needsActivation, loggedInUser) =>
+                              handleNavigate('admin-dashboard', undefined, loggedInUser, true)
+                            }
                             onGoPublic={() => handleNavigate('landing')}
                           />
                         )
