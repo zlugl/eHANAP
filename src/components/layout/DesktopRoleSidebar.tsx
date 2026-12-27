@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   Search,
@@ -18,12 +18,10 @@ import {
   LogOut,
   GitBranch,
   MapPin,
-  Settings,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { NotificationDrawer } from '../NotificationDrawer';
 import { getFilteredUserNotifications } from '../../utils/notificationUtils';
-import { supabase } from '../../lib/supabase';
 import ehanapLogo from '../../assets/ehanap-logo.png';
 
 export interface DesktopRoleSidebarProps {
@@ -59,30 +57,6 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [sidebarLogoError, setSidebarLogoError] = useState(false);
-  const [pesoAppRole, setPesoAppRole] = useState<string>('peso_head');
-  const [pesoAssignedModules, setPesoAssignedModules] = useState<string[] | null>(null);
-
-  useEffect(() => {
-    if (currentUser?.role !== 'admin') return;
-    let active = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        const meta = data?.session?.user?.app_metadata || {};
-        const role = String(meta.role || '').trim().toLowerCase();
-        if (role) setPesoAppRole(role);
-        if (role === 'peso_staff' && Array.isArray(meta.assigned_modules)) {
-          setPesoAssignedModules(meta.assigned_modules as string[]);
-        } else {
-          setPesoAssignedModules(null);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [currentUser?.id, currentUser?.role]);
   const employerThumbUrl =
     currentUser?.role === 'employer'
       ? currentEmployerProfile?.logoUrl || currentUser?.avatar || (currentUser as any)?.avatarUrl || ''
@@ -216,25 +190,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
             label: 'Audit Logs',
             icon: <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
-          {
-            id: 'admin-manage-staff',
-            label: 'Manage PESO Staff',
-            icon: <User className="w-4 h-4 shrink-0" aria-hidden="true" />,
-          },
-        ].filter((item) => {
-          if (pesoAppRole !== 'peso_staff' || !pesoAssignedModules) return true;
-          const moduleMap: Record<string, string> = {
-            'admin-dashboard': 'overview',
-            'admin-verifications': 'verify_employers',
-            'admin-users': 'walk_ins',
-            'admin-jobs': 'all_vacancies',
-            'admin-job-matching': 'job_matching',
-            'admin-lra': 'lra_events',
-            'admin-reports': 'reports',
-          };
-          const modKey = moduleMap[item.id];
-          return Boolean(modKey && pesoAssignedModules.includes(modKey));
-        });
+        ];
 
   const displayName =
     currentUser.role === 'employer'
@@ -349,24 +305,8 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
         })}
       </nav>
 
-      {/* Bottom Utilities: Profile & Settings (PESO), Notifications & User */}
+      {/* Bottom Utilities: Notifications, Theme Toggle & User */}
       <div className="p-3 border-t border-[var(--color-rule)] space-y-2">
-        {currentUser.role === 'admin' && (
-          <button
-            type="button"
-            onClick={() => onNavigate('admin-settings')}
-            aria-current={currentView === 'admin-settings' ? 'page' : undefined}
-            className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs transition-colors cursor-pointer text-left ${
-              currentView === 'admin-settings'
-                ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
-                : 'border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] font-medium'
-            }`}
-          >
-            <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Profile &amp; Settings</span>
-          </button>
-        )}
-
         <div className="flex items-center gap-1.5 relative">
           <button
             type="button"
@@ -400,36 +340,22 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
         </div>
 
         <div className="p-2.5 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule)] flex items-center justify-between gap-2">
-          {currentUser.role === 'admin' ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin-settings')}
-              title="Open Profile & Settings"
-              className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-lg hover:opacity-85 transition-opacity cursor-pointer"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
-                <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>
-              </div>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2.5 min-w-0">
-              {employerThumbUrl && !sidebarLogoError && (
-                <img
-                  src={employerThumbUrl}
-                  alt={`${displayName} logo`}
-                  className="w-9 h-9 rounded-lg object-cover border border-[var(--color-rule)] shrink-0"
-                  onError={() => setSidebarLogoError(true)}
-                  loading="lazy"
-                  decoding="async"
-                />
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
-                <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>
-              </div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {employerThumbUrl && !sidebarLogoError && (
+              <img
+                src={employerThumbUrl}
+                alt={`${displayName} logo`}
+                className="w-9 h-9 rounded-lg object-cover border border-[var(--color-rule)] shrink-0"
+                onError={() => setSidebarLogoError(true)}
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
+              <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>
             </div>
-          )}
+          </div>
           <button
             type="button"
             onClick={handleLogout}
