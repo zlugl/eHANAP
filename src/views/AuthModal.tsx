@@ -877,12 +877,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 bg-[var(--color-paper-warm)] p-1 rounded-xl border border-[var(--color-rule)]">
+                <div className="grid grid-cols-2 gap-1.5 bg-[var(--color-paper-warm)] p-1 rounded-xl border border-[var(--color-rule)]">
                   <button
                     type="button"
                     onClick={() => handleSelectRole('job_seeker')}
                     className={`min-h-[44px] py-2 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center ${
-                      role === 'job_seeker'
+                      role !== 'employer'
                         ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
                         : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]'
                     }`}
@@ -902,19 +902,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   >
                     <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="text-xs font-bold leading-tight">Employer</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectRole('admin')}
-                    className={`min-h-[44px] py-2 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center justify-center gap-0.5 cursor-pointer text-center ${
-                      role === 'admin'
-                        ? 'bg-[var(--color-primary)] text-[#FFFFFF] font-bold shadow-xs'
-                        : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper)]'
-                    }`}
-                  >
-                    <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="text-xs font-bold leading-tight">PESO Admin</span>
                   </button>
                 </div>
 
