@@ -753,6 +753,14 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
           }
           onClose={() => setIsDeleteModalOpen(false)}
           onDeleted={() => {
+            try {
+              localStorage.removeItem('ehanap_employers');
+              localStorage.removeItem('ehanap_jobs');
+              localStorage.removeItem('ehanap_applications');
+              localStorage.removeItem('ehanap_audit_logs');
+            } catch {
+              // ignore storage errors
+            }
             showToast({
               type: 'status',
               title: 'Employer Permanently Deleted',
