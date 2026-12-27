@@ -1,7 +1,7 @@
 import type express from 'express';
-import { extractTextFromPayload } from '../services/documentParser';
-import { parseResumeWithAi, analyzeResumeAtsWithAi } from '../services/aiResumeService';
-import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore';
+import { extractTextFromPayload } from '../services/documentParser.js';
+import { parseResumeWithAi, analyzeResumeAtsWithAi } from '../services/aiResumeService.js';
+import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore.js';
 
 const MAX_REMOTE_RESUME_BYTES = 10 * 1024 * 1024;
 const REMOTE_FETCH_TIMEOUT_MS = 10_000;

@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore';
-import { evaluateResumeForAts } from '../../src/utils/atsEngine';
+import { extractResumeInfoFromText } from '../../src/utils/resumeExtractorCore.js';
+import { evaluateResumeForAts } from '../../src/utils/atsEngine.js';
 import type { AtsScanResult, JobPost } from '../../src/types';
 import type { ResumeParsePayload, ExtractedResumeData, ResumeApiResponse, CircuitBreakerStatus } from '../types';
 

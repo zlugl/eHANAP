@@ -1,6 +1,6 @@
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck } from './controllers/resumeController';
+import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck } from './controllers/resumeController.js';
 import {
   handleGetCurrentPesoStaff,
   handleListPesoStaff,
@@ -9,7 +9,7 @@ import {
   handleActivatePesoStaff,
   handleUpdatePesoPreferences,
   handleChangePesoPassword,
-} from './controllers/pesoStaffController';
+} from './controllers/pesoStaffController.js';
 
 export interface AppOptions {
   jsonLimit?: string;
