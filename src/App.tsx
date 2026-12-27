@@ -602,7 +602,7 @@ function AppContent() {
   const isAdminView = currentView.startsWith('admin-');
 
   const isUnauthorized =
-    (!currentUser && (isSeekerView || isEmployerView || isAdminView)) ||
+    (!currentUser && (isSeekerView || isEmployerView || (isAdminView && currentView !== 'admin-settings'))) ||
     (currentUser && isSeekerView && currentUser.role !== 'job_seeker') ||
     (currentUser && isEmployerView && currentUser.role !== 'employer') ||
     (currentUser && isAdminView && currentUser.role !== 'admin');
@@ -616,7 +616,8 @@ function AppContent() {
     currentUser?.role === 'employer' &&
     !isEmployerProfileComplete(currentUser, currentEmployerProfile);
   const isStandalonePesoAuth =
-    (currentView === 'peso-portal-login' && currentUser?.role !== 'admin') ||
+    ((currentView === 'peso-portal-login' || currentView === 'admin-settings') &&
+      currentUser?.role !== 'admin') ||
     currentView === 'peso-portal-set-password';
   const showDesktopSidebar =
     isDesktop &&
@@ -877,7 +878,14 @@ function AppContent() {
                       )}
 
                       {currentView === 'admin-settings' && (
-                        <PesoSettingsPage onNavigate={handleNavigate} />
+                        currentUser?.role === 'admin' ? (
+                          <PesoSettingsPage onNavigate={handleNavigate} />
+                        ) : (
+                          <PesoPortalLoginPage
+                            onSuccess={() => handleNavigate('admin-settings')}
+                            onGoPublic={() => handleNavigate('landing')}
+                          />
+                        )
                       )}
 
                       {currentView === 'peso-portal-login' && (
