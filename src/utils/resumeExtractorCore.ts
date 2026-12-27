@@ -64,7 +64,7 @@ export const SOFT_SKILLS_LIST = [
 ];
 
 // Import centralized municipal and geographic constants (ARCH-06)
-import { ROXAS_BARANGAYS, MINDORO_MUNICIPALITIES } from '../constants';
+import { ROXAS_BARANGAYS, MINDORO_MUNICIPALITIES } from '../constants/index.js';
 export { ROXAS_BARANGAYS };
 
 // 6 Skill Categories patterns

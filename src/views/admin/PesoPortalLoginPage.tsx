@@ -52,39 +52,25 @@ export const PesoPortalLoginPage: React.FC<PesoPortalLoginPageProps> = ({
       }
 
       const accessToken = authData.session?.access_token || '';
-      let meJson: any = null;
-      let meOk = false;
-      try {
-        const meRes = await fetch(resolveApiUrl('/api/peso/staff/me'), {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        meJson = meRes.headers.get('content-type')?.includes('application/json')
-          ? await meRes.json()
-          : null;
-        meOk = meRes.ok && Boolean(meJson?.success);
-        // If backend explicitly rejected with 401/403, deny access
-        if (meRes.status === 401 || meRes.status === 403) {
-          await supabase.auth.signOut();
+      const meRes = await fetch(resolveApiUrl('/api/peso/staff/me'), {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const meJson = meRes.headers.get('content-type')?.includes('application/json')
+        ? await meRes.json()
+        : null;
+
+      if (!meRes.ok || !meJson?.success) {
+        await supabase.auth.signOut();
+        if (meRes.status === 503 || meRes.status >= 500) {
+          setErrorMessage(
+            meJson?.error || 'Server auth configuration unavailable. Please try again shortly.'
+          );
+        } else {
           setErrorMessage(
             meJson?.error || 'This account is not authorized for the Municipal PESO Portal.'
           );
-          return;
         }
-      } catch {
-        // Network/503 fallback handled below using verified Supabase app_metadata
-      }
-
-      if (!meOk) {
-        // Fallback when backend service-role key is not yet configured on Vercel:
-        // rely strictly on server-signed Supabase app_metadata (never user_metadata)
-        meJson = {
-          success: true,
-          role: appRole === 'peso_staff' ? 'peso_staff' : 'peso_head',
-          full_name:
-            String(authData.user.user_metadata?.full_name || authData.user.user_metadata?.name || '').trim() ||
-            cleanEmail,
-          must_change_password: Boolean(authData.user.app_metadata?.must_change_password),
-        };
+        return;
       }
 
       const res = await login(cleanEmail, password, 'admin');
