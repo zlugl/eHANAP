@@ -1,31 +1,42 @@
 import mammoth from 'mammoth';
-import * as pdfParseModule from 'pdf-parse';
 import type { ResumeParsePayload, ParsedDocumentPayload } from '../types';
 
 /**
- * Extracts text from a PDF Buffer using pdf-parse or plaintext ASCII extraction fallback.
+ * Extracts text from a PDF Buffer using lazy-loaded pdf-parse or plaintext ASCII extraction fallback.
  */
 export async function extractTextFromPdfBuffer(buffer: Buffer): Promise<string> {
+  let pdfParseModule: any = null;
   try {
-    const PDFParseClass = (pdfParseModule as any).PDFParse || (pdfParseModule as any).default?.PDFParse;
-    if (PDFParseClass) {
-      const parser = new PDFParseClass({ data: new Uint8Array(buffer) });
-      const res = await parser.getText();
-      if (typeof res === 'string' && res.trim()) return res.trim();
-      if (res && typeof res.text === 'string' && res.text.trim()) return res.text.trim();
+    if (typeof (globalThis as any).DOMMatrix === 'undefined') {
+      (globalThis as any).DOMMatrix = class DOMMatrix {};
     }
+    pdfParseModule = await import('pdf-parse');
   } catch {
-    // Continue to next extraction method
+    pdfParseModule = null;
   }
 
-  try {
-    const defaultFn = (pdfParseModule as any).default || pdfParseModule;
-    if (typeof defaultFn === 'function') {
-      const parsed = await defaultFn(buffer);
-      if (parsed?.text && parsed.text.trim()) return parsed.text.trim();
+  if (pdfParseModule) {
+    try {
+      const PDFParseClass = pdfParseModule.PDFParse || pdfParseModule.default?.PDFParse;
+      if (PDFParseClass) {
+        const parser = new PDFParseClass({ data: new Uint8Array(buffer) });
+        const res = await parser.getText();
+        if (typeof res === 'string' && res.trim()) return res.trim();
+        if (res && typeof res.text === 'string' && res.text.trim()) return res.text.trim();
+      }
+    } catch {
+      // Continue to next extraction method
     }
-  } catch {
-    // Continue to fallback
+
+    try {
+      const defaultFn = pdfParseModule.default || pdfParseModule;
+      if (typeof defaultFn === 'function') {
+        const parsed = await defaultFn(buffer);
+        if (parsed?.text && parsed.text.trim()) return parsed.text.trim();
+      }
+    } catch {
+      // Continue to fallback
+    }
   }
 
   // Fallback: extract plain text strings from the buffer
