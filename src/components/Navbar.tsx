@@ -193,15 +193,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="hidden min-[380px]:inline-flex text-[10px] sm:text-[11px] font-medium bg-[var(--color-paper-3)] text-[var(--color-ink)] px-1.5 sm:px-2 py-0.5 rounded-full border border-[var(--color-rule)] whitespace-nowrap">
                     PESO Roxas
                   </span>
-                  {isSupabaseConnected && (
-                    <span
-                      className="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-[var(--color-green)] bg-[var(--color-green-soft)] px-2 py-0.5 rounded-full border border-[var(--color-green)] whitespace-nowrap"
-                      title="Real-time Supabase PostgreSQL database active"
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isSyncing ? 'bg-[var(--color-accent)] motion-safe:animate-spin' : 'bg-[var(--color-green)] motion-safe:animate-pulse'}`}></span>
-                      <span>Supabase</span>
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-[var(--color-muted)] font-normal min-w-0">
                   <MapPin className="w-3 h-3 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
