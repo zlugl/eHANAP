@@ -358,14 +358,12 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
               onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-profile')
             }
             aria-current={
-              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
-              (currentUser.role === 'employer' && currentView === 'employer-profile')
+              currentUser.role === 'admin' && currentView === 'admin-settings'
                 ? 'page'
                 : undefined
             }
             className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs transition-colors cursor-pointer text-left ${
-              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
-              (currentUser.role === 'employer' && currentView === 'employer-profile')
+              currentUser.role === 'admin' && currentView === 'admin-settings'
                 ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
                 : 'border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] font-medium'
             }`}

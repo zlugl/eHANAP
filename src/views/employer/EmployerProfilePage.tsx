@@ -6,6 +6,7 @@ import { EmployerProfile, EmployerVerificationDocument } from '../../types';
 import { ProfileHub } from '../../components/profile/ProfileHub';
 import { DetailedProfileView } from '../../components/profile/DetailedProfileView';
 import { SecureDocumentViewer } from '../../components/SecureDocumentViewer';
+import { supabase } from '../../lib/supabase';
 import {
   Building2,
   ShieldCheck,
@@ -19,6 +20,8 @@ import {
   Trash2,
   X,
   Download,
+  Loader2,
+  RotateCcw,
 } from 'lucide-react';
 
 interface EmployerProfilePageProps {
@@ -69,6 +72,11 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
     currentEmployerProfile?.companyDescription || currentEmployerProfile?.description || ''
   );
   const [logoUrl, setLogoUrl] = useState(currentEmployerProfile?.logoUrl || '');
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingLogoPreviewUrl, setPendingLogoPreviewUrl] = useState<string | null>(null);
+  const [pendingRemoveLogo, setPendingRemoveLogo] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
 
   const docInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -134,26 +142,64 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
 
   const handleLogoFile = (file: File) => {
     if (!isOwner) return;
-    if (file.size > 5 * 1024 * 1024) {
-      showToast({
-        type: 'alert',
-        title: 'Image File Too Large',
-        message: 'Please choose an image file under 5MB.',
-      });
+    setSaveError(null);
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (!allowedTypes.includes(file.type.toLowerCase())) {
+      const msg = 'Please upload a PNG, JPG, or WEBP image file.';
+      setSaveError(msg);
+      showToast({ type: 'alert', title: 'Unsupported Image Format', message: msg });
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      setLogoUrl(dataUrl);
-      updateEmployerProfile({ logoUrl: dataUrl });
-      showToast({
-        type: 'success',
-        title: 'Company Logo Updated',
-        message: 'Your company logo has been saved.',
-      });
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      const msg = 'Please choose an image file under 5MB.';
+      setSaveError(msg);
+      showToast({ type: 'alert', title: 'Image File Too Large', message: msg });
+      return;
+    }
+    if (pendingLogoPreviewUrl) {
+      URL.revokeObjectURL(pendingLogoPreviewUrl);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setPendingLogoFile(file);
+    setPendingLogoPreviewUrl(previewUrl);
+    setPendingRemoveLogo(false);
+    setIsSaved(false);
+  };
+
+  const hasUnsavedChanges = Boolean(
+    pendingLogoFile ||
+      pendingRemoveLogo ||
+      companyName !== (currentEmployerProfile.companyName || '') ||
+      representativeName !== (currentEmployerProfile.representativeName || '') ||
+      industry !== (currentEmployerProfile.industry || '') ||
+      municipality !== (currentEmployerProfile.municipality || '') ||
+      address !== (currentEmployerProfile.address || '') ||
+      contactNumber !== (currentEmployerProfile.contactNumber || '') ||
+      website !== (currentEmployerProfile.website || '') ||
+      companyDescription !==
+        (currentEmployerProfile.companyDescription || currentEmployerProfile.description || '')
+  );
+
+  const displayLogoUrl = pendingRemoveLogo ? '' : pendingLogoPreviewUrl || logoUrl;
+
+  const handleDiscardChanges = () => {
+    if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
+    setPendingLogoFile(null);
+    setPendingLogoPreviewUrl(null);
+    setPendingRemoveLogo(false);
+    setCompanyName(currentEmployerProfile.companyName || '');
+    setRepresentativeName(currentEmployerProfile.representativeName || '');
+    setIndustry(currentEmployerProfile.industry || '');
+    setMunicipality(currentEmployerProfile.municipality || '');
+    setAddress(currentEmployerProfile.address || '');
+    setContactNumber(currentEmployerProfile.contactNumber || '');
+    setWebsite(currentEmployerProfile.website || '');
+    setCompanyDescription(
+      currentEmployerProfile.companyDescription || currentEmployerProfile.description || ''
+    );
+    setLogoUrl(currentEmployerProfile.logoUrl || '');
+    setSaveError(null);
+    setIsEditingInfo(false);
   };
 
   const handleRealDocumentUpload = (
@@ -297,20 +343,90 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
     };
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isOwner) return;
-    const payload = buildProfilePayload();
-    updateEmployerProfile(payload);
+  const handleSaveChanges = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!isOwner || isSaving) return;
+    setSaveError(null);
+    setIsSaving(true);
 
-    setIsSaved(true);
-    setIsEditingInfo(false);
-    showToast({
-      title: 'Company Profile Saved',
-      message: 'Your employer profile details have been updated.',
-      type: 'status',
-    });
-    setTimeout(() => setIsSaved(false), 3000);
+    try {
+      let finalLogoUrl = pendingRemoveLogo ? '' : logoUrl;
+
+      if (pendingLogoFile) {
+        const { data: authData } = await supabase.auth.getUser();
+        const uid = authData?.user?.id || currentUser?.id || currentEmployerProfile.userId;
+        if (!uid) {
+          throw new Error('Unable to verify your authenticated session. Please sign in again.');
+        }
+        const ext = (pendingLogoFile.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+        const objectPath = `${uid}/logo-${Date.now()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('employer-logos')
+          .upload(objectPath, pendingLogoFile, {
+            cacheControl: '3600',
+            upsert: true,
+            contentType: pendingLogoFile.type || 'image/png',
+          });
+        if (uploadErr) {
+          throw new Error(`Logo upload failed: ${uploadErr.message}`);
+        }
+        const { data: pubData } = supabase.storage.from('employer-logos').getPublicUrl(objectPath);
+        if (!pubData?.publicUrl) {
+          throw new Error('Failed to generate public logo URL.');
+        }
+        finalLogoUrl = pubData.publicUrl;
+      }
+
+      // Persist directly to public.employer_profiles (editable fields only)
+      const { error: dbErr } = await supabase
+        .from('employer_profiles')
+        .update({
+          company_name: companyName.trim().toUpperCase(),
+          representative_name: representativeName.trim().toUpperCase(),
+          industry,
+          municipality,
+          address: address.trim().toUpperCase(),
+          contact_number: contactNumber.trim(),
+          website: website.trim(),
+          company_description: companyDescription.trim().toUpperCase(),
+          description: companyDescription.trim().toUpperCase(),
+          logo_url: finalLogoUrl || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', currentEmployerProfile.id);
+
+      if (dbErr) {
+        throw new Error(`Database save failed: ${dbErr.message}`);
+      }
+
+      const payload = { ...buildProfilePayload(), logoUrl: finalLogoUrl };
+      updateEmployerProfile(payload);
+
+      if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
+      setLogoUrl(finalLogoUrl);
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      setPendingRemoveLogo(false);
+      setIsSaved(true);
+      setIsEditingInfo(false);
+
+      showToast({
+        title: 'Changes saved and synced.',
+        message: 'Your company profile and logo are now live across eHANAP.',
+        type: 'status',
+      });
+      setTimeout(() => setIsSaved(false), 3500);
+    } catch (err: any) {
+      const msg = err?.message || 'Unable to save changes. Please try again.';
+      setSaveError(msg);
+      showToast({ type: 'alert', title: 'Save Failed', message: msg });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    void handleSaveChanges(e);
   };
 
   const handleSubmitForPesoVerification = () => {
@@ -422,7 +538,7 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
             email,
             website,
             companyDescription,
-            logoUrl,
+            logoUrl: displayLogoUrl,
           }}
           isOwner={isOwner}
           onBack={() => {
@@ -434,13 +550,78 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
           onUploadPhotoFile={handleLogoFile}
           onRemovePhoto={() => {
             if (!isOwner) return;
-            setLogoUrl('');
-            updateEmployerProfile({ logoUrl: '' });
+            if (pendingLogoPreviewUrl) URL.revokeObjectURL(pendingLogoPreviewUrl);
+            setPendingLogoFile(null);
+            setPendingLogoPreviewUrl(null);
+            setPendingRemoveLogo(true);
+            setIsSaved(false);
           }}
           employerJobs={myJobs}
           onSelectJob={(jobId) => onNavigate?.('job-detail', { jobId })}
           extraOwnerSections={
             <div className="space-y-5">
+              {/* Always-Visible Save Changes Bar (Logo + Company Info) */}
+              <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {hasUnsavedChanges ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1D4ED8] border border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30">
+                      Unsaved changes
+                    </span>
+                  ) : isSaved ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      All changes saved
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[var(--color-muted)]">
+                      Upload a logo or edit company info, then click Save Changes to publish.
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {hasUnsavedChanges && (
+                    <button
+                      type="button"
+                      onClick={handleDiscardChanges}
+                      disabled={isSaving}
+                      className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-xs font-semibold text-[var(--color-ink)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Discard</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveChanges()}
+                    disabled={!hasUnsavedChanges || isSaving}
+                    className={`min-h-[44px] px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
+                      hasUnsavedChanges && !isSaving
+                        ? 'bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] shadow-sm cursor-pointer'
+                        : 'bg-[var(--color-paper-3)] text-[var(--color-muted)] border border-[var(--color-rule)] cursor-not-allowed opacity-70'
+                    }`}
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4" aria-hidden="true" />
+                        <span>Save Changes</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {saveError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{saveError}</span>
+                </div>
+              )}
               {/* Inline Edit Company Info Card (toggled via "Edit Info" pill button) */}
               {isEditingInfo && (
                 <form
