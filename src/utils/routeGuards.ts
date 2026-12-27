@@ -180,6 +180,14 @@ export function isEmployerProfileComplete(
   if (user?.isProfileCompleted === true) return true;
   if (profile?.isProfileCompleted === true) return true;
 
+  // Any employer already officially PESO Verified skips the 4-step setup wizard
+  // even when 0 compliance documents are attached on file.
+  if (profile) {
+    if (profile.status === 'verified') return true;
+    const verification = evaluateEmployerVerification(profile);
+    if (verification.effectiveStatus === 'verified') return true;
+  }
+
   const userEmail = (user?.email || '').toLowerCase().trim();
   const profileEmail = (profile?.email || '').toLowerCase().trim();
 

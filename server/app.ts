@@ -9,6 +9,7 @@ import {
   handleActivatePesoStaff,
   handleUpdatePesoPreferences,
   handleChangePesoPassword,
+  handleDeleteEmployerByHeadAdmin,
 } from './controllers/pesoStaffController.js';
 
 export interface AppOptions {
@@ -259,6 +260,7 @@ export function createApp(options?: AppOptions): express.Express {
   app.get('/api/peso/staff', handleListPesoStaff);
   app.post('/api/peso/staff', rateLimitMiddleware, handleCreatePesoStaff);
   app.patch('/api/peso/staff/:userId', rateLimitMiddleware, handleUpdatePesoStaff);
+  app.post('/api/admin/employers/:employerId/delete', rateLimitMiddleware, handleDeleteEmployerByHeadAdmin);
 
   // JSON catch-all for any unknown /api/* path (prevents HTML 404 fallback)
   app.all('/api/*', (_req, res) => {

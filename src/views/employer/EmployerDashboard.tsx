@@ -14,6 +14,7 @@ import {
   ShieldAlert, 
   ShieldCheck, 
   Plus, 
+  PlusCircle, 
   Calendar, 
   ChevronRight, 
   Sparkles, 
@@ -240,56 +241,34 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
         </div>
       )}
 
-      {/* Hero Banner: "Find Qualified Candidates for Your Job Vacancies" */}
-      <div className="bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-6 sm:p-8 rounded-3xl border border-[#2563EB]/30 shadow-md flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
-        {/* Subtle Organic Topographical Wave Curves (matching Job Offer Details) */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none opacity-20"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 500 240"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d="M-20,40 Q150,-10 280,60 T520,30" fill="none" stroke="#ffffff" strokeWidth="1.6" />
-          <path d="M-20,80 Q140,20 290,100 T520,60" fill="none" stroke="#ffffff" strokeWidth="1.6" />
-          <path d="M-20,120 Q160,50 310,140 T520,90" fill="none" stroke="#ffffff" strokeWidth="1.6" />
-          <path d="M-20,160 Q180,80 330,180 T520,130" fill="none" stroke="#ffffff" strokeWidth="1.6" />
-          <path d="M-20,200 Q200,120 350,220 T520,170" fill="none" stroke="#ffffff" strokeWidth="1.6" />
-        </svg>
-
-        <div className="flex items-center gap-4 relative z-10 min-w-0">
+      {/* Clean Admin-Style Top Page Header Row (No Hero Banner) */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1">
+        <div className="flex items-center gap-3.5 min-w-0">
           {employerLogoUrl && !logoLoadError ? (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shrink-0 border-2 border-white/30 bg-white/10 shadow-sm">
+            <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[var(--color-rule)] bg-[var(--color-paper-2)] shadow-2xs">
               <img
                 src={employerLogoUrl}
-                alt={`${currentEmployerProfile.companyName} profile picture`}
+                alt={`${currentEmployerProfile.companyName} logo`}
                 className="w-full h-full object-cover"
                 onError={() => setLogoLoadError(true)}
                 loading="lazy"
                 decoding="async"
               />
             </div>
-          ) : (
-            <div
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/15 border border-white/30 shrink-0"
-              aria-hidden="true"
-            />
-          )}
+          ) : null}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold bg-white/15 text-[#FFFFFF] border border-white/25 backdrop-blur-sm px-2.5 py-0.5 rounded-full">
-                Employer Recruitment Center
-              </span>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+                Dashboard
+              </h1>
               {currentEmployerProfile.status === 'verified' && (
-                <span className="text-xs font-semibold bg-emerald-500/25 text-emerald-50 border border-emerald-300/40 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-200" aria-hidden="true" /> Verified
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  PESO-Verified
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-[#FFFFFF] mt-1.5 leading-tight">
-              Find Qualified Candidates for Your Job Vacancies
-            </h1>
-            <p className="text-xs text-[#DBEAFE] mt-1">
+            <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5 truncate">
               {[
                 currentEmployerProfile.companyName,
                 currentEmployerProfile.industry,
@@ -300,7 +279,26 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
             </p>
           </div>
         </div>
-      </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('employer-jobs', { openCreateModal: true })}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
+          >
+            <PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>+ Post Vacancy</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('employer-profile')}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--color-paper-2)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] border border-[var(--color-rule)] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
+          >
+            <span>Company Profile</span>
+          </button>
+        </div>
+      </header>
 
 
       {/* Compact Dashboard Metric Cards (Prompt Mandated: Active Vacancies, Total Applicants, Highly Qualified Candidates) */}

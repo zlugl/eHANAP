@@ -17,6 +17,8 @@ import {
   normalizeDateInputToIso,
 } from '../../utils/verificationExpiry';
 import { fetchEmployerVerificationLogs } from '../../services/employerVerificationLogService';
+import { supabase } from '../../lib/supabase';
+import { DeleteEmployerModal } from '../../components/admin/DeleteEmployerModal';
 import {
   Building2,
   ShieldCheck,
@@ -33,6 +35,7 @@ import {
   Lock,
   History,
   Calendar,
+  Trash2,
 } from 'lucide-react';
 
 interface AdminVerificationsPageProps {
@@ -58,8 +61,25 @@ function toDateInputValue(iso?: string | null): string {
 export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
   initialEmployerId,
 }) => {
-  const { employers, verifyEmployer, showToast } = useApp();
+  const { employers, jobPosts, applications, verifyEmployer, showToast } = useApp();
   const { isMobile } = useViewportMode();
+  const [isHeadAdmin, setIsHeadAdmin] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        const appRole = String(data?.session?.user?.app_metadata?.role || '').trim().toLowerCase();
+        setIsHeadAdmin(appRole === 'peso_head');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [selectedEmployerId, setSelectedEmployerId] = useState<string | null>(
@@ -614,6 +634,28 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                     <span>Reject</span>
                   </button>
                 </div>
+
+                {/* Head Admin–Only Danger Zone: Permanent Employer Deletion */}
+                {isHeadAdmin && (
+                  <div className="pt-4 mt-4 border-t border-[var(--color-rule)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                        Head Admin Danger Action
+                      </p>
+                      <p className="text-[11px] text-[var(--color-muted)]">
+                        Permanently remove unauthorized or non-responding employer accounts and their postings.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteModalOpen(true)}
+                      className="min-h-[44px] px-4 py-2 rounded-xl border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      <span>Delete Employer</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Collapsible Verification & Renewal Audit Log */}
@@ -689,6 +731,35 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
           mimeType={previewDoc.mimeType}
           documentTitle={previewDoc.requirementTitle || previewDoc.fileName}
           onClose={() => setPreviewDoc(null)}
+        />
+      )}
+      {isHeadAdmin && selectedEmployer && (
+        <DeleteEmployerModal
+          isOpen={isDeleteModalOpen}
+          employer={selectedEmployer}
+          vacanciesCount={
+            (jobPosts || []).filter(
+              (j) => j.employerId === selectedEmployer.id || j.employerId === selectedEmployer.userId
+            ).length
+          }
+          applicationsCount={
+            (applications || []).filter((a) => {
+              const job = (jobPosts || []).find((j) => j.id === a.jobId);
+              return (
+                job &&
+                (job.employerId === selectedEmployer.id || job.employerId === selectedEmployer.userId)
+              );
+            }).length
+          }
+          onClose={() => setIsDeleteModalOpen(false)}
+          onDeleted={() => {
+            showToast({
+              type: 'status',
+              title: 'Employer Permanently Deleted',
+              message: `${selectedEmployer.companyName} has been removed and logged in Audit Logs.`,
+            });
+            window.location.reload();
+          }}
         />
       )}
     </div>

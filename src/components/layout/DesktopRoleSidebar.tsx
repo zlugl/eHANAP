@@ -104,7 +104,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
     currentUser.role === 'admin'
       ? 'LGU / PESO Admin'
       : currentUser.role === 'employer'
-      ? 'Employer Portal'
+      ? 'Employer Workspace'
       : 'Job Seeker Portal';
 
   const navItems: SidebarNavItem[] =
@@ -151,7 +151,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
           },
           {
             id: 'employer-jobs',
-            label: 'Postings',
+            label: 'My Vacancies',
             icon: <Briefcase className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
           {
@@ -171,7 +171,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
           },
           {
             id: 'employer-profile',
-            label: 'Company Profile',
+            label: 'Company & Permits',
             icon: <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
         ]
@@ -281,7 +281,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
                 eHANAP
               </span>
               <span className="text-[10px] font-semibold bg-[var(--color-paper-3)] text-[var(--color-ink)] px-1.5 py-0.5 rounded-full border border-[var(--color-rule)]">
-                PESO
+                {currentUser.role === 'employer' ? 'EMPLOYER' : 'PESO'}
               </span>
             </div>
             <p className="text-[11px] text-[var(--color-muted)] flex items-center gap-1 truncate">
@@ -328,7 +328,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
 
           return (
             <React.Fragment key={item.id}>
-              {item.id === 'admin-audit-logs' && (
+              {(item.id === 'admin-audit-logs' || item.id === 'employer-profile') && (
                 <div className="my-2 border-t border-[var(--color-rule)]" role="separator" />
               )}
               <button
@@ -349,15 +349,23 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
         })}
       </nav>
 
-      {/* Bottom Utilities: Profile & Settings (PESO), Notifications & User */}
+      {/* Bottom Utilities: Profile & Settings (PESO & Employer), Notifications & User */}
       <div className="p-3 border-t border-[var(--color-rule)] space-y-2">
-        {currentUser.role === 'admin' && (
+        {(currentUser.role === 'admin' || currentUser.role === 'employer') && (
           <button
             type="button"
-            onClick={() => onNavigate('admin-settings')}
-            aria-current={currentView === 'admin-settings' ? 'page' : undefined}
+            onClick={() =>
+              onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-profile')
+            }
+            aria-current={
+              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
+              (currentUser.role === 'employer' && currentView === 'employer-profile')
+                ? 'page'
+                : undefined
+            }
             className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs transition-colors cursor-pointer text-left ${
-              currentView === 'admin-settings'
+              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
+              (currentUser.role === 'employer' && currentView === 'employer-profile')
                 ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
                 : 'border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] font-medium'
             }`}
@@ -400,13 +408,25 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
         </div>
 
         <div className="p-2.5 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule)] flex items-center justify-between gap-2">
-          {currentUser.role === 'admin' ? (
+          {currentUser.role === 'admin' || currentUser.role === 'employer' ? (
             <button
               type="button"
-              onClick={() => onNavigate('admin-settings')}
+              onClick={() =>
+                onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-profile')
+              }
               title="Open Profile & Settings"
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-lg hover:opacity-85 transition-opacity cursor-pointer"
             >
+              {employerThumbUrl && !sidebarLogoError && (
+                <img
+                  src={employerThumbUrl}
+                  alt={`${displayName} logo`}
+                  className="w-9 h-9 rounded-lg object-cover border border-[var(--color-rule)] shrink-0"
+                  onError={() => setSidebarLogoError(true)}
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
                 <p className="text-[11px] text-[var(--color-muted)] truncate">{currentUser.email}</p>

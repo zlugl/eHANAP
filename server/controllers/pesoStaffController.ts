@@ -891,3 +891,166 @@ export async function handleChangePesoPassword(req: Request, res: Response) {
     return res.status(500).json({ success: false, error: err?.message || 'Unexpected password update error.' });
   }
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function handleDeleteEmployerByHeadAdmin(req: Request, res: Response) {
+  try {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return res.status(503).json({ success: false, error: 'Server Supabase credentials not configured.' });
+    }
+
+    // Strict Head Admin RBAC check (blocks regular peso_staff, employers, seekers, guests)
+    const caller = await resolveCaller(req, admin, { requireHead: true });
+    if (caller.ok === false) {
+      return res.status(caller.status).json({ success: false, error: caller.error, code: caller.code });
+    }
+
+    const employerId = String(req.params?.employerId || '').trim();
+    const reason = String(req.body?.reason || '').trim();
+    const notes = String(req.body?.notes || '').trim();
+    const confirmation = String(req.body?.confirmation || '').trim();
+
+    if (!employerId) {
+      return res.status(400).json({ success: false, error: 'Missing employer ID.' });
+    }
+    if (!reason) {
+      return res.status(400).json({ success: false, error: 'Please select a deletion reason.' });
+    }
+    if (reason === 'Other' && notes.length < 3) {
+      return res.status(400).json({ success: false, error: 'Please provide details when selecting "Other".' });
+    }
+
+    // Fetch target employer profile
+    const { data: employer, error: empErr } = await admin
+      .from('employer_profiles')
+      .select('id, user_id, company_name, email, status, documents')
+      .or(`id.eq.${employerId},user_id.eq.${employerId}`)
+      .maybeSingle();
+
+    if (empErr || !employer) {
+      return res.status(404).json({ success: false, error: 'Employer account not found.' });
+    }
+
+    const expectedCompany = String(employer.company_name || '').trim();
+    const isConfirmed =
+      confirmation.toUpperCase() === 'DELETE' ||
+      (expectedCompany.length > 0 && confirmation.toLowerCase() === expectedCompany.toLowerCase());
+    if (!isConfirmed) {
+      return res.status(400).json({
+        success: false,
+        error: `Confirmation failed. Type "${expectedCompany}" or "DELETE" to confirm.`,
+      });
+    }
+
+    const targetUserId = String(employer.user_id || '').trim();
+
+    // Safety guard: never allow deleting a PESO admin/staff or job_seeker account
+    if (targetUserId) {
+      const { data: staffCheck } = await admin
+        .from('peso_staff_profiles')
+        .select('user_id')
+        .eq('user_id', targetUserId)
+        .maybeSingle();
+      if (staffCheck) {
+        return res.status(403).json({ success: false, error: 'Cannot delete a Municipal PESO personnel account.' });
+      }
+      const { data: userRow } = await admin
+        .from('users')
+        .select('role')
+        .eq('id', targetUserId)
+        .maybeSingle();
+      if (userRow && userRow.role && userRow.role !== 'employer') {
+        return res.status(403).json({
+          success: false,
+          error: `Target account has role "${userRow.role}" and cannot be deleted via employer deletion.`,
+        });
+      }
+    }
+
+    // Gather dependent counts for audit log
+    const { data: empJobs } = await admin
+      .from('job_posts')
+      .select('id')
+      .or(`employer_id.eq.${employer.id},employer_id.eq.${targetUserId}`);
+    const jobIds = (empJobs || []).map((j: any) => j.id).filter(Boolean);
+
+    let appsCount = 0;
+    if (jobIds.length > 0) {
+      const { count } = await admin
+        .from('applications')
+        .select('id', { count: 'exact', head: true })
+        .in('job_id', jobIds);
+      appsCount = count || 0;
+    }
+    const docsCount = Array.isArray(employer.documents) ? employer.documents.length : 0;
+
+    // 1. Write Audit Log FIRST (so deletion is permanently recorded)
+    await appendAuditLog(admin, {
+      actorId: caller.userId,
+      actorName: caller.fullName,
+      actorRole: caller.role,
+      action: 'EMPLOYER_DELETED',
+      targetType: 'employer_profile',
+      targetId: employer.id,
+      details: `Head Admin ${caller.fullName} permanently deleted employer "${expectedCompany || employer.id}". Reason: ${reason}${notes ? ` — ${notes}` : ''}. Removed ${jobIds.length} vacancies, ${appsCount} applications, ${docsCount} documents.`,
+      metadata: {
+        company_name: expectedCompany,
+        reason,
+        notes: notes || null,
+        vacancies_removed: jobIds.length,
+        applications_removed: appsCount,
+        documents_removed: docsCount,
+      },
+    });
+
+    // 2. Clean up Storage files (best-effort across employer folders)
+    const bucketsToClean = ['employer-documents', 'employer-logos', 'documents', 'avatars'];
+    for (const bucket of bucketsToClean) {
+      for (const folder of Array.from(new Set([employer.id, targetUserId].filter(Boolean)))) {
+        try {
+          const { data: files } = await admin.storage.from(bucket).list(folder);
+          if (files && files.length > 0) {
+            const paths = files.map((f) => `${folder}/${f.name}`);
+            await admin.storage.from(bucket).remove(paths);
+          }
+        } catch {
+          // Bucket or folder may not exist
+        }
+      }
+    }
+
+    // 3. Delete dependent DB rows in FK-safe order
+    if (jobIds.length > 0) {
+      await admin.from('interviews').delete().in('job_id', jobIds);
+      await admin.from('applications').delete().in('job_id', jobIds);
+      await admin.from('job_posts').delete().in('id', jobIds);
+    }
+
+    const { error: delEmpErr } = await admin.from('employer_profiles').delete().eq('id', employer.id);
+    if (delEmpErr) {
+      return res.status(500).json({ success: false, error: `Failed to delete employer profile: ${delEmpErr.message}` });
+    }
+
+    if (targetUserId) {
+      await admin.from('users').delete().eq('id', targetUserId);
+      if (UUID_REGEX.test(targetUserId)) {
+        await admin.auth.admin.deleteUser(targetUserId).catch(() => {});
+      }
+    }
+
+    return res.json({
+      success: true,
+      deletedEmployerId: employer.id,
+      deletedUserId: targetUserId || null,
+      counts: {
+        vacancies: jobIds.length,
+        applications: appsCount,
+        documents: docsCount,
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Unexpected error deleting employer.' });
+  }
+}

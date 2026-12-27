@@ -61,7 +61,6 @@ import { motion, AnimatePresence } from 'motion/react';
 // Adaptive Layout Shells & Global Modals
 import { DesktopRoleSidebar } from './components/layout/DesktopRoleSidebar';
 import { SeekerLayout } from './components/layout/SeekerLayout';
-import { EmployerLayout } from './components/layout/EmployerLayout';
 import { MobileTopHeader } from './components/layout/MobileTopHeader';
 import { MobileRoleQuickNav } from './components/navbar/MobileRoleQuickNav';
 import { ViewportModeProvider, useViewportMode } from './hooks/useViewportMode';
@@ -680,15 +679,9 @@ function AppContent() {
     !isSetupWizard &&
     !isStandalonePesoAuth &&
     currentView !== 'landing';
-  const useEmployerShell =
-    Boolean(currentUser) &&
-    currentUser?.role === 'employer' &&
-    !isSetupWizard &&
-    !isStandalonePesoAuth &&
-    currentView !== 'landing';
   const showDesktopSidebar =
     isDesktop &&
-    currentUser?.role === 'admin' &&
+    (currentUser?.role === 'admin' || currentUser?.role === 'employer') &&
     !isSetupWizard &&
     !isStandalonePesoAuth &&
     currentView !== 'landing';
@@ -696,8 +689,8 @@ function AppContent() {
   return (
     <div className="relative min-h-app-shell [overflow-x:clip]">
       <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
-        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens and Seeker/Employer dedicated shells */}
-        {!isStandalonePesoAuth && !useSeekerShell && !useEmployerShell && (
+        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens and Seeker dedicated shell */}
+        {!isStandalonePesoAuth && !useSeekerShell && (
           isMobile ? (
             <MobileTopHeader
               currentView={currentView}
@@ -988,17 +981,6 @@ function AppContent() {
                   </SeekerLayout>
                 );
               }
-              if (useEmployerShell) {
-                return (
-                  <EmployerLayout
-                    currentView={currentView}
-                    onNavigate={handleNavigate}
-                    onOpenPostJobModal={handleOpenPostJobModalGuarded}
-                  >
-                    {mainContent}
-                  </EmployerLayout>
-                );
-              }
               return (
                 <main
                   className={`flex-1 min-w-0 ${
@@ -1121,8 +1103,8 @@ function AppContent() {
           </div>
         </div>
 
-        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens and Seeker/Employer shells) */}
-        {isMobile && !isStandalonePesoAuth && !useSeekerShell && !useEmployerShell && (
+        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens and Seeker shell) */}
+        {isMobile && !isStandalonePesoAuth && !useSeekerShell && (
           <MobileRoleQuickNav
             currentView={currentView}
             currentUser={currentUser}
