@@ -214,8 +214,30 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
       });
     }
 
-    // Calculate match score if job seeker profile exists
-    const scoredJobs = result.map((job, idx) => {
+    // Calculate match score and hydrate employer logo from live employer records
+    const scoredJobs = result.map((rawJob, idx) => {
+      const matchedEmployer = employers.find(
+        (e) =>
+          e.id === rawJob.employerId ||
+          e.userId === rawJob.employerId ||
+          (e.companyName &&
+            rawJob.companyName &&
+            e.companyName.trim().toLowerCase() === rawJob.companyName.trim().toLowerCase())
+      );
+      const resolvedLogo =
+        [
+          matchedEmployer?.logoUrl,
+          (matchedEmployer as any)?.logo_url,
+          (matchedEmployer as any)?.avatar_url,
+          rawJob.companyLogo,
+          (rawJob as any)?.logoUrl,
+          (rawJob as any)?.logo_url,
+        ].find((u) => typeof u === 'string' && u.trim().length > 0 && !u.trim().startsWith('blob:')) ||
+        '';
+      const job = resolvedLogo && resolvedLogo !== rawJob.companyLogo
+        ? { ...rawJob, companyLogo: resolvedLogo }
+        : rawJob;
+
       let matchScore = 0;
       let outcome = 'QUALIFIED';
       let matchResult: any = null;
@@ -447,40 +469,55 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
     <div className="min-h-dvh bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
 
       {/* ======================================================== */}
-      {/* 1. TOP HERO BANNER & SEARCH CAPSULE                      */}
+      {/* 1. TOP BLUE WAVE-LINE HERO BANNER & SEARCH CAPSULE       */}
       {/* ======================================================== */}
-      <section className="bg-slate-900 text-white pt-6 sm:pt-14 pb-8 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
-        <div className="max-w-5xl mx-auto space-y-4 sm:space-y-6">
+      <section className="relative max-w-7xl mx-auto mt-4 sm:mt-6 rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#2563EB] text-[#FFFFFF] pt-6 sm:pt-10 pb-7 sm:pb-10 px-5 sm:px-8 border border-[#2563EB]/30 shadow-md">
+        {/* Subtle Curved Translucent Wave-Line Overlay */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-20"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 500 240"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M-20,40 Q150,-10 280,60 T520,30" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,80 Q140,20 290,100 T520,60" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,120 Q160,50 310,140 T520,90" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,160 Q180,80 330,180 T520,130" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+          <path d="M-20,200 Q200,120 350,220 T520,170" fill="none" stroke="#ffffff" strokeWidth="1.6" />
+        </svg>
+
+        <div className="relative z-10 max-w-5xl mx-auto space-y-4 sm:space-y-6">
           
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5 sm:mb-2">
-                <span className="text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold bg-white/15 text-[#FFFFFF] border border-white/25 backdrop-blur-xs px-2.5 py-0.5 rounded-full">
                   PESO Roxas Verified Vacancies
                 </span>
-                <span className="text-[11px] text-slate-300 font-semibold">Oriental Mindoro</span>
+                <span className="text-[11px] text-[#DBEAFE] font-semibold">Oriental Mindoro</span>
               </div>
-              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[#FFFFFF] tracking-tight">
                 Find Local Opportunities
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1.5 sm:mt-2 max-w-xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#DBEAFE] mt-1.5 sm:mt-2 max-w-xl leading-relaxed">
                 Accredited employment vacancies across the Municipality of Roxas with explainable Decision Tree qualification matching.
               </p>
             </div>
 
             <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
-              <div className="px-3.5 py-2 sm:p-3.5 bg-white/10 rounded-xl sm:rounded-2xl border border-white/10 inline-flex sm:block items-center gap-2.5 text-center">
-                <p className="text-lg sm:text-2xl font-black text-emerald-400 tabular-nums">
+              <div className="px-4 py-2.5 sm:p-4 bg-white/12 backdrop-blur-sm rounded-2xl border border-white/20 inline-flex sm:block items-center gap-2.5 text-center">
+                <p className="text-lg sm:text-2xl font-black text-[#FFFFFF] tabular-nums">
                   {jobPosts.filter(j => isJobVisibleToSeekers(j, employers)).length}
                 </p>
-                <p className="text-[11px] text-slate-300 font-medium">Active Vacancies</p>
+                <p className="text-[11px] text-[#DBEAFE] font-medium">Active Vacancies</p>
               </div>
             </div>
           </div>
 
           {/* Search Bar Capsule Card */}
           <div className="pt-1 sm:pt-2">
-            <div className="bg-white rounded-2xl sm:rounded-full p-2 sm:p-2 shadow-xl shadow-slate-950/20 border border-slate-200/90 flex flex-col sm:flex-row items-stretch sm:items-center divide-y sm:divide-y-0 divide-slate-100 sm:gap-0 transition-all">
+            <div className="bg-white rounded-2xl sm:rounded-full p-2 sm:p-2 shadow-xl shadow-slate-950/15 border border-white/30 flex flex-col sm:flex-row items-stretch sm:items-center divide-y sm:divide-y-0 divide-slate-100 sm:gap-0 transition-all">
               
               {/* Field 1: Keywords */}
               <div className="flex-1 flex items-center gap-3 px-3 sm:px-4 py-2 sm:py-1.5 w-full">
@@ -494,7 +531,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent min-h-[36px]"
+                  className="w-full text-base sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent min-h-[40px]"
                 />
               </div>
 
@@ -561,7 +598,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setCurrentPage(1)}
-                  className="w-full sm:w-auto px-7 py-2.5 min-h-[44px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm rounded-xl sm:rounded-full transition-all shadow-sm active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-600"
+                  className="w-full sm:w-auto px-7 py-2.5 min-h-[44px] bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-bold text-xs sm:text-sm rounded-xl sm:rounded-full transition-all shadow-sm active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0B5FFF]"
                 >
                   <span>Search</span>
                 </button>
@@ -902,8 +939,8 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                                 <span>{job.salaryRange || 'Competitive'}</span>
                               </span>
                               {currentSeekerProfile && (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200/70 inline-flex items-center gap-1 tabular-nums">
-                                  <Sparkles className="w-3 h-3 text-amber-600 shrink-0" aria-hidden="true" />
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30 inline-flex items-center gap-1 tabular-nums">
+                                  <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                                   <span>{matchScore}% Match</span>
                                 </span>
                               )}
@@ -1044,7 +1081,16 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
                             className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 hover:border-[#111111] transition-colors cursor-pointer"
                           >
                             {job.companyLogo ? (
-                              <img src={job.companyLogo} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
+                              <img
+                                src={job.companyLogo}
+                                alt={`${job.companyName} logo`}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                                decoding="async"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
                             ) : null}
                           </button>
 
@@ -1107,8 +1153,8 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 
                               {/* 4. AI Match Score Badge (if seeker) */}
                               {currentSeekerProfile && (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200/60 inline-flex items-center gap-1 tabular-nums">
-                                  <Sparkles className="w-3 h-3 text-amber-600" />
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30 inline-flex items-center gap-1 tabular-nums">
+                                  <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                   <span>{matchScore}% Match</span>
                                 </span>
                               )}
