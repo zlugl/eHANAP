@@ -908,6 +908,7 @@ export async function handleDeleteEmployerByHeadAdmin(req: Request, res: Respons
     }
 
     const employerId = String(req.params?.employerId || '').trim();
+    const fallbackEmail = String(req.body?.email || '').trim().toLowerCase();
     const reason = String(req.body?.reason || '').trim();
     const notes = String(req.body?.notes || '').trim();
     const confirmation = String(req.body?.confirmation || '').trim();
@@ -922,15 +923,45 @@ export async function handleDeleteEmployerByHeadAdmin(req: Request, res: Respons
       return res.status(400).json({ success: false, error: 'Please provide details when selecting "Other".' });
     }
 
-    // Fetch target employer profile
-    const { data: employer, error: empErr } = await admin
+    // Fetch target employer profile by id, user_id, or fallback email
+    let { data: employer } = await admin
       .from('employer_profiles')
       .select('id, user_id, company_name, email, status, documents')
       .or(`id.eq.${employerId},user_id.eq.${employerId}`)
       .maybeSingle();
 
-    if (empErr || !employer) {
-      return res.status(404).json({ success: false, error: 'Employer account not found.' });
+    if (!employer && fallbackEmail) {
+      const byEmail = await admin
+        .from('employer_profiles')
+        .select('id, user_id, company_name, email, status, documents')
+        .ilike('email', fallbackEmail)
+        .maybeSingle();
+      employer = byEmail.data || null;
+    }
+
+    // If employer no longer exists in Supabase (e.g. ghost localStorage cache entry),
+    // clean up any orphaned public.users employer row and return alreadyDeleted: true
+    if (!employer) {
+      if (fallbackEmail) {
+        const { data: orphanUser } = await admin
+          .from('users')
+          .select('id, role')
+          .ilike('email', fallbackEmail)
+          .maybeSingle();
+        if (orphanUser && orphanUser.role === 'employer') {
+          await admin.from('users').delete().eq('id', orphanUser.id);
+          if (UUID_REGEX.test(orphanUser.id)) {
+            await admin.auth.admin.deleteUser(orphanUser.id).catch(() => {});
+          }
+        }
+      }
+      return res.json({
+        success: true,
+        alreadyDeleted: true,
+        deletedEmployerId: employerId,
+        deletedUserId: null,
+        counts: { vacancies: 0, applications: 0, documents: 0 },
+      });
     }
 
     const expectedCompany = String(employer.company_name || '').trim();

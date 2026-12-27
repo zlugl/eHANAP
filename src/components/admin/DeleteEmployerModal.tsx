@@ -68,6 +68,7 @@ export const DeleteEmployerModal: React.FC<DeleteEmployerModalProps> = ({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
+            email: employer.email || '',
             reason,
             notes: notes.trim(),
             confirmation: confirmText.trim(),
