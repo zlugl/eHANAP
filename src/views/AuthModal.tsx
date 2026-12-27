@@ -4,7 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { isProfileComplete } from '../utils/routeGuards';
 import ehanapLogo from '../assets/ehanap-logo.png';
 import ehanapIcon from '../assets/ehanap-icon.png';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useViewportMode } from '../hooks/useViewportMode';
 import {
   checkSubmissionCooldown,
@@ -73,6 +73,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const {
     loginAs,
+    logout,
     registerUser,
     continueWithGoogle,
     verifyOtp,
@@ -194,6 +195,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (!res.success || !res.user) {
       setErrorMessage(res.error || 'Invalid email or password. Please try again.');
+      return;
+    }
+
+    // Strict portal separation: block PESO/LGU admin accounts from the public login form
+    let isPesoAccount = res.user.role === 'admin';
+    if (!isPesoAccount && isSupabaseConfigured) {
+      const { data: authData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const appRole = String(authData?.user?.app_metadata?.role || '').trim().toLowerCase();
+      if (appRole === 'peso_head' || appRole === 'peso_staff' || appRole === 'admin') {
+        isPesoAccount = true;
+      }
+    }
+
+    if (isPesoAccount) {
+      await supabase.auth.signOut().catch(() => {});
+      logout();
+      setErrorMessage('Municipal PESO personnel must sign in through the dedicated personnel portal.');
       return;
     }
 

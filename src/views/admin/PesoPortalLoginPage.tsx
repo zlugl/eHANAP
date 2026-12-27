@@ -46,7 +46,7 @@ export const PesoPortalLoginPage: React.FC<PesoPortalLoginPageProps> = ({
       if (appRole !== 'peso_head' && appRole !== 'peso_staff' && appRole !== 'admin') {
         await supabase.auth.signOut();
         setErrorMessage(
-          'Access denied. This portal is restricted to active Municipal PESO personnel.'
+          'This portal is for authorized Municipal PESO personnel only. Please sign in on the public eHANAP site.'
         );
         return;
       }

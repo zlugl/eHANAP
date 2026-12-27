@@ -296,6 +296,9 @@ function AppContent() {
       if (currentView === 'landing') {
         setAuthModalOpen(false);
         if (currentUser.role === 'admin') {
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(null, '', '/peso-portal');
+          }
           setCurrentView('admin-dashboard');
         } else if (currentUser.role === 'employer') {
           const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
@@ -307,6 +310,40 @@ function AppContent() {
       }
     }
   }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView, dismissToast, showLoginSuccessToast]);
+
+  // STRICT CROSS-PORTAL URL & ROLE SEPARATION:
+  // 1. Active PESO/LGU admin on any non-/peso-portal URL (except legal pages) -> replace URL to /peso-portal
+  // 2. Active Job Seeker / Employer on /peso-portal* -> replace URL to / and route to their public dashboard
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !currentUser) return;
+    const normalizedPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+    const isOnPesoPath = normalizedPath === '/peso-portal' || normalizedPath.startsWith('/peso-portal/');
+    const isLegalView = currentView === 'privacy-policy' || currentView === 'terms-of-use';
+
+    if (currentUser.role === 'admin') {
+      if (!isOnPesoPath && !isLegalView) {
+        const targetPath = currentView === 'admin-settings' ? '/peso-portal/settings' : '/peso-portal';
+        window.history.replaceState(null, '', targetPath);
+        if (!currentView.startsWith('admin-')) {
+          setCurrentView('admin-dashboard');
+        }
+      }
+    } else if (isOnPesoPath || currentView === 'peso-portal-login' || currentView === 'peso-portal-set-password') {
+      window.history.replaceState(null, '', '/');
+      showToast({
+        title: 'Public Account Active',
+        message: 'You are signed into a public eHANAP account. Redirected to your portal.',
+        type: 'info',
+      });
+      if (currentUser.role === 'employer') {
+        const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
+        setCurrentView(done ? 'employer-dashboard' : 'employer-profile-setup');
+      } else {
+        const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
+        setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
+      }
+    }
+  }, [currentUser, currentView, currentEmployerProfile, currentSeekerProfile, showToast]);
 
   // Dynamic page <title> and <meta name="description"> per active view or auth modal
   React.useEffect(() => {
@@ -333,6 +370,7 @@ function AppContent() {
       const resolved = resolveInitialRouteFromPath(window.location.pathname);
       if (resolved.view === 'landing' && currentUser) {
         if (currentUser.role === 'admin') {
+          window.history.replaceState(null, '', '/peso-portal');
           setCurrentView('admin-dashboard');
         } else if (currentUser.role === 'employer') {
           const done = isEmployerProfileComplete(currentUser, currentEmployerProfile);
