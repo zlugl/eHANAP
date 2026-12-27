@@ -46,9 +46,9 @@ const AdminReportsPage = lazy(() => import('./views/admin/AdminReportsPage').the
 const AdminAuditLogsPage = lazy(() => import('./views/admin/AdminAuditLogsPage').then(m => ({ default: m.AdminAuditLogsPage })));
 const AdminJobMatchingPage = lazy(() => import('./views/admin/AdminJobMatchingPage').then(m => ({ default: m.AdminJobMatchingPage })));
 const AdminLraPage = lazy(() => import('./views/admin/AdminLraPage').then(m => ({ default: m.AdminLraPage })));
-import {
-  isRouteAllowedForRole,
-  getRequiredRoleForRoute,
+import { 
+  isRouteAllowedForRole, 
+  getRequiredRoleForRoute, 
   getRoleDefaultView,
   isSeekerProfileComplete,
   isEmployerProfileComplete,
@@ -67,19 +67,6 @@ import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
 import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
 import { GoogleRolePromptModal } from './components/GoogleRolePromptModal';
 import { LoginSuccessToast } from './components/LoginSuccessToast';
-
-const PesoPortalLoginPage = React.lazy(() =>
-  import('./views/admin/PesoPortalLoginPage').then((m) => ({ default: m.PesoPortalLoginPage }))
-);
-const PesoSetPasswordPage = React.lazy(() =>
-  import('./views/admin/PesoSetPasswordPage').then((m) => ({ default: m.PesoSetPasswordPage }))
-);
-const AdminManageStaffPage = React.lazy(() =>
-  import('./views/admin/AdminManageStaffPage').then((m) => ({ default: m.AdminManageStaffPage }))
-);
-const PesoSettingsPage = React.lazy(() =>
-  import('./views/admin/PesoSettingsPage').then((m) => ({ default: m.PesoSettingsPage }))
-);
 
 const KNOWN_VIEWS = new Set([
   'landing',
@@ -110,10 +97,6 @@ const KNOWN_VIEWS = new Set([
   'admin-audit-logs',
   'admin-job-matching',
   'admin-lra',
-  'admin-manage-staff',
-  'admin-settings',
-  'peso-portal-login',
-  'peso-portal-set-password',
 ]);
 
 const ROUTE_META: Record<string, { title: string; description: string }> = {
@@ -189,32 +172,11 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     title: 'PESO Admin Oversight | eHANAP PESO Roxas',
     description: 'Municipal labor market monitoring, employer accreditation, and referral slip facilitation.',
   },
-  'admin-manage-staff': {
-    title: 'Manage PESO Staff | eHANAP PESO Roxas',
-    description: 'Invite and manage Municipal PESO personnel accounts and RBAC sub-roles.',
-  },
-  'peso-portal-login': {
-    title: 'Authorized Personnel Portal | Municipal PESO Roxas',
-    description: 'Restricted Municipal PESO personnel sign-in portal.',
-  },
-  'peso-portal-set-password': {
-    title: 'Set Personnel Password | Municipal PESO Roxas',
-    description: 'Complete invited Municipal PESO staff onboarding.',
-  },
-  'admin-settings': {
-    title: 'Profile & Settings | Municipal PESO Roxas',
-    description: 'Manage your Municipal PESO personnel profile, password, appearance, and alert preferences.',
-  },
 };
 
 function resolveInitialRouteFromPath(pathname: string): { view: string; params: Record<string, any> } {
   const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
   if (normalized === '/' || normalized === '/index.html') return { view: 'landing', params: {} };
-  if (normalized === '/peso-portal/set-password') return { view: 'peso-portal-set-password', params: {} };
-  if (normalized === '/peso-portal/settings') return { view: 'admin-settings', params: {} };
-  if (normalized === '/peso-portal' || normalized.startsWith('/peso-portal/')) {
-    return { view: 'peso-portal-login', params: {} };
-  }
   if (normalized === '/jobs') return { view: 'jobs', params: {} };
   if (normalized === '/employers') return { view: 'employers', params: {} };
   if (normalized === '/privacy' || normalized === '/privacy-policy') return { view: 'privacy-policy', params: {} };
@@ -232,10 +194,6 @@ function getPathForView(view: string, params?: any): string | null {
   if (view === 'employers') return '/employers';
   if (view === 'privacy-policy') return '/privacy-policy';
   if (view === 'terms-of-use') return '/terms-of-use';
-  if (view === 'peso-portal-login') return '/peso-portal';
-  if (view === 'peso-portal-set-password') return '/peso-portal/set-password';
-  if (view === 'admin-settings') return '/peso-portal/settings';
-  if (view.startsWith('admin-')) return '/peso-portal';
   if (view === 'public-profile') {
     const slugId = params?.userId || params?.seekerId || params?.employerId || '';
     return slugId ? `/profile/${encodeURIComponent(slugId)}` : null;
@@ -253,11 +211,11 @@ function AppContent() {
   const [currentView, setCurrentView] = useState<string>(initialRoute.view);
   const [viewParams, setViewParams] = useState<any>(initialRoute.params);
   const [navHistory, setNavHistory] = useState<Array<{ view: string; params?: any }>>([]);
-
+  
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authRole, setAuthRole] = useState<'job_seeker' | 'employer' | 'admin'>('job_seeker');
-
+  
   const [isPostJobModalOpen, setIsPostJobModalOpen] = useState(false);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
 
@@ -601,7 +559,7 @@ function AppContent() {
   const isEmployerView = currentView.startsWith('employer-');
   const isAdminView = currentView.startsWith('admin-');
 
-  const isUnauthorized =
+  const isUnauthorized = 
     (!currentUser && (isSeekerView || isEmployerView || isAdminView)) ||
     (currentUser && isSeekerView && currentUser.role !== 'job_seeker') ||
     (currentUser && isEmployerView && currentUser.role !== 'employer') ||
@@ -615,426 +573,393 @@ function AppContent() {
   const isEmployerIncomplete =
     currentUser?.role === 'employer' &&
     !isEmployerProfileComplete(currentUser, currentEmployerProfile);
-  const isStandalonePesoAuth =
-    (currentView === 'peso-portal-login' && currentUser?.role !== 'admin') ||
-    currentView === 'peso-portal-set-password';
   const showDesktopSidebar =
-    isDesktop &&
-    Boolean(currentUser) &&
-    !isSetupWizard &&
-    !isStandalonePesoAuth &&
-    currentView !== 'landing';
+    isDesktop && Boolean(currentUser) && !isSetupWizard && currentView !== 'landing';
 
   return (
     <div className="relative min-h-app-shell [overflow-x:clip]">
       <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
-        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens */}
-        {!isStandalonePesoAuth && (
-          isMobile ? (
-            <MobileTopHeader
-              currentView={currentView}
-              onNavigate={handleNavigate}
-              onOpenAuth={handleOpenAuth}
-              onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
-              onOpenPostJobModal={handleOpenPostJobModalGuarded}
-            />
-          ) : !showDesktopSidebar ? (
-            <Navbar
-              currentView={currentView}
-              onNavigate={handleNavigate}
-              onOpenAuth={handleOpenAuth}
-              onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
-              onOpenPostJobModal={handleOpenPostJobModalGuarded}
-            />
-          ) : null
-        )}
-
-        {/* Main Content Shell (with Fixed Left Sidebar on Desktop Role Portals) */}
-        <div className={showDesktopSidebar ? 'flex flex-1 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
-          {showDesktopSidebar && (
-            <DesktopRoleSidebar
-              currentView={currentView}
-              onNavigate={handleNavigate}
-              onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
-              onOpenPostJobModal={handleOpenPostJobModalGuarded}
-            />
-          )}
-
-          <div className="flex-1 flex flex-col min-w-0">
-            {/* Main View Container */}
-            <main
-              className={`flex-1 min-w-0 ${isMobile
-                  ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x'
-                  : ''
-                }`}
-            >
-              {/* If user tries to access a protected route without permissions */}
-              {isUnauthorized ? (
-                <div className="max-w-xl mx-auto my-16 p-8 bg-[var(--color-paper-2)] rounded-[var(--radius-card)] border border-[var(--color-rule)] shadow-[var(--shadow-card)] text-center space-y-4">
-                  <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-rule)] text-[var(--color-accent-ink)] flex items-center justify-center mx-auto">
-                    <ShieldAlert className="w-6 h-6" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                    {!currentUser ? 'Authentication required' : 'Access restricted'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[var(--color-muted)] leading-relaxed">
-                    {!currentUser
-                      ? 'Please sign in to access this role-specific dashboard or management feature.'
-                      : `This page is reserved for authorized accounts. You are currently logged in as a ${currentUser.role.replace(/_/g, ' ')}.`
-                    }
-                  </p>
-                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('landing')}
-                      className="btn btn--quiet w-full sm:w-auto text-xs"
-                    >
-                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                      <span>Return to home page</span>
-                    </button>
-                    {!currentUser && (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAuth('login')}
-                        className="btn btn--primary w-full sm:w-auto text-xs"
-                      >
-                        <LogIn className="w-4 h-4" aria-hidden="true" />
-                        <span>Sign in now</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${currentView}-${currentUser?.id || 'guest'}`}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22, ease: "easeInOut" }}
-                  >
-                    <Suspense fallback={<RouteLoadingFallback />}>
-                      {currentView === 'landing' && !currentUser && (
-                        <LandingPage onNavigate={handleNavigate} onOpenAuth={handleOpenAuth} />
-                      )}
-                      {currentView === 'landing' && currentUser && <RouteLoadingFallback />}
-
-                      {currentView === 'jobs' && (
-                        <JobSearchPage
-                          initialQuery={viewParams.query}
-                          initialMunicipality={viewParams.municipality}
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'job-detail' && (
-                        <JobDetailPage
-                          jobId={viewParams.jobId}
-                          onNavigate={handleNavigate}
-                          onOpenAuth={handleOpenAuth}
-                        />
-                      )}
-
-                      {currentView === 'employers' && (
-                        <EmployerSearchPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'public-profile' && (
-                        <PublicProfilePage
-                          params={viewParams}
-                          onNavigate={handleNavigate}
-                          onGoBack={handleGoBack}
-                        />
-                      )}
-
-                      {currentView === 'privacy-policy' && (
-                        <PrivacyPolicyPage onNavigate={handleNavigate} onGoBack={handleGoBack} />
-                      )}
-
-                      {currentView === 'terms-of-use' && (
-                        <TermsOfUsePage onNavigate={handleNavigate} onGoBack={handleGoBack} />
-                      )}
-
-                      {(currentView === 'not-found' || !KNOWN_VIEWS.has(currentView)) && (
-                        <NotFoundPage
-                          attemptedPath={viewParams?.attemptedPath}
-                          onNavigate={handleNavigate}
-                          onGoBack={navHistory.length > 0 ? handleGoBack : undefined}
-                        />
-                      )}
-
-                      {/* Seeker Views */}
-                      {currentView === 'seeker-dashboard' && (
-                        <SeekerDashboard
-                          onNavigate={handleNavigate}
-                          onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
-                          initialJobId={viewParams?.jobId}
-                        />
-                      )}
-
-                      {currentView === 'seeker-applications' && (
-                        <SeekerApplicationsPage onNavigate={handleNavigate} params={viewParams} />
-                      )}
-
-                      {currentView === 'seeker-interviews' && (
-                        <SeekerInterviewsPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'seeker-profile-setup' && (
-                        <SeekerProfileSetupWizard
-                          onComplete={(targetView) => handleNavigate(targetView || 'seeker-dashboard')}
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'seeker-profile' && (
-                        <SeekerProfilePage onNavigate={handleNavigate} params={viewParams} />
-                      )}
-
-                      {/* Employer Views */}
-                      {currentView === 'employer-dashboard' && (
-                        <EmployerDashboard
-                          onNavigate={handleNavigate}
-                          onOpenPostJobModal={handleOpenPostJobModalGuarded}
-                        />
-                      )}
-
-                      {currentView === 'employer-jobs' && (
-                        <EmployerJobsPage
-                          onNavigate={handleNavigate}
-                          onOpenPostJobModal={handleOpenPostJobModalGuarded}
-                        />
-                      )}
-
-                      {currentView === 'employer-applicants' && (
-                        <EmployerApplicantsPage
-                          initialJobId={viewParams.jobId}
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'employer-interviews' && (
-                        <EmployerInterviewsPage
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'employer-analytics' && (
-                        <EmployerAnalyticsPage
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'employer-profile-setup' && (
-                        <EmployerProfileSetupWizard
-                          onComplete={() => handleNavigate('employer-dashboard')}
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'employer-profile' && (
-                        <EmployerProfilePage onNavigate={handleNavigate} params={viewParams} />
-                      )}
-
-                      {/* Admin Views */}
-                      {currentView === 'admin-dashboard' && (
-                        <AdminDashboard onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-jobs' && (
-                        <AdminJobsPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-users' && (
-                        <AdminUsersPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-verifications' && (
-                        <AdminVerificationsPage
-                          initialEmployerId={viewParams.employerId}
-                          onNavigate={handleNavigate}
-                        />
-                      )}
-
-                      {currentView === 'admin-reports' && (
-                        <AdminReportsPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-audit-logs' && (
-                        <AdminAuditLogsPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-job-matching' && (
-                        <AdminJobMatchingPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-lra' && (
-                        <AdminLraPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'admin-manage-staff' && (
-                        <AdminManageStaffPage />
-                      )}
-
-                      {currentView === 'admin-settings' && (
-                        <PesoSettingsPage onNavigate={handleNavigate} />
-                      )}
-
-                      {currentView === 'peso-portal-login' && (
-                        currentUser?.role === 'admin' ? (
-                          <AdminDashboard onNavigate={handleNavigate} />
-                        ) : (
-                          <PesoPortalLoginPage
-                            onSuccess={() => handleNavigate('admin-dashboard')}
-                            onGoPublic={() => handleNavigate('landing')}
-                          />
-                        )
-                      )}
-
-                      {currentView === 'peso-portal-set-password' && (
-                        <PesoSetPasswordPage
-                          onComplete={() => handleNavigate('peso-portal-login')}
-                        />
-                      )}
-                    </Suspense>
-                  </motion.div>
-                </AnimatePresence>
-              )}
-            </main>
-
-            {/* Modals & Overlays */}
-            {isPostJobModalOpen && (
-              <Suspense fallback={null}>
-                <CreateJobModal
-                  isOpen={isPostJobModalOpen}
-                  onClose={() => setIsPostJobModalOpen(false)}
-                  onSuccess={() => handleNavigate('employer-applicants')}
-                />
-              </Suspense>
-            )}
-
-            {authModalOpen && (
-              <Suspense fallback={null}>
-                <AuthModal
-                  isOpen={authModalOpen}
-                  initialMode={authMode}
-                  initialRole={authRole}
-                  onClose={() => setAuthModalOpen(false)}
-                  onNavigate={(view, params) => {
-                    setAuthModalOpen(false);
-                    handleNavigate(view, params);
-                  }}
-                  onSuccessRole={(role, loggedInUser, isCompletedArg) => {
-                    dismissToast();
-                    showLoginSuccessToast();
-                    if (role === 'job_seeker') {
-                      const userEmail = loggedInUser?.email?.toLowerCase() || '';
-                      const userId = loggedInUser?.id || '';
-
-                      const matchingSeeker = jobSeekers.find(s =>
-                        (userId && s.userId === userId) ||
-                        (userId && s.id === userId) ||
-                        (userEmail && s.email && s.email.toLowerCase() === userEmail)
-                      );
-
-                      const isCompleted = isCompletedArg === false ? false : Boolean(
-                        isCompletedArg === true || isSeekerProfileComplete(loggedInUser, matchingSeeker)
-                      );
-
-                      if (isCompleted) {
-                        handleNavigate('seeker-dashboard', undefined, loggedInUser, true);
-                      } else {
-                        handleNavigate('seeker-profile-setup', undefined, loggedInUser, false);
-                      }
-                    } else if (role === 'employer') {
-                      const userEmail = loggedInUser?.email?.toLowerCase() || '';
-                      const userId = loggedInUser?.id || '';
-                      const matchingEmployer = employers.find(e =>
-                        (userId && e.userId === userId) ||
-                        (userId && e.id === userId) ||
-                        (userEmail && e.email && e.email.toLowerCase() === userEmail)
-                      );
-                      const isCompleted = isCompletedArg === false ? false : Boolean(
-                        isCompletedArg === true || isEmployerProfileComplete(loggedInUser, matchingEmployer)
-                      );
-                      if (isCompleted) {
-                        handleNavigate('employer-dashboard', undefined, loggedInUser, true);
-                      } else {
-                        handleNavigate('employer-profile-setup', undefined, loggedInUser, false);
-                      }
-                    } else if (role === 'admin') {
-                      handleNavigate('admin-dashboard', undefined, loggedInUser, true);
-                    } else {
-                      handleNavigate('landing');
-                    }
-                  }}
-                />
-              </Suspense>
-            )}
-
-            <JobSubscriptionModal
-              isOpen={isSubscriptionModalOpen}
-              onClose={() => setIsSubscriptionModalOpen(false)}
-              onNavigate={handleNavigate}
-            />
-
-            {/* First-Time Google Login Role Selection Prompt (Job Seeker vs Employer) */}
-            <GoogleRolePromptModal
-              onRoleSelected={(selectedRole, createdUser) => {
-                dismissToast();
-                showLoginSuccessToast();
-                setAuthModalOpen(false);
-                handleNavigate(
-                  selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup',
-                  undefined,
-                  createdUser,
-                  false
-                );
-              }}
-            />
-
-            {/* App-Level Login / Sign-In Confirmation Pop-Up (1.5s auto-dismiss, click-anywhere, × close) */}
-            <LoginSuccessToast
-              key={loginSuccessToastKey}
-              isOpen={loginSuccessToastKey > 0}
-              onDismiss={dismissLoginSuccessToast}
-              message="Successfully logged in!"
-              durationMs={1500}
-            />
-
-            {/* Toast Notification Container */}
-            <JobMatchToastContainer onNavigate={handleNavigate} />
-
-            {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
-            <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
-
-            {/* Footer (hidden on standalone /peso-portal auth screens) */}
-            {!isStandalonePesoAuth && <Footer onNavigate={handleNavigate} />}
-          </div>
-        </div>
-
-        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens) */}
-        {isMobile && !isStandalonePesoAuth && (
-          <MobileRoleQuickNav
+        {/* Top Navigation Chrome: Mobile Header vs Desktop Public Navbar */}
+        {isMobile ? (
+          <MobileTopHeader
             currentView={currentView}
-            currentUser={currentUser}
-            isSeekerIncomplete={isSeekerIncomplete}
-            isEmployerIncomplete={isEmployerIncomplete}
             onNavigate={handleNavigate}
             onOpenAuth={handleOpenAuth}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
+          />
+        ) : !showDesktopSidebar ? (
+          <Navbar
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenAuth={handleOpenAuth}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
+          />
+        ) : null}
+
+      {/* Main Content Shell (with Fixed Left Sidebar on Desktop Role Portals) */}
+      <div className={showDesktopSidebar ? 'flex flex-1 min-w-0' : 'flex-1 flex flex-col min-w-0'}>
+        {showDesktopSidebar && (
+          <DesktopRoleSidebar
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+            onOpenPostJobModal={handleOpenPostJobModalGuarded}
           />
         )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main View Container */}
+      <main
+        className={`flex-1 min-w-0 ${
+          isMobile
+            ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x'
+            : ''
+        }`}
+      >
+        {/* If user tries to access a protected route without permissions */}
+        {isUnauthorized ? (
+          <div className="max-w-xl mx-auto my-16 p-8 bg-[var(--color-paper-2)] rounded-[var(--radius-card)] border border-[var(--color-rule)] shadow-[var(--shadow-card)] text-center space-y-4">
+            <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-rule)] text-[var(--color-accent-ink)] flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-bold text-[var(--color-ink)]">
+              {!currentUser ? 'Authentication required' : 'Access restricted'}
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--color-muted)] leading-relaxed">
+              {!currentUser 
+                ? 'Please sign in to access this role-specific dashboard or management feature.'
+                : `This page is reserved for authorized accounts. You are currently logged in as a ${currentUser.role.replace(/_/g, ' ')}.`
+              }
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => handleNavigate('landing')}
+                className="btn btn--quiet w-full sm:w-auto text-xs"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <span>Return to home page</span>
+              </button>
+              {!currentUser && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenAuth('login')}
+                  className="btn btn--primary w-full sm:w-auto text-xs"
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>Sign in now</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${currentView}-${currentUser?.id || 'guest'}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: "easeInOut" }}
+            >
+              <Suspense fallback={<RouteLoadingFallback />}>
+                {currentView === 'landing' && !currentUser && (
+                  <LandingPage onNavigate={handleNavigate} onOpenAuth={handleOpenAuth} />
+                )}
+                {currentView === 'landing' && currentUser && <RouteLoadingFallback />}
+
+              {currentView === 'jobs' && (
+                <JobSearchPage
+                  initialQuery={viewParams.query}
+                  initialMunicipality={viewParams.municipality}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'job-detail' && (
+                <JobDetailPage
+                  jobId={viewParams.jobId}
+                  onNavigate={handleNavigate}
+                  onOpenAuth={handleOpenAuth}
+                />
+              )}
+
+              {currentView === 'employers' && (
+                <EmployerSearchPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'public-profile' && (
+                <PublicProfilePage
+                  params={viewParams}
+                  onNavigate={handleNavigate}
+                  onGoBack={handleGoBack}
+                />
+              )}
+
+              {currentView === 'privacy-policy' && (
+                <PrivacyPolicyPage onNavigate={handleNavigate} onGoBack={handleGoBack} />
+              )}
+
+              {currentView === 'terms-of-use' && (
+                <TermsOfUsePage onNavigate={handleNavigate} onGoBack={handleGoBack} />
+              )}
+
+              {(currentView === 'not-found' || !KNOWN_VIEWS.has(currentView)) && (
+                <NotFoundPage
+                  attemptedPath={viewParams?.attemptedPath}
+                  onNavigate={handleNavigate}
+                  onGoBack={navHistory.length > 0 ? handleGoBack : undefined}
+                />
+              )}
+
+              {/* Seeker Views */}
+              {currentView === 'seeker-dashboard' && (
+                <SeekerDashboard 
+                  onNavigate={handleNavigate} 
+                  onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)} 
+                  initialJobId={viewParams?.jobId}
+                />
+              )}
+
+              {currentView === 'seeker-applications' && (
+                <SeekerApplicationsPage onNavigate={handleNavigate} params={viewParams} />
+              )}
+
+              {currentView === 'seeker-interviews' && (
+                <SeekerInterviewsPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'seeker-profile-setup' && (
+                <SeekerProfileSetupWizard 
+                  onComplete={(targetView) => handleNavigate(targetView || 'seeker-dashboard')} 
+                  onNavigate={handleNavigate} 
+                />
+              )}
+
+              {currentView === 'seeker-profile' && (
+                <SeekerProfilePage onNavigate={handleNavigate} params={viewParams} />
+              )}
+
+              {/* Employer Views */}
+              {currentView === 'employer-dashboard' && (
+                <EmployerDashboard
+                  onNavigate={handleNavigate}
+                  onOpenPostJobModal={handleOpenPostJobModalGuarded}
+                />
+              )}
+
+              {currentView === 'employer-jobs' && (
+                <EmployerJobsPage
+                  onNavigate={handleNavigate}
+                  onOpenPostJobModal={handleOpenPostJobModalGuarded}
+                />
+              )}
+
+              {currentView === 'employer-applicants' && (
+                <EmployerApplicantsPage
+                  initialJobId={viewParams.jobId}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'employer-interviews' && (
+                <EmployerInterviewsPage
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'employer-analytics' && (
+                <EmployerAnalyticsPage
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'employer-profile-setup' && (
+                <EmployerProfileSetupWizard
+                  onComplete={() => handleNavigate('employer-dashboard')}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'employer-profile' && (
+                <EmployerProfilePage onNavigate={handleNavigate} params={viewParams} />
+              )}
+
+              {/* Admin Views */}
+              {currentView === 'admin-dashboard' && (
+                <AdminDashboard onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-jobs' && (
+                <AdminJobsPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-users' && (
+                <AdminUsersPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-verifications' && (
+                <AdminVerificationsPage
+                  initialEmployerId={viewParams.employerId}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === 'admin-reports' && (
+                <AdminReportsPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-audit-logs' && (
+                <AdminAuditLogsPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-job-matching' && (
+                <AdminJobMatchingPage onNavigate={handleNavigate} />
+              )}
+
+              {currentView === 'admin-lra' && (
+                <AdminLraPage onNavigate={handleNavigate} />
+              )}
+              </Suspense>
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </main>
+
+      {/* Modals & Overlays */}
+      {isPostJobModalOpen && (
+        <Suspense fallback={null}>
+          <CreateJobModal
+            isOpen={isPostJobModalOpen}
+            onClose={() => setIsPostJobModalOpen(false)}
+            onSuccess={() => handleNavigate('employer-applicants')}
+          />
+        </Suspense>
+      )}
+
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            initialMode={authMode}
+            initialRole={authRole}
+            onClose={() => setAuthModalOpen(false)}
+            onNavigate={(view, params) => {
+              setAuthModalOpen(false);
+              handleNavigate(view, params);
+            }}
+            onSuccessRole={(role, loggedInUser, isCompletedArg) => {
+              dismissToast();
+              showLoginSuccessToast();
+              if (role === 'job_seeker') {
+                const userEmail = loggedInUser?.email?.toLowerCase() || '';
+                const userId = loggedInUser?.id || '';
+
+                const matchingSeeker = jobSeekers.find(s =>
+                  (userId && s.userId === userId) ||
+                  (userId && s.id === userId) ||
+                  (userEmail && s.email && s.email.toLowerCase() === userEmail)
+                );
+
+                const isCompleted = isCompletedArg === false ? false : Boolean(
+                  isCompletedArg === true || isSeekerProfileComplete(loggedInUser, matchingSeeker)
+                );
+
+                if (isCompleted) {
+                  handleNavigate('seeker-dashboard', undefined, loggedInUser, true);
+                } else {
+                  handleNavigate('seeker-profile-setup', undefined, loggedInUser, false);
+                }
+              } else if (role === 'employer') {
+                const userEmail = loggedInUser?.email?.toLowerCase() || '';
+                const userId = loggedInUser?.id || '';
+                const matchingEmployer = employers.find(e =>
+                  (userId && e.userId === userId) ||
+                  (userId && e.id === userId) ||
+                  (userEmail && e.email && e.email.toLowerCase() === userEmail)
+                );
+                const isCompleted = isCompletedArg === false ? false : Boolean(
+                  isCompletedArg === true || isEmployerProfileComplete(loggedInUser, matchingEmployer)
+                );
+                if (isCompleted) {
+                  handleNavigate('employer-dashboard', undefined, loggedInUser, true);
+                } else {
+                  handleNavigate('employer-profile-setup', undefined, loggedInUser, false);
+                }
+              } else if (role === 'admin') {
+                handleNavigate('admin-dashboard', undefined, loggedInUser, true);
+              } else {
+                handleNavigate('landing');
+              }
+            }}
+          />
+        </Suspense>
+      )}
+
+      <JobSubscriptionModal
+        isOpen={isSubscriptionModalOpen}
+        onClose={() => setIsSubscriptionModalOpen(false)}
+        onNavigate={handleNavigate}
+      />
+
+      {/* First-Time Google Login Role Selection Prompt (Job Seeker vs Employer) */}
+      <GoogleRolePromptModal
+        onRoleSelected={(selectedRole, createdUser) => {
+          dismissToast();
+          showLoginSuccessToast();
+          setAuthModalOpen(false);
+          handleNavigate(
+            selectedRole === 'employer' ? 'employer-profile-setup' : 'seeker-profile-setup',
+            undefined,
+            createdUser,
+            false
+          );
+        }}
+      />
+
+      {/* App-Level Login / Sign-In Confirmation Pop-Up (1.5s auto-dismiss, click-anywhere, × close) */}
+      <LoginSuccessToast
+        key={loginSuccessToastKey}
+        isOpen={loginSuccessToastKey > 0}
+        onDismiss={dismissLoginSuccessToast}
+        message="Successfully logged in!"
+        durationMs={1500}
+      />
+
+      {/* Toast Notification Container */}
+      <JobMatchToastContainer onNavigate={handleNavigate} />
+
+      {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
+      <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
+
+      {/* Footer */}
+      <Footer onNavigate={handleNavigate} />
+      </div>
       </div>
 
-
-
-      {/* Saved Bookmarks Modal */}
-      <SeekerBookmarksModal
-        isOpen={isBookmarksOpen}
-        onClose={() => setIsBookmarksOpen(false)}
-        onSelectJob={(jId) => handleNavigate('job-detail', { jobId: jId })}
-      />
+      {/* Role-Specific 4-Tab Fixed Mobile Bottom Navigation */}
+      {isMobile && (
+        <MobileRoleQuickNav
+          currentView={currentView}
+          currentUser={currentUser}
+          isSeekerIncomplete={isSeekerIncomplete}
+          isEmployerIncomplete={isEmployerIncomplete}
+          onNavigate={handleNavigate}
+          onOpenAuth={handleOpenAuth}
+        />
+      )}
     </div>
+
+
+
+    {/* Saved Bookmarks Modal */}
+    <SeekerBookmarksModal
+      isOpen={isBookmarksOpen}
+      onClose={() => setIsBookmarksOpen(false)}
+      onSelectJob={(jId) => handleNavigate('job-detail', { jobId: jId })}
+    />
+  </div>
   );
 }
 

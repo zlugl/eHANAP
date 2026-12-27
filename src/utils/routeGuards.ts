@@ -17,9 +17,6 @@ export const PUBLIC_ROUTES = [
   'contact',
   'bookmarks',
   'saved',
-  'peso-portal-login',
-  'peso-portal-set-password',
-  'peso-portal-activate',
 ] as const;
 
 export const SEEKER_ROUTES = [
@@ -52,7 +49,6 @@ export const ADMIN_ROUTES = [
   'admin-job-matching',
   'admin-lra',
   'admin-settings',
-  'admin-manage-staff',
 ] as const;
 
 export type PublicRoute = (typeof PUBLIC_ROUTES)[number];
@@ -70,7 +66,7 @@ export function isPublicRoute(route: string): boolean {
 
 export const PESO_ADMIN_EMAIL = 'peso.roxasormin@gmail.com';
 
-const ADMIN_ROLE_ALIASES = new Set(['admin', 'peso_admin', 'lgu_admin', 'peso_head', 'peso_staff', 'peso', 'lgu']);
+const ADMIN_ROLE_ALIASES = new Set(['admin', 'peso_admin', 'lgu_admin', 'peso', 'lgu']);
 
 /**
  * Single canonical check for whether a role string or User object represents
@@ -285,7 +281,7 @@ export function canViewSeekerProfile(
   if (viewer.role === 'job_seeker') {
     return Boolean(
       (viewer.id && (viewer.id === seeker.userId || viewer.id === seeker.id)) ||
-      (viewerSeekerProfile?.id && viewerSeekerProfile.id === seeker.id)
+        (viewerSeekerProfile?.id && viewerSeekerProfile.id === seeker.id)
     );
   }
   return false;

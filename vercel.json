@@ -20,15 +20,6 @@
           "value": "SAMEORIGIN"
         }
       ]
-    },
-    {
-      "source": "/peso-portal(.*)",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
     }
   ],
   "rewrites": [

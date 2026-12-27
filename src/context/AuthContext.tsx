@@ -374,20 +374,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!pendingGoogleUser?.rawUser) {
         return { success: false, error: 'No pending Google sign-in session found.' };
       }
-      const pendingAppRole = String(pendingGoogleUser.rawUser.app_metadata?.role || '')
-        .trim()
-        .toLowerCase();
-      if (
-        pendingAppRole === 'peso_head' ||
-        pendingAppRole === 'peso_staff' ||
-        pendingAppRole === 'admin'
-      ) {
-        setPendingGoogleUser(null);
-        return {
-          success: false,
-          error: 'PESO personnel accounts cannot be reassigned to a public role.',
-        };
-      }
       try {
         setPendingOAuthLoginToast(false);
         const { user: createdUser, employerProfile, seekerProfile } = await provisionOAuthAccount(
@@ -507,41 +493,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // User selected Job Seeker or Employer on Sign Up before redirecting to Google
           setOAuthSignupRoleInSession(null);
           await provisionOAuthAccount(session.user, signupRole);
-          return;
-        }
-
-        // Guard: Never trigger public Google role-picker for PESO personnel or on /peso-portal*
-        const appMetaRole = String(session.user.app_metadata?.role || '').trim().toLowerCase();
-        const isPesoPersonnel =
-          appMetaRole === 'peso_head' || appMetaRole === 'peso_staff' || appMetaRole === 'admin';
-        const isOnPesoPortal =
-          typeof window !== 'undefined' && window.location.pathname.startsWith('/peso-portal');
-
-        if (isPesoPersonnel) {
-          const meta = session.user.user_metadata || {};
-          const displayName = (
-            meta.full_name ||
-            meta.name ||
-            sessionEmail.split('@')[0] ||
-            'PESO Personnel'
-          )
-            .trim()
-            .toUpperCase();
-          setPendingGoogleUser(null);
-          setCurrentUser({
-            id: String(session.user.id),
-            email: sessionEmail,
-            name: displayName,
-            role: 'admin',
-            isAccountVerified: true,
-            isProfileCompleted: true,
-            createdAt: session.user.created_at || new Date().toISOString(),
-          });
-          return;
-        }
-
-        if (isOnPesoPortal) {
-          setPendingGoogleUser(null);
           return;
         }
 
@@ -689,21 +640,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return { success: false, error: friendlyErr };
         }
 
-        // Cross-portal guard: reject PESO personnel signing in on the public /login screen
-        const appMetaRole = String(authRes.user?.app_metadata?.role || '').trim().toLowerCase();
-        const isOnPesoPortal =
-          typeof window !== 'undefined' && window.location.pathname.startsWith('/peso-portal');
-        if (
-          !isOnPesoPortal &&
-          (appMetaRole === 'peso_head' || appMetaRole === 'peso_staff' || appMetaRole === 'admin')
-        ) {
-          await signOutWithSupabase();
-          return {
-            success: false,
-            error: 'Authorized PESO personnel must sign in through the dedicated personnel portal.',
-          };
-        }
-
         if (!found) {
           const dbUser = await fetchUserByEmail(cleanEmail);
           if (dbUser) {
@@ -713,11 +649,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const appMeta = authRes.user.app_metadata || {};
             const rawRole = String(appMeta.role || meta.role || '').trim().toLowerCase();
             const resolvedRole: UserRole =
-              rawRole === 'admin' ||
-              rawRole === 'peso_admin' ||
-              rawRole === 'lgu_admin' ||
-              rawRole === 'peso_head' ||
-              rawRole === 'peso_staff'
+              rawRole === 'admin' || rawRole === 'peso_admin' || rawRole === 'lgu_admin'
                 ? 'admin'
                 : rawRole === 'employer'
                 ? 'employer'

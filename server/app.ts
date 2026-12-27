@@ -1,15 +1,6 @@
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck } from './controllers/resumeController';
-import {
-  handleGetCurrentPesoStaff,
-  handleListPesoStaff,
-  handleCreatePesoStaff,
-  handleUpdatePesoStaff,
-  handleActivatePesoStaff,
-  handleUpdatePesoPreferences,
-  handleChangePesoPassword,
-} from './controllers/pesoStaffController';
 
 export interface AppOptions {
   jsonLimit?: string;
@@ -250,20 +241,6 @@ export function createApp(options?: AppOptions): express.Express {
   app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/ats-check', rateLimitMiddleware, authMiddleware, validateAtsCheckPayload, handleAtsResumeCheck);
-
-  // Unlisted Municipal PESO Staff Provisioning, Activation & Settings Routes
-  app.get('/api/peso/staff/me', handleGetCurrentPesoStaff);
-  app.post('/api/peso/staff/me/activate', rateLimitMiddleware, handleActivatePesoStaff);
-  app.patch('/api/peso/staff/me/preferences', rateLimitMiddleware, handleUpdatePesoPreferences);
-  app.post('/api/peso/staff/me/change-password', rateLimitMiddleware, handleChangePesoPassword);
-  app.get('/api/peso/staff', handleListPesoStaff);
-  app.post('/api/peso/staff', rateLimitMiddleware, handleCreatePesoStaff);
-  app.patch('/api/peso/staff/:userId', rateLimitMiddleware, handleUpdatePesoStaff);
-
-  // JSON catch-all for any unknown /api/* path (prevents HTML 404 fallback)
-  app.all('/api/*', (_req, res) => {
-    return res.status(404).json({ success: false, error: 'API route not found.' });
-  });
 
   return app;
 }
