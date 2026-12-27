@@ -29,6 +29,7 @@ interface JobSearchPageProps {
   initialQuery?: string;
   initialBarangay?: string;
   initialMunicipality?: string;
+  initialTab?: 'all' | 'recommended';
   onNavigate: (view: string, params?: any) => void;
 }
 
@@ -48,6 +49,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   initialQuery = '', 
   initialBarangay = '', 
   initialMunicipality = '',
+  initialTab = 'all',
   onNavigate 
 }) => {
   const { 
@@ -75,13 +77,24 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   
   // UI Display Controls
   const { isMobile } = useViewportMode();
-  const [sortBy, setSortBy] = useState<'newest' | 'match' | 'deadline'>('newest');
+  const [activeTab, setActiveTab] = useState<'all' | 'recommended'>(initialTab === 'recommended' ? 'recommended' : 'all');
+  const [sortBy, setSortBy] = useState<'newest' | 'match' | 'deadline'>(
+    initialTab === 'recommended' ? 'match' : 'newest'
+  );
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [expandedMobileJobId, setExpandedMobileJobId] = useState<string | null>(null);
 
-  const ITEMS_PER_PAGE = 8;
+  const ITEMS_PER_PAGE = 10;
+
+  React.useEffect(() => {
+    if (initialTab === 'recommended') {
+      setActiveTab('recommended');
+      setSortBy('match');
+      setCurrentPage(1);
+    }
+  }, [initialTab]);
 
   // Toggle helpers for multi-select checkboxes
   const toggleJobType = (type: string) => {

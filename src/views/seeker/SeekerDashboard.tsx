@@ -293,11 +293,15 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
         ];
 
         const scheduleLabel = job.paySchedule || job.payFrequency || '';
-        const payPeriod = scheduleLabel ? `• ${scheduleLabel}` : '/month';
-
-        let sal = (job.salaryRange || 'Negotiable')
+        const rawSalary = (job.salaryRange || 'Negotiable').trim();
+        const hasPeriodUnit =
+          /\/\s*(mo(nth)?|day|d|hr|hour|wk|week|yr|year|project)\b|\b(per\s+(month|day|hour|week)|monthly|daily|hourly)\b/i.test(
+            rawSalary
+          );
+        let sal = rawSalary
+          .replace(/\s*\([^)]*\)/g, '')
           .replace(/\s*•\s*.+$/, '')
-          .replace(/\s*\/\s*(month|day|hour|project)\b/i, '')
+          .replace(/\s*;.*$/, '')
           .trim();
 
         const numMatches = sal.match(/₱?(\d{1,3}),?(\d{3})/g);
@@ -308,6 +312,16 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             sal = `₱${Math.round(first / 1000)}k – ₱${Math.round(second / 1000)}k`;
           }
         }
+        const salHasUnit =
+          /\/\s*(mo(nth)?|day|d|hr|hour|wk|week|yr|year|project)\b|\b(monthly|daily|hourly)\b/i.test(sal);
+        const payPeriod =
+          salHasUnit || hasPeriodUnit
+            ? ''
+            : scheduleLabel
+            ? `• ${scheduleLabel}`
+            : /^negotiable$/i.test(sal)
+            ? ''
+            : '/month';
 
         let expLevel: string = job.careerLevel || 'Entry Level';
         if (!job.careerLevel) {
@@ -401,6 +415,9 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
     return matchesSearch && matchesSetup && matchesType;
   });
 
+  // Cap Dashboard preview to top 3 matched vacancies
+  const topRecommendedPreview = filteredSuggested.slice(0, 3);
+
   const filteredRecent = registeredDisplayJobs.filter(job => {
     let matchesCategory = selectedCategory === 'All';
     if (!matchesCategory) {
@@ -470,13 +487,13 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] font-body pb-12 select-none">
+    <div className="w-full text-[var(--color-ink)] font-body pb-8 select-none">
       
-      {/* Centered App Container */}
-      <div className="max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-3 sm:px-4 pt-3 sm:pt-5 space-y-6">
+      {/* Full Balanced Desktop Container (aligned with SeekerLayout max-w-7xl) */}
+      <div className="w-full space-y-7">
 
         {/* TOP CONTOURED HEADER BANNER */}
-        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-5 sm:p-6 border border-[#2563EB]/30 shadow-md">
+        <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] p-5 sm:p-7 lg:p-8 border border-[#2563EB]/30 shadow-md">
           
           {/* Subtle Organic Topographical Contour Curves */}
           <svg 
@@ -493,38 +510,38 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             <path d="M-20,200 Q200,120 350,220 T520,170" fill="none" stroke="#ffffff" strokeWidth="1.6" />
           </svg>
 
-          <div className="relative z-10 space-y-4">
-            
-            {/* Top Row: Location & Notification Bell */}
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] text-[#DBEAFE] font-medium">
-                  Location
-                </p>
-                <div className="relative">
-                  <button
-                    type="button"
-                    className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-[#FFFFFF] mt-0.5 cursor-default"
-                  >
-                    <MapPin className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-6 items-center">
+            <div className="space-y-4 min-w-0">
+              {/* Top Row: Frosted Location Pill & Greeting */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 backdrop-blur-xs text-xs font-semibold text-[#FFFFFF]">
+                    <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                     <span>{currentLocation}</span>
-                  </button>
+                  </div>
+                  <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#FFFFFF] leading-tight">
+                    {currentSeekerProfile?.firstName
+                      ? `Welcome back, ${currentSeekerProfile.firstName}`
+                      : 'Find your next role in Roxas'}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#DBEAFE] max-w-2xl">
+                    Roles matched to your verified profile across all 20 barangays of Roxas, Oriental Mindoro.
+                  </p>
                 </div>
-              </div>
 
-              {/* Notification Bell Button */}
-              <button
-                onClick={() => setIsNotifDrawerOpen(true)}
-                className="relative p-2.5 bg-white/15 hover:bg-white/25 active:opacity-85 text-[#FFFFFF] rounded-xl border border-white/25 backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#34D399] disabled:opacity-50"
-                title="Notifications"
-                aria-label="View notifications"
-              >
-                <Bell className="w-5 h-5 text-[#FFFFFF]" aria-hidden="true" />
-                {unreadNotifCount > 0 && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#34D399] ring-2 ring-[#0B5FFF]" />
-                )}
-              </button>
-            </div>
+                {/* Notification Bell Button (mobile-only fallback; desktop uses SeekerLayout top bar) */}
+                <button
+                  onClick={() => setIsNotifDrawerOpen(true)}
+                  className="md:hidden relative p-2.5 bg-white/15 hover:bg-white/25 active:opacity-85 text-[#FFFFFF] rounded-xl border border-white/25 backdrop-blur-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#34D399] disabled:opacity-50 shrink-0"
+                  title="Notifications"
+                  aria-label="View notifications"
+                >
+                  <Bell className="w-5 h-5 text-[#FFFFFF]" aria-hidden="true" />
+                  {unreadNotifCount > 0 && (
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#34D399] ring-2 ring-[#0B5FFF]" />
+                  )}
+                </button>
+              </div>
 
             {/* Bottom Row: Search Bar & Filter Button */}
             <div className="flex items-center gap-2.5 pt-1">
@@ -533,10 +550,10 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                 <Search className="w-4.5 h-4.5 text-[#475569] shrink-0" aria-hidden="true" />
                 <input
                   type="text"
-                  placeholder="Search jobs, categories or companies"
+                  placeholder="Search jobs or skills"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs sm:text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none bg-transparent"
+                  className="w-full text-base sm:text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none bg-transparent"
                 />
                 {searchQuery && (
                   <button
@@ -557,6 +574,41 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                 aria-label="Filter preferences"
               >
                 <SlidersHorizontal className="w-5 h-5 text-[#0F172A]" aria-hidden="true" />
+              </button>
+            </div>
+            </div>
+
+            {/* Desktop Live Activity Snapshot (lg+ only; mobile keeps these in drawer) */}
+            <div className="hidden lg:grid grid-cols-3 gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('jobs')}
+                className="min-w-[104px] px-4 py-3 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 backdrop-blur-xs text-left transition-colors cursor-pointer"
+              >
+                <p className="text-[11px] font-medium text-[#DBEAFE]">Recommended</p>
+                <p className="text-2xl font-bold text-[#FFFFFF] tabular-nums mt-0.5">
+                  {filteredSuggested.length}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDashboardTab('scouted')}
+                className="min-w-[104px] px-4 py-3 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 backdrop-blur-xs text-left transition-colors cursor-pointer"
+              >
+                <p className="text-[11px] font-medium text-[#DBEAFE]">Scouted</p>
+                <p className="text-2xl font-bold text-[#FFFFFF] tabular-nums mt-0.5">
+                  {myScoutInvitations.length}
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('seeker-applications')}
+                className="min-w-[104px] px-4 py-3 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 backdrop-blur-xs text-left transition-colors cursor-pointer"
+              >
+                <p className="text-[11px] font-medium text-[#DBEAFE]">Applied</p>
+                <p className="text-2xl font-bold text-[#FFFFFF] tabular-nums mt-0.5">
+                  {myApplicationsMap.size}
+                </p>
               </button>
             </div>
 
@@ -846,23 +898,23 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               )}
             </div>
             <button
-              onClick={() => onNavigate('jobs')}
-              className="text-xs font-medium text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+              onClick={() => onNavigate('jobs', { tab: 'recommended' })}
+              className="text-xs font-semibold text-[#1D4ED8] dark:text-blue-300 hover:underline transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
             >
-              See all
+              See all{filteredSuggested.length > 0 ? ` (${filteredSuggested.length})` : ''} →
             </button>
           </div>
 
-          {/* Horizontal Carousel Cards */}
-          <div className="flex items-stretch gap-3.5 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory">
-            {filteredSuggested.length === 0 ? (
-              <div className="w-full bg-[var(--color-paper)] rounded-2xl p-8 text-center border border-[var(--color-rule)]">
+          {/* Top 3 Preview Grid (Zero Clipping) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+            {topRecommendedPreview.length === 0 ? (
+              <div className="col-span-full w-full bg-white dark:bg-[var(--color-paper-2)] rounded-2xl p-8 text-center border border-slate-200/80 dark:border-[var(--color-rule)] shadow-xs">
                 <Briefcase className="w-8 h-8 text-[var(--color-ink-muted)] mx-auto mb-2" aria-hidden="true" />
                 <p className="text-xs font-bold text-[var(--color-ink)]">No Job Offers Available Yet</p>
                 <p className="text-[11px] text-[var(--color-ink-muted)] mt-1">There are no job vacancies posted yet in Roxas. Newly registered employers will publish openings here.</p>
               </div>
             ) : (
-              filteredSuggested.map((job) => {
+              topRecommendedPreview.map((job) => {
                 const isBookmarked = isJobBookmarked(job.id);
                 const match = getJobMatchScore(job.id);
                 const existingSuggestedApp = myApplicationsMap.get(job.id);
@@ -870,7 +922,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                   <div
                     key={job.id}
                     onClick={() => setViewingJob(job)}
-                    className="min-w-[260px] w-[82vw] sm:w-auto sm:min-w-[310px] max-w-[340px] bg-[var(--color-paper)] rounded-2xl p-4 sm:p-5 border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors cursor-pointer flex flex-col justify-between space-y-3.5 snap-start shrink-0 relative group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+                    className="overflow-hidden min-w-0 w-full h-full bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-white/10 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-3.5 relative group focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                   >
                     <div>
                       {/* Decision Tree Match Score Badge & Tag */}
@@ -916,11 +968,20 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                             className="relative w-12 h-12 rounded-xl bg-[var(--color-paper-warm)] border border-[var(--color-rule)] hover:border-[#111111] flex items-center justify-center shadow-xs shrink-0 overflow-hidden cursor-pointer transition-colors"
                           >
                             {job.logoUrl ? (
-                              <img src={job.logoUrl} alt={job.companyName} className="w-full h-full object-cover" loading="lazy" decoding="async"/>
+                              <img
+                                src={job.logoUrl}
+                                alt={job.companyName}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                                decoding="async"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
                             ) : null}
                           </button>
                           <div>
-                            <h3 className="font-bold text-[var(--color-ink)] text-sm sm:text-base leading-tight group-hover:text-[var(--color-accent)] transition-colors line-clamp-1">
+                            <h3 className="font-bold text-[var(--color-ink)] text-sm sm:text-base leading-tight group-hover:text-[#1D4ED8] dark:group-hover:text-blue-300 transition-colors line-clamp-1">
                               {job.title}
                             </h3>
                             <div className="flex items-center gap-1.5 flex-wrap mt-1">
@@ -984,26 +1045,19 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                       </div>
                     </div>
 
-                    {/* Bottom Row: Experience Level, Work Setup & Salary */}
-                    <div className="pt-2.5 flex items-center justify-between border-t border-[var(--color-rule)]">
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--color-paper-warm)] text-[var(--color-ink)] text-[11px] font-medium border border-[var(--color-rule)]">
+                    {/* Pinned Bottom Footer: Clean Single-Line Truncated Salary & Royal Blue CTA */}
+                    <div className="mt-auto pt-3.5 border-t border-slate-100 dark:border-white/10 flex items-end justify-between gap-3 min-w-0">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <p className="truncate text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">
+                          {job.salary}{job.period ? ` ${job.period}` : ''}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                           {job.experienceLevel}
-                        </span>
-                        <span className="text-[11px] text-[var(--color-ink-muted)] font-medium hidden sm:inline">
-                          • {job.workSetup}
-                        </span>
+                        </p>
                       </div>
-
-                      {/* Salary */}
-                      <div className="text-right">
-                        <span className="font-bold text-[var(--color-ink)] text-xs sm:text-sm font-mono tabular-nums">
-                          {job.salary}
-                        </span>
-                        <span className="text-[10px] text-[var(--color-ink-muted)] ml-1">
-                          {job.period}
-                        </span>
-                      </div>
+                      <span className="shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold bg-blue-50 text-[#1D4ED8] group-hover:bg-[#0B5FFF] group-hover:text-[#FFFFFF] transition-colors dark:bg-blue-500/15 dark:text-blue-200 dark:group-hover:bg-[#2563EB] dark:group-hover:text-[#FFFFFF]">
+                        Details →
+                      </span>
                     </div>
 
                     {existingSuggestedApp && (
@@ -1039,18 +1093,18 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
             </button>
           </div>
 
-          {/* Category Filter Pills (Horizontal Scroll Row) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {/* Category Filter Pills (Wraps cleanly on desktop, horizontal scroll on mobile) */}
+          <div className="flex items-center gap-2 overflow-x-auto lg:flex-wrap pb-1 scrollbar-none">
             {CATEGORY_TABS.map((cat) => {
               const isActive = selectedCategory === cat;
               return (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
+                  className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0B5FFF] ${
                     isActive
-                      ? 'bg-[var(--color-ink)] text-[var(--color-paper)] shadow-xs'
-                      : 'bg-[var(--color-paper)] border border-[var(--color-rule)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-warm)]'
+                      ? 'bg-[#0B5FFF] text-[#FFFFFF] border-[#0B5FFF] dark:bg-[#2563EB] dark:border-[#2563EB] shadow-xs'
+                      : 'bg-white dark:bg-[var(--color-paper-2)] border-slate-200 dark:border-[var(--color-rule)] text-slate-600 dark:text-[var(--color-ink-muted)] hover:text-slate-900 dark:hover:text-[var(--color-ink)] hover:bg-slate-50'
                   }`}
                 >
                   {cat}

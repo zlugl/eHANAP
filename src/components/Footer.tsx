@@ -29,7 +29,7 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
             </p>
             <div className="flex items-center gap-2 text-xs text-[var(--color-green)] font-medium">
               <Shield className="w-4 h-4" aria-hidden="true" />
-              <span>Compliant with Data Privacy Act (RA 10173)</span>
+              <span>Aligned with Data Privacy Act (RA 10173)</span>
             </div>
           </div>
 
@@ -73,24 +73,6 @@ export const Footer: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNa
                   className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50"
                 >
                   Employer portal
-                </button>
-              </li>
-              <li>
-                <button 
-                  type="button"
-                  onClick={() => onNavigate?.('privacy-policy')} 
-                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
-                >
-                  Privacy Policy
-                </button>
-              </li>
-              <li>
-                <button 
-                  type="button"
-                  onClick={() => onNavigate?.('terms-of-use')} 
-                  className="py-1 inline-flex items-center hover:text-[var(--color-ink)] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:opacity-85 disabled:opacity-50 cursor-pointer"
-                >
-                  Terms of Use
                 </button>
               </li>
             </ul>

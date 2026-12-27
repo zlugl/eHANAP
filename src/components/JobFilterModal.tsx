@@ -89,65 +89,65 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
       className={`fixed inset-0 z-50 flex justify-center bg-slate-950/60 backdrop-blur-sm ${
         isMobile ? 'items-end p-0' : 'items-center p-4'
       }`}
+      onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, scale: isMobile ? 1 : 0.95, y: 24 }}
+        initial={{ opacity: 0, scale: isMobile ? 1 : 0.96, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: isMobile ? 1 : 0.95, y: 24 }}
-        className={`w-full bg-white shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] ${
+        exit={{ opacity: 0, scale: isMobile ? 1 : 0.96, y: 24 }}
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full bg-[var(--color-paper-2)] text-[var(--color-ink)] shadow-2xl overflow-hidden border border-[var(--color-rule)] flex flex-col max-h-[90dvh] ${
           isMobile
-            ? 'rounded-t-[24px] rounded-b-none safe-bottom'
-            : 'max-w-lg rounded-3xl'
+            ? 'rounded-t-3xl rounded-b-none'
+            : 'max-w-lg rounded-2xl'
         }`}
       >
+        {isMobile && (
+          <div className="pt-2.5 pb-1 flex justify-center shrink-0">
+            <div className="w-10 h-1.5 rounded-full bg-[var(--color-rule)]" aria-hidden="true" />
+          </div>
+        )}
+
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-[var(--color-rule)] shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] flex items-center justify-center">
               <SlidersHorizontal className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-bold text-slate-900">Filter Jobs</h3>
+            <h3 className="text-base font-bold text-[var(--color-ink)]">Filter Jobs</h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors"
+            aria-label="Close filters"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] border border-[var(--color-rule)] flex items-center justify-center text-[var(--color-muted)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Location */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+          {/* Location (20 Roxas Barangays Dropdown) */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-700 tracking-wide uppercase">
-              Location
+            <label htmlFor="job-filter-barangay" className="text-xs font-bold text-[var(--color-muted)] tracking-wide uppercase">
+              Roxas Barangay
             </label>
             <div className="relative">
-              <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
+              <MapPin className="w-4 h-4 text-[var(--color-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                id="job-filter-barangay"
                 value={localFilters.location}
                 onChange={(e) => setLocalFilters({ ...localFilters, location: e.target.value })}
-                placeholder="Roxas, Oriental Mindoro or Barangay..."
-                className="w-full h-11 pl-10 pr-4 rounded-2xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none"
-              />
-            </div>
-            {/* Quick Barangay chips */}
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {['Dangay', 'San Vicente', 'Bagumbayan', 'Paclasan'].map((brgy) => (
-                <button
-                  key={brgy}
-                  onClick={() => setLocalFilters({ ...localFilters, location: brgy })}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
-                    localFilters.location.includes(brgy)
-                      ? 'bg-blue-100 text-blue-700 border border-blue-200'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {brgy}
-                </button>
-              ))}
+                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] text-base sm:text-sm font-medium text-[var(--color-ink)] focus:ring-2 focus:ring-[#0B5FFF] focus:outline-none"
+              >
+                <option value="">All 20 Roxas Barangays</option>
+                {ROXAS_BARANGAYS.map((brgy) => (
+                  <option key={brgy} value={brgy}>
+                    {brgy}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -256,18 +256,20 @@ export const JobFilterModal: React.FC<JobFilterModalProps> = ({
           </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex items-center gap-3 p-4 px-6 border-t border-slate-100 bg-slate-50/50">
+        {/* Sticky Footer Actions */}
+        <div className="flex items-center gap-3 p-4 px-5 sm:px-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-[var(--color-rule)] bg-[var(--color-paper)] shrink-0">
           <button
+            type="button"
             onClick={handleReset}
-            className="flex-1 py-3 px-4 rounded-2xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-2"
+            className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-[var(--color-rule)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-            <span>Reset Filter</span>
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--color-muted)]" />
+            <span>Reset</span>
           </button>
           <button
+            type="button"
             onClick={handleApply}
-            className="flex-1 py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 active:scale-[0.99]"
+            className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <Check className="w-4 h-4" />
             <span>Apply Filters</span>

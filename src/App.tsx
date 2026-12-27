@@ -60,6 +60,8 @@ import { motion, AnimatePresence } from 'motion/react';
 
 // Adaptive Layout Shells & Global Modals
 import { DesktopRoleSidebar } from './components/layout/DesktopRoleSidebar';
+import { SeekerLayout } from './components/layout/SeekerLayout';
+import { EmployerLayout } from './components/layout/EmployerLayout';
 import { MobileTopHeader } from './components/layout/MobileTopHeader';
 import { MobileRoleQuickNav } from './components/navbar/MobileRoleQuickNav';
 import { ViewportModeProvider, useViewportMode } from './hooks/useViewportMode';
@@ -215,7 +217,11 @@ function resolveInitialRouteFromPath(pathname: string): { view: string; params: 
   if (normalized === '/peso-portal' || normalized.startsWith('/peso-portal/')) {
     return { view: 'peso-portal-login', params: {} };
   }
-  if (normalized === '/jobs') return { view: 'jobs', params: {} };
+  if (normalized === '/jobs') {
+    const search = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const tab = search?.get('tab') === 'recommended' ? 'recommended' : 'all';
+    return { view: 'jobs', params: { tab } };
+  }
   if (normalized === '/employers') return { view: 'employers', params: {} };
   if (normalized === '/privacy' || normalized === '/privacy-policy') return { view: 'privacy-policy', params: {} };
   if (normalized === '/terms' || normalized === '/terms-of-use') return { view: 'terms-of-use', params: {} };
@@ -228,7 +234,7 @@ function resolveInitialRouteFromPath(pathname: string): { view: string; params: 
 
 function getPathForView(view: string, params?: any): string | null {
   if (view === 'landing') return '/';
-  if (view === 'jobs') return '/jobs';
+  if (view === 'jobs') return params?.tab === 'recommended' ? '/jobs?tab=recommended' : '/jobs';
   if (view === 'employers') return '/employers';
   if (view === 'privacy-policy') return '/privacy-policy';
   if (view === 'terms-of-use') return '/terms-of-use';
@@ -286,6 +292,17 @@ function AppContent() {
     const prevId = prevAuthUserIdRef.current;
     const nextId = currentUser?.id || null;
     prevAuthUserIdRef.current = nextId;
+
+    if (prevId && !nextId) {
+      // Explicit sign-out: replace URL with '/' and return cleanly to LandingPage
+      if (typeof window !== 'undefined') {
+        window.history.replaceState({}, '', '/');
+      }
+      setAuthModalOpen(false);
+      setCurrentView('landing');
+      setViewParams({});
+      return;
+    }
 
     if (!prevId && nextId && currentUser) {
       if (consumePendingOAuthLoginToast()) {
@@ -657,9 +674,21 @@ function AppContent() {
     ((currentView === 'peso-portal-login' || currentView === 'admin-settings') &&
       currentUser?.role !== 'admin') ||
     currentView === 'peso-portal-set-password';
+  const useSeekerShell =
+    Boolean(currentUser) &&
+    currentUser?.role === 'job_seeker' &&
+    !isSetupWizard &&
+    !isStandalonePesoAuth &&
+    currentView !== 'landing';
+  const useEmployerShell =
+    Boolean(currentUser) &&
+    currentUser?.role === 'employer' &&
+    !isSetupWizard &&
+    !isStandalonePesoAuth &&
+    currentView !== 'landing';
   const showDesktopSidebar =
     isDesktop &&
-    Boolean(currentUser) &&
+    currentUser?.role === 'admin' &&
     !isSetupWizard &&
     !isStandalonePesoAuth &&
     currentView !== 'landing';
@@ -667,8 +696,8 @@ function AppContent() {
   return (
     <div className="relative min-h-app-shell [overflow-x:clip]">
       <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
-        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens */}
-        {!isStandalonePesoAuth && (
+        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens and Seeker/Employer dedicated shells */}
+        {!isStandalonePesoAuth && !useSeekerShell && !useEmployerShell && (
           isMobile ? (
             <MobileTopHeader
               currentView={currentView}
@@ -700,47 +729,43 @@ function AppContent() {
           )}
 
           <div className="flex-1 flex flex-col min-w-0">
-            {/* Main View Container */}
-            <main
-              className={`flex-1 min-w-0 ${isMobile
-                  ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x'
-                  : ''
-                }`}
-            >
-              {/* If user tries to access a protected route without permissions */}
-              {isUnauthorized ? (
-                <div className="max-w-xl mx-auto my-16 p-8 bg-[var(--color-paper-2)] rounded-[var(--radius-card)] border border-[var(--color-rule)] shadow-[var(--shadow-card)] text-center space-y-4">
-                  <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-soft)] border border-[var(--color-rule)] text-[var(--color-accent-ink)] flex items-center justify-center mx-auto">
-                    <ShieldAlert className="w-6 h-6" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-xl font-bold text-[var(--color-ink)]">
-                    {!currentUser ? 'Authentication required' : 'Access restricted'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[var(--color-muted)] leading-relaxed">
-                    {!currentUser
-                      ? 'Please sign in to access this role-specific dashboard or management feature.'
-                      : `This page is reserved for authorized accounts. You are currently logged in as a ${currentUser.role.replace(/_/g, ' ')}.`
-                    }
-                  </p>
-                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('landing')}
-                      className="btn btn--quiet w-full sm:w-auto text-xs"
-                    >
-                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                      <span>Return to home page</span>
-                    </button>
-                    {!currentUser && (
+            {/* Main View Container (wrapped in SeekerLayout, EmployerLayout, or Admin/Public main) */}
+            {(() => {
+              const mainContent = isUnauthorized ? (
+                <div className="min-h-[60vh] flex items-center justify-center px-4 py-12 bg-slate-50 dark:bg-slate-950">
+                  <div className="w-full max-w-md p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm text-center space-y-4">
+                    <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400/25 flex items-center justify-center mx-auto">
+                      <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                      {!currentUser ? 'Authentication required' : 'Access restricted'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {!currentUser
+                        ? 'Please sign in to continue to your account.'
+                        : `This page is reserved for authorized accounts. You are currently logged in as a ${currentUser.role.replace(/_/g, ' ')}.`
+                      }
+                    </p>
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
                       <button
                         type="button"
-                        onClick={() => handleOpenAuth('login')}
-                        className="btn btn--primary w-full sm:w-auto text-xs"
+                        onClick={() => handleNavigate('landing')}
+                        className="btn btn--quiet w-full sm:w-auto text-xs min-h-[44px]"
                       >
-                        <LogIn className="w-4 h-4" aria-hidden="true" />
-                        <span>Sign in now</span>
+                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                        <span>Return to home page</span>
                       </button>
-                    )}
+                      {!currentUser && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAuth('login')}
+                          className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <LogIn className="w-4 h-4" aria-hidden="true" />
+                          <span>Sign in now</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -762,6 +787,7 @@ function AppContent() {
                         <JobSearchPage
                           initialQuery={viewParams.query}
                           initialMunicipality={viewParams.municipality}
+                          initialTab={viewParams.tab}
                           onNavigate={handleNavigate}
                         />
                       )}
@@ -949,8 +975,40 @@ function AppContent() {
                     </Suspense>
                   </motion.div>
                 </AnimatePresence>
-              )}
-            </main>
+              );
+
+              if (useSeekerShell) {
+                return (
+                  <SeekerLayout
+                    currentView={currentView}
+                    onNavigate={handleNavigate}
+                    onOpenSubscriptions={() => setIsSubscriptionModalOpen(true)}
+                  >
+                    {mainContent}
+                  </SeekerLayout>
+                );
+              }
+              if (useEmployerShell) {
+                return (
+                  <EmployerLayout
+                    currentView={currentView}
+                    onNavigate={handleNavigate}
+                    onOpenPostJobModal={handleOpenPostJobModalGuarded}
+                  >
+                    {mainContent}
+                  </EmployerLayout>
+                );
+              }
+              return (
+                <main
+                  className={`flex-1 min-w-0 ${
+                    isMobile ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x' : ''
+                  }`}
+                >
+                  {mainContent}
+                </main>
+              );
+            })()}
 
             {/* Modals & Overlays */}
             {isPostJobModalOpen && (
@@ -1063,8 +1121,8 @@ function AppContent() {
           </div>
         </div>
 
-        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens) */}
-        {isMobile && !isStandalonePesoAuth && (
+        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens and Seeker/Employer shells) */}
+        {isMobile && !isStandalonePesoAuth && !useSeekerShell && !useEmployerShell && (
           <MobileRoleQuickNav
             currentView={currentView}
             currentUser={currentUser}
