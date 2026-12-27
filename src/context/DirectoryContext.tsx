@@ -215,12 +215,9 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         if (remoteEmployers.length > 0) {
-          setEmployers((prev) => {
-            const map = new Map<string, EmployerProfile>();
-            prev.forEach((e) => map.set(e.id, e));
-            remoteEmployers.forEach((e) => map.set(e.id, e));
-            return Array.from(map.values());
-          });
+          // Treat Supabase as the authoritative source of truth so deleted employers
+          // are never resurrected from stale localStorage caches.
+          setEmployers(remoteEmployers);
         }
 
         if (remoteSeekers.length > 0) {
