@@ -18,6 +18,21 @@ export const GoogleRolePromptModal: React.FC<GoogleRolePromptModalProps> = ({
 
   if (!pendingGoogleUser) return null;
 
+  // Never render the public role-picker modal on /peso-portal* or for PESO personnel
+  const isOnPesoPortal =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/peso-portal');
+  const pendingAppRole = String(pendingGoogleUser.rawUser?.app_metadata?.role || '')
+    .trim()
+    .toLowerCase();
+  if (
+    isOnPesoPortal ||
+    pendingAppRole === 'peso_head' ||
+    pendingAppRole === 'peso_staff' ||
+    pendingAppRole === 'admin'
+  ) {
+    return null;
+  }
+
   const handleSelect = async (selectedRole: 'job_seeker' | 'employer') => {
     if (submittingRole) return;
     setSubmittingRole(selectedRole);

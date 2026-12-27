@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { supabase } from '../../lib/supabase';
 import {
   BarChart,
   Bar,
@@ -99,6 +100,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   const [announcementText, setAnnouncementText] = useState('');
   const [announcementAudience, setAnnouncementAudience] = useState<'all' | 'job_seeker' | 'employer'>('all');
+
+  const [pesoAppRole, setPesoAppRole] = useState<string>('peso_head');
+  const [pesoAssignedModules, setPesoAssignedModules] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        const meta = data?.session?.user?.app_metadata || {};
+        const role = String(meta.role || '').trim().toLowerCase();
+        if (role) setPesoAppRole(role);
+        if (role === 'peso_staff' && Array.isArray(meta.assigned_modules)) {
+          setPesoAssignedModules(meta.assigned_modules as string[]);
+        } else {
+          setPesoAssignedModules(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const hasModule = (moduleKey: string): boolean => {
+    if (pesoAppRole !== 'peso_staff' || !pesoAssignedModules) return true;
+    return pesoAssignedModules.includes(moduleKey);
+  };
 
   // 1. Employer Verification Queue (single source of truth via evaluateEmployerVerification)
   const employerVerificationStats = useMemo(() => {
@@ -294,23 +324,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsEncodeWalkInOpen(true)}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
-          >
-            <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>+ Encode Walk-In Bio-Data</span>
-          </button>
+          {hasModule('walk_ins') && (
+            <button
+              type="button"
+              onClick={() => setIsEncodeWalkInOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
+            >
+              <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>+ Encode Walk-In Bio-Data</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setIsBulletinModalOpen(true)}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--color-paper-2)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] border border-[var(--color-rule)] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
-          >
-            <Megaphone className="w-4 h-4 text-[#0B5FFF] dark:text-blue-400 shrink-0" aria-hidden="true" />
-            <span>Post Bulletin</span>
-          </button>
+          {hasModule('lra_events') && (
+            <button
+              type="button"
+              onClick={() => setIsBulletinModalOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--color-paper-2)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] border border-[var(--color-rule)] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#0B5FFF]"
+            >
+              <Megaphone className="w-4 h-4 text-[#0B5FFF] dark:text-blue-400 shrink-0" aria-hidden="true" />
+              <span>Post Bulletin</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -501,13 +535,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   Walk-In Match Outreach Queue
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('admin-job-matching')}
-                className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
-              >
-                View All ({walkInPendingMatches.length})
-              </button>
+              {(hasModule('walk_ins') || hasModule('job_matching')) && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin-job-matching')}
+                  className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                >
+                  View All ({walkInPendingMatches.length})
+                </button>
+              )}
             </div>
 
             {walkInPendingMatches.length === 0 ? (
@@ -566,14 +602,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             <h2 className="text-sm sm:text-base font-bold text-[var(--color-ink)] truncate">
               Top Skill Gaps
             </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('admin-reports')}
-              className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
-            >
-              <span>View Full Analytics</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            {hasModule('reports') && (
+              <button
+                type="button"
+                onClick={() => onNavigate('admin-reports')}
+                className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <span>View Full Analytics</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {skillGapData.length === 0 ? (
@@ -650,13 +688,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   Upcoming LRA Events
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('admin-lra')}
-                className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
-              >
-                Manage LRA
-              </button>
+              {hasModule('lra_events') && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin-lra')}
+                  className="text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline shrink-0 cursor-pointer"
+                >
+                  Manage LRA
+                </button>
+              )}
             </div>
 
             {upcomingLras.length === 0 ? (
