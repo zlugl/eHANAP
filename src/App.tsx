@@ -304,9 +304,6 @@ function AppContent() {
           const done = isSeekerProfileComplete(currentUser, currentSeekerProfile);
           setCurrentView(done ? 'seeker-dashboard' : 'seeker-profile-setup');
         }
-      } else if (currentView === 'peso-portal-login' && currentUser.role === 'admin') {
-        setAuthModalOpen(false);
-        setCurrentView('admin-dashboard');
       }
     }
   }, [currentUser, currentEmployerProfile, currentSeekerProfile, currentView, dismissToast, showLoginSuccessToast]);
