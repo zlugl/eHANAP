@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ROXAS_MUNICIPALITY, ROXAS_BARANGAYS } from '../../constants';
+import { CourseAutocompleteInput } from '../common/CourseAutocompleteInput';
 import { TESDA_CERTIFICATIONS_LIST, PRACTICAL_SKILLS_LIST } from '../../data/pesoLguData';
 import { parseResumeFile } from '../../utils/resumeParser';
 import {
@@ -562,12 +563,13 @@ export const EncodeWalkInModal: React.FC<EncodeWalkInModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Course / Degree / Strand (if applicable)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. BS Hospitality Management or TVL Strand"
+                <CourseAutocompleteInput
                   value={primaryDegree}
-                  onChange={e => setPrimaryDegree(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
+                  onChange={setPrimaryDegree}
+                  educationLevel={educationCategory}
+                  placeholder="E.G. BS HOSPITALITY MANAGEMENT OR TVL STRAND"
+                  showHelperCaption={false}
+                  className="min-h-[42px] bg-white dark:bg-slate-800"
                 />
               </div>
 

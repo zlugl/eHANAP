@@ -18,6 +18,7 @@ import {
 import { EmployerProfile, JobPost, JobSeekerProfile, ResumeFile } from '../../types';
 import { SecureDocumentFile, SecureDocumentViewer } from '../SecureDocumentViewer';
 import { resumeToSecureDocument } from '../../utils/secureDocumentHelper';
+import { getJobSeekingStatusDisplay } from '../../utils/jobSeekingStatus';
 
 export interface DetailedProfileViewProps {
   profileType: 'job_seeker' | 'employer';
@@ -32,6 +33,8 @@ export interface DetailedProfileViewProps {
   onRemovePhoto?: () => void;
   onUploadResume?: () => void;
   onViewResume?: (resume: ResumeFile) => void;
+  jobSeekingStatus?: string | null;
+  onOpenJobSeekingStatus?: () => void;
   employerJobs?: JobPost[];
   onSelectJob?: (jobId: string) => void;
   /** Owner-only supplemental sections (e.g., Employer PESO verification documents or Seeker resume tools) */
@@ -50,6 +53,8 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
   onRemovePhoto,
   onUploadResume,
   onViewResume,
+  jobSeekingStatus,
+  onOpenJobSeekingStatus,
   employerJobs = [],
   onSelectJob,
   extraOwnerSections,
@@ -144,7 +149,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
               <button
                 type="button"
                 onClick={onEditInfo}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] text-[#FFFFFF] text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Edit2 className="w-3.5 h-3.5" />
                 <span>Edit Info</span>
@@ -197,7 +202,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
-                      className="w-full py-2.5 px-4 rounded-full bg-[#111111] hover:bg-[#262626] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="w-full min-h-[44px] py-2.5 px-4 rounded-full bg-white border border-slate-200 text-slate-900 hover:bg-slate-50 dark:bg-slate-900 dark:border-white/15 dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>{photoUrl ? 'Change Profile Picture' : 'Upload Profile Picture'}</span>
@@ -225,6 +230,39 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
                   {headline && (
                     <p className="text-sm text-[#6B7280] font-medium mt-1">{headline}</p>
                   )}
+
+                  {/* Live Job Seeking Status Pill */}
+                  {(() => {
+                    const statusInfo = getJobSeekingStatusDisplay(
+                      jobSeekingStatus !== undefined
+                        ? jobSeekingStatus
+                        : (seekerProfile as any)?.jobSeekingStatus
+                    );
+                    if (isOwner && onOpenJobSeekingStatus) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={onOpenJobSeekingStatus}
+                          title={statusInfo.subtitle}
+                          aria-label={`Job seeking status: ${statusInfo.label}. Click to change.`}
+                          className={`mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] max-w-full rounded-full border text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer ${statusInfo.badgeClass}`}
+                        >
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${statusInfo.dotClass}`} aria-hidden="true" />
+                          <span className="truncate">{statusInfo.label}</span>
+                          <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                        </button>
+                      );
+                    }
+                    return (
+                      <span
+                        title={statusInfo.subtitle}
+                        className={`mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] max-w-full rounded-full border text-xs font-semibold ${statusInfo.badgeClass}`}
+                      >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${statusInfo.dotClass}`} aria-hidden="true" />
+                        <span className="truncate">{statusInfo.label}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <hr className="border-[#EAEAEA]" />

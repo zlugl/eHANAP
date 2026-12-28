@@ -24,6 +24,10 @@ const NotFoundPage = lazy(() => import('./views/NotFoundPage').then(m => ({ defa
 const SeekerDashboard = lazy(() => import('./views/seeker/SeekerDashboard').then(m => ({ default: m.SeekerDashboard })));
 const SeekerApplicationsPage = lazy(() => import('./views/seeker/SeekerApplicationsPage').then(m => ({ default: m.SeekerApplicationsPage })));
 const SeekerInterviewsPage = lazy(() => import('./views/seeker/SeekerInterviewsPage').then(m => ({ default: m.SeekerInterviewsPage })));
+const SeekerNotificationsPage = lazy(() => import('./views/seeker/SeekerNotificationsPage').then(m => ({ default: m.SeekerNotificationsPage })));
+const SeekerResumeBuilderPage = lazy(() => import('./views/seeker/SeekerResumeBuilderPage').then(m => ({ default: m.SeekerResumeBuilderPage })));
+const SeekerResumePreviewPage = lazy(() => import('./views/seeker/SeekerResumePreviewPage').then(m => ({ default: m.SeekerResumePreviewPage })));
+const SeekerAtsCheckPage = lazy(() => import('./views/seeker/SeekerAtsCheckPage').then(m => ({ default: m.SeekerAtsCheckPage })));
 const SeekerProfilePage = lazy(() => import('./views/seeker/SeekerProfilePage').then(m => ({ default: m.SeekerProfilePage })));
 const SeekerProfileSetupWizard = lazy(() => import('./views/seeker/SeekerProfileSetupWizard').then(m => ({ default: m.SeekerProfileSetupWizard })));
 
@@ -94,6 +98,10 @@ const KNOWN_VIEWS = new Set([
   'seeker-dashboard',
   'seeker-applications',
   'seeker-interviews',
+  'seeker-notifications',
+  'seeker-resume-builder',
+  'seeker-resume-preview',
+  'seeker-ats-check',
   'seeker-profile-setup',
   'seeker-profile',
   'employer-dashboard',
@@ -663,6 +671,7 @@ function AppContent() {
 
   const isSetupWizard =
     currentView === 'seeker-profile-setup' || currentView === 'employer-profile-setup';
+  const isSeekerSetupWizard = currentView === 'seeker-profile-setup';
   const isSeekerIncomplete =
     currentUser?.role === 'job_seeker' &&
     !isSeekerProfileComplete(currentUser, currentSeekerProfile);
@@ -689,8 +698,8 @@ function AppContent() {
   return (
     <div className="relative min-h-app-shell [overflow-x:clip]">
       <div className="min-h-app-shell flex flex-col bg-[var(--color-paper)] text-[var(--color-ink)] font-body antialiased relative [overflow-x:clip]">
-        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens and Seeker dedicated shell */}
-        {!isStandalonePesoAuth && !useSeekerShell && (
+        {/* Top Navigation Chrome: Hidden on standalone /peso-portal auth screens, Seeker dedicated shell, and Seeker setup wizard */}
+        {!isStandalonePesoAuth && !useSeekerShell && !isSeekerSetupWizard && (
           isMobile ? (
             <MobileTopHeader
               currentView={currentView}
@@ -836,6 +845,35 @@ function AppContent() {
 
                       {currentView === 'seeker-interviews' && (
                         <SeekerInterviewsPage onNavigate={handleNavigate} />
+                      )}
+
+                      {currentView === 'seeker-notifications' && (
+                        <SeekerNotificationsPage
+                          onNavigate={handleNavigate}
+                          onBack={navHistory.length > 0 ? handleGoBack : () => handleNavigate('seeker-dashboard')}
+                        />
+                      )}
+
+                      {currentView === 'seeker-resume-builder' && (
+                        <SeekerResumeBuilderPage
+                          onNavigate={handleNavigate}
+                          onBack={() => handleNavigate('seeker-profile')}
+                          resumeId={viewParams?.resumeId}
+                        />
+                      )}
+
+                      {currentView === 'seeker-resume-preview' && (
+                        <SeekerResumePreviewPage
+                          onNavigate={handleNavigate}
+                          onBack={() => handleNavigate('seeker-profile')}
+                        />
+                      )}
+
+                      {currentView === 'seeker-ats-check' && (
+                        <SeekerAtsCheckPage
+                          onNavigate={handleNavigate}
+                          onBack={() => handleNavigate('seeker-profile')}
+                        />
                       )}
 
                       {currentView === 'seeker-profile-setup' && (
@@ -984,7 +1022,7 @@ function AppContent() {
               return (
                 <main
                   className={`flex-1 min-w-0 ${
-                    isMobile ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x' : ''
+                    isMobile && !isSeekerSetupWizard ? 'pb-[calc(6rem+env(safe-area-inset-bottom,0px))] safe-x' : ''
                   }`}
                 >
                   {mainContent}
@@ -1098,13 +1136,13 @@ function AppContent() {
             {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
             <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
 
-            {/* Footer (hidden on standalone /peso-portal auth screens) */}
-            {!isStandalonePesoAuth && <Footer onNavigate={handleNavigate} />}
+            {/* Footer (hidden on standalone /peso-portal auth screens and Seeker setup wizard) */}
+            {!isStandalonePesoAuth && !isSeekerSetupWizard && <Footer onNavigate={handleNavigate} />}
           </div>
         </div>
 
-        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens and Seeker shell) */}
-        {isMobile && !isStandalonePesoAuth && !useSeekerShell && (
+        {/* Role-Specific Fixed Mobile Bottom Navigation (hidden on standalone /peso-portal auth screens, Seeker shell, and Seeker setup wizard) */}
+        {isMobile && !isStandalonePesoAuth && !useSeekerShell && !isSeekerSetupWizard && (
           <MobileRoleQuickNav
             currentView={currentView}
             currentUser={currentUser}

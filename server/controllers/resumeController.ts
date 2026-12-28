@@ -162,3 +162,86 @@ export const handleAtsResumeCheck: express.RequestHandler = async (req, res) => 
     });
   }
 };
+
+export const handleEnhanceResumeBullets = async (req: express.Request, res: express.Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const sectionType = String(body.sectionType || 'experience').trim().toLowerCase();
+    const roleOrTitle = String(body.title || '').trim();
+    const organization = String(body.organization || '').trim();
+    const rawNotes = String(body.notes || '').trim();
+
+    if (!rawNotes || rawNotes.length < 5) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter a short note or draft before using Polish with AI.',
+      });
+    }
+
+    const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return res.status(503).json({
+        success: false,
+        error: 'AI polishing service is currently unavailable. You can still edit and export your resume manually.',
+      });
+    }
+
+    const prompt =
+      sectionType === 'summary'
+        ? `Rewrite the following job seeker notes into a concise 2-3 sentence ATS-friendly Professional Summary. Rules: Do NOT invent employers, tools, degrees, or metrics. Avoid first-person pronouns ("I", "my", "me"). Preserve exact hard-skill keywords. Return ONLY a strict JSON array containing 1 plain-text string.\n\nRole/Headline: ${roleOrTitle}\nNotes: ${rawNotes}`
+        : `Rewrite the following raw notes into 2 to 4 concise ATS-friendly resume bullet points using Action Verb + Task + Impact format. Rules: Do NOT invent employers, tools, degrees, or metrics. Avoid first-person pronouns ("I", "my", "me"). Preserve exact hard-skill keywords and acronyms. Return ONLY a strict JSON array of plain-text strings with no leading bullet symbols.\n\nSection: ${sectionType}\nRole/Title: ${roleOrTitle}\nOrganization: ${organization}\nNotes: ${rawNotes}`;
+
+    const geminiResp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.25,
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+
+    if (!geminiResp.ok) {
+      return res.status(502).json({
+        success: false,
+        error: 'AI service returned an error. Please try again or edit manually.',
+      });
+    }
+
+    const payload: any = await geminiResp.json();
+    const rawText = String(payload?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      const match = rawText.match(/\[[\s\S]*\]/);
+      parsed = match ? JSON.parse(match[0]) : [];
+    }
+
+    const bullets = Array.isArray(parsed)
+      ? parsed
+          .map((item) => String(item || '').replace(/^[•\-*]\s*/, '').trim())
+          .filter((s) => s.length > 0)
+          .slice(0, 4)
+      : [];
+
+    if (bullets.length === 0) {
+      return res.status(502).json({
+        success: false,
+        error: 'AI did not return valid suggestions. Please refine your notes and try again.',
+      });
+    }
+
+    return res.json({ success: true, bullets });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      error: error?.message || 'Failed to polish resume text.',
+    });
+  }
+};

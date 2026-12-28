@@ -1,4 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bell,
+  Check,
+  ChevronDown,
+  FileUp,
+  Loader2,
+  LogOut,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { markProfileCompletedInStorage } from '../../utils/routeGuards';
 import {
@@ -11,547 +25,1093 @@ import {
   computeAgeFromDob,
 } from '../../utils/resumeExtractorCore';
 import { parseResumeFile } from '../../utils/resumeParser';
+import { ROXAS_BARANGAYS } from '../../constants';
+import { CourseAutocompleteInput } from '../../components/common/CourseAutocompleteInput';
 import { JobSeekerProfile } from '../../types';
-import { Sparkles, ArrowRight, Lock } from 'lucide-react';
-import {
-  distributeExtractedSkills,
-  WizardStepResumeUpload,
-  WizardStepPersonalEducation,
-  WizardStepSkillsInventory,
-  WizardStepJobPreferences,
-  WizardStepValidation,
-  SkillCategoryKey,
-} from './wizard';
+import { distributeExtractedSkills } from './wizard';
 
 interface SeekerProfileSetupWizardProps {
   onComplete: (view: string, params?: any) => void;
   onNavigate: (view: string, params?: any) => void;
 }
 
-const STEP_TITLES: Record<number, string> = {
-  1: 'Upload Resume / Bio-data',
-  2: 'Review & Edit Personal Info & Education',
-  3: 'Skills Inventory',
-  4: 'Job Preferences',
-  5: 'Profile Validation & Done',
+const EDUCATION_OPTIONS = [
+  'College Graduate',
+  'Undergraduate',
+  'Senior High School',
+  'High School Graduate',
+  'Vocational / TESDA',
+  'Out-of-School Youth',
+];
+
+const JOB_TYPE_OPTIONS = [
+  'Full-time',
+  'Part-time',
+  'Contract',
+  'Temporary',
+  'Internship',
+];
+
+const EXPERIENCE_LEVEL_OPTIONS = [
+  'Internship',
+  'Entry level',
+  'Associate',
+  'Mid-Senior level',
+  'Supervisory / Lead',
+  'Managerial / Executive',
+];
+
+const WORK_MODEL_OPTIONS = ['On-site', 'Hybrid', 'Remote'];
+
+const COMMON_ROXAS_ROLES = [
+  'Service Crew',
+  'Cashier',
+  'Kitchen Staff',
+  'Sales Associate',
+  'Delivery Rider / Driver',
+  'Admin Assistant',
+  'Accountant / Bookkeeper',
+  'Office Clerk',
+  'Customer Service',
+  'IT / Software Developer',
+  'Graphic Designer',
+  'HR Staff',
+  'Barista',
+  'Waitstaff',
+  'Housekeeping',
+];
+
+type WizardScreen = 1 | 2 | 3 | 4 | 5 | 6;
+
+const normalizePhoneDigits = (raw: string): string => {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('63') && digits.length >= 12) return digits.slice(2, 12);
+  if (digits.startsWith('0') && digits.length >= 11) return digits.slice(1, 11);
+  return digits.slice(0, 10);
 };
 
-export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> = ({ onComplete }) => {
-  const { currentUser, currentSeekerProfile, updateJobSeekerProfile, addNotification, showToast } = useApp();
+export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> = ({
+  onComplete,
+}) => {
+  const {
+    currentUser,
+    currentSeekerProfile,
+    jobPosts,
+    updateJobSeekerProfile,
+    addNotification,
+    showToast,
+    logout,
+  } = useApp();
 
-  const [currentStep, setCurrentStep] = useState<number>(1);
-  const [isProcessingFile, setIsProcessingFile] = useState<boolean>(false);
-  const [extractionSuccess, setExtractionSuccess] = useState<boolean>(false);
-  const [activeFileName, setActiveFileName] = useState<string>('');
-  const [photoSkippedForNow, setPhotoSkippedForNow] = useState<boolean>(false);
+  // Active screen (1 = Profile, 2..5 = 1/4..4/4 Preferences, 6 = Notification Access)
+  const [screen, setScreen] = useState<WizardScreen>(1);
+  const [showResumeSubView, setShowResumeSubView] = useState(false);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
 
-  // Personal & Contact state (blank defaults until user enters or auto-fills via resume)
-  const [profilePicture, setProfilePicture] = useState(currentSeekerProfile?.profilePicture || currentUser?.avatar || '');
+  // Photo state (strictly blank unless user uploads)
+  const [profilePicture, setProfilePicture] = useState<string>(
+    currentSeekerProfile?.profilePicture || ''
+  );
+  const [photoError, setPhotoError] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Resume auto-fill state
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [activeFileName, setActiveFileName] = useState('');
+  const [uploadedResumeObj, setUploadedResumeObj] = useState<any>(null);
+  const resumeInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Screen 1 — Personal & Education fields
   const [firstName, setFirstName] = useState(currentSeekerProfile?.firstName || '');
   const [middleName, setMiddleName] = useState(currentSeekerProfile?.middleName || '');
   const [lastName, setLastName] = useState(currentSeekerProfile?.lastName || '');
-  const [dateOfBirth, setDateOfBirth] = useState(currentSeekerProfile?.dateOfBirth || '');
-  const [age, setAge] = useState<string>(currentSeekerProfile?.age ? String(currentSeekerProfile.age) : '');
-  const [civilStatus, setCivilStatus] = useState<string>(currentSeekerProfile?.civilStatus || '');
-  const [sex, setSex] = useState<string>(currentSeekerProfile?.sex || '');
-  const [contactNumber, setContactNumber] = useState(currentSeekerProfile?.contactNumber || '');
-  const [email, setEmail] = useState(currentSeekerProfile?.email || '');
-  const [address, setAddress] = useState(currentSeekerProfile?.address || '');
+  const [phoneDigits, setPhoneDigits] = useState(
+    normalizePhoneDigits(currentSeekerProfile?.contactNumber || '')
+  );
+  const [sex, setSex] = useState(currentSeekerProfile?.sex || '');
   const [barangay, setBarangay] = useState(currentSeekerProfile?.barangay || '');
-  const [municipality, setMunicipality] = useState(currentSeekerProfile?.municipality || '');
-
-  // Education state
-  const [educationalAttainment, setEducationalAttainment] = useState(currentSeekerProfile?.educationalAttainment || '');
+  const [educationalAttainment, setEducationalAttainment] = useState(
+    currentSeekerProfile?.educationalAttainment || ''
+  );
+  const [dateOfBirth, setDateOfBirth] = useState(currentSeekerProfile?.dateOfBirth || '');
+  const [civilStatus, setCivilStatus] = useState(currentSeekerProfile?.civilStatus || '');
   const [primaryDegree, setPrimaryDegree] = useState(currentSeekerProfile?.primaryDegree || '');
-  const [school, setSchool] = useState(currentSeekerProfile?.education?.[0]?.school || '');
-  const [yearGraduated, setYearGraduated] = useState<string>(
-    currentSeekerProfile?.education?.[0]?.yearGraduated ? String(currentSeekerProfile.education[0].yearGraduated) : ''
-  );
 
-  // Work Experience & Summary state (auto-filled from resume)
-  const [professionalSummary, setProfessionalSummary] = useState(currentSeekerProfile?.professionalSummary || '');
-  const [workExperience, setWorkExperience] = useState<any[]>(currentSeekerProfile?.workExperience || []);
-  const [extractedCertifications, setExtractedCertifications] = useState<any[]>(currentSeekerProfile?.certifications || []);
-
-  // 6 Skill categories state
-  const [tradeSkills, setTradeSkills] = useState<string[]>(currentSeekerProfile?.tradeSkills || []);
-  const [adminSkills, setAdminSkills] = useState<string[]>(currentSeekerProfile?.administrativeSkills || []);
-  const [serviceSkills, setServiceSkills] = useState<string[]>(currentSeekerProfile?.serviceHospitalitySkills || []);
-  const [salesSkills, setSalesSkills] = useState<string[]>(currentSeekerProfile?.salesCustomerSkills || []);
-  const [itSkills, setItSkills] = useState<string[]>(currentSeekerProfile?.itCreativeSkills || currentSeekerProfile?.technicalSkills || []);
-  const [softSkills, setSoftSkills] = useState<string[]>(currentSeekerProfile?.softSkills || []);
-
-  // Step 4: Job Preferences state (starts blank until user selects)
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    currentSeekerProfile?.jobPreferences?.categories || []
+  // Extracted resume extras (preserved silently when auto-filled)
+  const [professionalSummary, setProfessionalSummary] = useState(
+    currentSeekerProfile?.professionalSummary || ''
   );
-  const [selectedLocations, setSelectedLocations] = useState<string[]>(
-    currentSeekerProfile?.jobPreferences?.locations || []
+  const [workExperience, setWorkExperience] = useState<any[]>(
+    currentSeekerProfile?.workExperience || []
   );
-  const [selectedEmpTypes, setSelectedEmpTypes] = useState<string[]>(
-    currentSeekerProfile?.jobPreferences?.employmentTypes || []
+  const [extractedCertifications, setExtractedCertifications] = useState<any[]>(
+    currentSeekerProfile?.certifications || []
   );
-  const [selectedSalary, setSelectedSalary] = useState<string>(
-    currentSeekerProfile?.jobPreferences?.minSalary || ''
-  );
+  const [extractedSkills, setExtractedSkills] = useState<{
+    trade: string[];
+    admin: string[];
+    service: string[];
+    sales: string[];
+    it: string[];
+    soft: string[];
+  }>({
+    trade: currentSeekerProfile?.tradeSkills || [],
+    admin: currentSeekerProfile?.administrativeSkills || [],
+    service: currentSeekerProfile?.serviceHospitalitySkills || [],
+    sales: currentSeekerProfile?.salesCustomerSkills || [],
+    it: currentSeekerProfile?.itCreativeSkills || currentSeekerProfile?.technicalSkills || [],
+    soft: currentSeekerProfile?.softSkills || [],
+  });
 
-  // Resume File details for active document storage
-  const [uploadedResumeObj, setUploadedResumeObj] = useState<any>(null);
+  // Screens 2–5 — Preferences
+  const existingPrefs: any = currentSeekerProfile?.jobPreferences || {};
+  const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>(
+    Array.isArray(existingPrefs.employmentTypes) ? existingPrefs.employmentTypes : []
+  );
+  const [selectedExperienceLevels, setSelectedExperienceLevels] = useState<string[]>(
+    Array.isArray(existingPrefs.experienceLevels) ? existingPrefs.experienceLevels : []
+  );
+  const [selectedWorkModels, setSelectedWorkModels] = useState<string[]>(
+    Array.isArray(existingPrefs.workModels) ? existingPrefs.workModels : []
+  );
+  const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>(
+    Array.isArray(existingPrefs.categories) ? existingPrefs.categories : []
+  );
+  const [titleSearch, setTitleSearch] = useState('');
 
-  const skillSetters: Record<SkillCategoryKey, React.Dispatch<React.SetStateAction<string[]>>> = {
-    trade: setTradeSkills,
-    admin: setAdminSkills,
-    service: setServiceSkills,
-    sales: setSalesSkills,
-    it: setItSkills,
-    soft: setSoftSkills,
+  // Submission state
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Merge live Roxas job post titles with common local roles
+  const availableJobTitles = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const addUnique = (val: string) => {
+      const trimmed = val.trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(trimmed);
+    };
+    (jobPosts || []).forEach((jp) => {
+      if (jp.status === 'active' || jp.status === 'open') {
+        if (jp.title) addUnique(jp.title);
+      }
+    });
+    COMMON_ROXAS_ROLES.forEach(addUnique);
+    selectedJobTitles.forEach(addUnique);
+    return list;
+  }, [jobPosts, selectedJobTitles]);
+
+  const filteredJobTitles = useMemo(() => {
+    const q = titleSearch.trim().toLowerCase();
+    if (!q) return availableJobTitles;
+    return availableJobTitles.filter((t) => t.toLowerCase().includes(q));
+  }, [availableJobTitles, titleSearch]);
+
+  const canAddCustomTitle = useMemo(() => {
+    const q = titleSearch.trim();
+    if (!q) return false;
+    return !availableJobTitles.some((t) => t.toLowerCase() === q.toLowerCase());
+  }, [availableJobTitles, titleSearch]);
+
+  const toggleItem = (
+    value: string,
+    list: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
   };
 
+  // Photo upload handler
   const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      showToast({ type: 'alert', title: 'Image File Too Large', message: 'Please choose an image file under 5MB.' });
+      showToast({
+        type: 'alert',
+        title: 'Image Too Large',
+        message: 'Please choose an image file under 5MB.',
+      });
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       setProfilePicture(reader.result as string);
-      setPhotoSkippedForNow(false);
-      showToast({ type: 'success', title: 'Profile Photo Uploaded', message: 'Your custom profile picture preview has been updated.' });
+      setPhotoError(false);
     };
     reader.readAsDataURL(file);
   };
 
-  const handleSkipPhoto = () => {
-    setProfilePicture('');
-    setPhotoSkippedForNow(true);
-    showToast({ type: 'info', title: 'Profile Picture Skipped for Now', message: 'Your profile picture area will remain blank. You can upload one anytime in Profile Settings.' });
-  };
-
-  const processUploadedFile = async (file: File) => {
+  // Resume upload & AI extraction handler
+  const handleResumeUpload = async (file: File) => {
     setIsProcessingFile(true);
     setActiveFileName(file.name);
-
     try {
-      const extractedData: ExtractedResumePayload = await parseResumeFile(file);
+      const extracted: ExtractedResumePayload = await parseResumeFile(file);
 
-      const cleanFirst = formatProperName(extractedData.firstName);
-      const cleanMiddle = formatProperName(extractedData.middleName);
-      const cleanLast = formatProperName(extractedData.lastName);
-      const normalizedCivil = normalizeCivilStatus(extractedData.civilStatus);
-      const normalizedSexVal = normalizeSex(extractedData.sex);
-      const normalizedBrgy = normalizeBarangay(extractedData.barangay, extractedData.address);
-      const normalizedAttainment = normalizeEducationalAttainment(extractedData.educationalAttainment, extractedData.primaryDegree);
-      const resolvedAge = (typeof extractedData.age === 'number' && extractedData.age > 0)
-        ? String(extractedData.age)
-        : computeAgeFromDob(extractedData.dateOfBirth);
+      const cleanFirst = formatProperName(extracted.firstName);
+      const cleanMiddle = formatProperName(extracted.middleName);
+      const cleanLast = formatProperName(extracted.lastName);
+      const normSex = normalizeSex(extracted.sex);
+      const normBrgy = normalizeBarangay(extracted.barangay, extracted.address);
+      const normEdu = normalizeEducationalAttainment(
+        extracted.educationalAttainment,
+        extracted.primaryDegree
+      );
+      const normCivil = normalizeCivilStatus(extracted.civilStatus);
 
-      if (cleanFirst) setFirstName(cleanFirst);
-      if (cleanMiddle) setMiddleName(cleanMiddle);
-      if (cleanLast) setLastName(cleanLast);
-      if (extractedData.email) setEmail(extractedData.email);
-      if (extractedData.contactNumber) setContactNumber(extractedData.contactNumber);
-
-      setDateOfBirth(extractedData.dateOfBirth ? extractedData.dateOfBirth.trim() : '');
-      setAge(resolvedAge || '');
-      if (normalizedCivil) setCivilStatus(normalizedCivil);
-      setSex(normalizedSexVal || '');
-      if (extractedData.address) {
-        setAddress(extractedData.address);
-      } else if (normalizedBrgy) {
-        setAddress(`Brgy. ${normalizedBrgy}, Roxas, Oriental Mindoro`);
+      if (cleanFirst) setFirstName(cleanFirst.toUpperCase());
+      if (cleanMiddle) setMiddleName(cleanMiddle.toUpperCase());
+      if (cleanLast) setLastName(cleanLast.toUpperCase());
+      if (extracted.contactNumber) {
+        setPhoneDigits(normalizePhoneDigits(extracted.contactNumber));
       }
-      if (normalizedBrgy) setBarangay(normalizedBrgy);
-      if (extractedData.municipality) setMunicipality(extractedData.municipality);
-
-      if (normalizedAttainment) setEducationalAttainment(normalizedAttainment);
-      if (extractedData.primaryDegree) setPrimaryDegree(extractedData.primaryDegree);
-      if (extractedData.school) setSchool(extractedData.school);
-      if (extractedData.yearGraduated) setYearGraduated(String(extractedData.yearGraduated));
-      if (extractedData.professionalSummary) setProfessionalSummary(extractedData.professionalSummary);
-
-      if (extractedData.workExperience && Array.isArray(extractedData.workExperience) && extractedData.workExperience.length > 0) {
-        setWorkExperience(extractedData.workExperience);
-      } else if (typeof extractedData.extractedExperienceYears === 'number' && extractedData.extractedExperienceYears > 0) {
-        setWorkExperience([{
-          id: `exp-${Date.now()}`,
-          company: 'Previous Employer (Extracted from Resume)',
-          position: extractedData.primaryDegree ? `${extractedData.primaryDegree} Specialist` : 'Experienced Professional',
-          startDate: String(new Date().getFullYear() - Math.max(1, Math.round(extractedData.extractedExperienceYears))),
-          endDate: 'Present',
-          isCurrent: false,
-          responsibilities: extractedData.professionalSummary || 'Work experience extracted from uploaded resume.',
-          yearsOfExperience: extractedData.extractedExperienceYears,
-        }]);
+      if (normSex) setSex(normSex);
+      if (normBrgy) setBarangay(normBrgy);
+      if (normEdu) setEducationalAttainment(normEdu);
+      if (extracted.dateOfBirth) setDateOfBirth(extracted.dateOfBirth.trim());
+      if (normCivil) setCivilStatus(normCivil);
+      if (extracted.primaryDegree) setPrimaryDegree(extracted.primaryDegree.toUpperCase());
+      if (extracted.professionalSummary) setProfessionalSummary(extracted.professionalSummary);
+      if (Array.isArray(extracted.workExperience) && extracted.workExperience.length > 0) {
+        setWorkExperience(extracted.workExperience);
+      }
+      if (Array.isArray(extracted.certifications) && extracted.certifications.length > 0) {
+        setExtractedCertifications(extracted.certifications);
       }
 
-      if (extractedData.certifications && Array.isArray(extractedData.certifications) && extractedData.certifications.length > 0) {
-        setExtractedCertifications(extractedData.certifications.map((c: any, idx: number) =>
-          typeof c === 'string'
-            ? { id: `cert-${Date.now()}-${idx}`, name: c, issuingOrganization: 'Verified Certification', dateObtained: new Date().toISOString().split('T')[0] }
-            : c
-        ));
+      const rawSkills = [
+        ...(extracted.tradeSkills || []),
+        ...(extracted.administrativeSkills || []),
+        ...(extracted.serviceHospitalitySkills || []),
+        ...(extracted.salesCustomerSkills || []),
+        ...(extracted.itCreativeSkills || []),
+        ...(extracted.technicalSkills || []),
+        ...(extracted.softSkills || []),
+      ];
+      if (rawSkills.length > 0) {
+        const distributed = distributeExtractedSkills(rawSkills);
+        setExtractedSkills({
+          trade: distributed.trade || [],
+          admin: distributed.admin || [],
+          service: distributed.service || [],
+          sales: distributed.sales || [],
+          it: distributed.it || [],
+          soft: distributed.soft || [],
+        });
       }
-
-      const skills = distributeExtractedSkills(extractedData);
-      setTradeSkills(skills.tradeSkills);
-      setAdminSkills(skills.adminSkills);
-      setServiceSkills(skills.serviceSkills);
-      setSalesSkills(skills.salesSkills);
-      setItSkills(skills.itSkills);
-      setSoftSkills(skills.softSkills);
-
-      const parsedCandidateName = [extractedData.firstName, extractedData.middleName, extractedData.lastName]
-        .filter(Boolean).map(s => (s || '').trim()).filter(Boolean).join(' ');
 
       setUploadedResumeObj({
-        id: `resume-${Date.now()}`,
+        id: `res_${Date.now()}`,
         fileName: file.name,
-        fileType: file.type || 'application/pdf',
-        fileSize: file.size || 102400,
+        fileSize: `${(file.size / 1024).toFixed(1)} KB`,
         uploadedAt: new Date().toISOString(),
-        parsedDegree: extractedData.primaryDegree || 'Educational Attainment',
-        parsedSkills: Array.from(new Set([...skills.tradeSkills, ...skills.adminSkills, ...skills.serviceSkills, ...skills.salesSkills, ...skills.itSkills, ...skills.softSkills])),
-        parsedAttainment: normalizedAttainment,
-        candidateName: parsedCandidateName || undefined,
-        firstName: extractedData.firstName || undefined,
-        middleName: extractedData.middleName || undefined,
-        lastName: extractedData.lastName || undefined,
-        isPrimary: true,
+        isActive: true,
       });
 
-      setExtractionSuccess(true);
-      showToast({ title: 'Resume Extracted Successfully', message: 'Personal details, education, skills, and work experience have been auto-filled into your profile.', type: 'success' });
-
-      setTimeout(() => setCurrentStep(2), 700);
+      showToast({
+        type: 'success',
+        title: 'Resume Extracted',
+        message: 'We pre-filled your profile details. Please review and continue.',
+      });
+      setShowResumeSubView(false);
     } catch (err: any) {
-      console.error('Error processing resume:', err);
-      showToast({ title: 'Resume Uploaded', message: 'Please verify and complete your details in the review step.', type: 'info' });
-      setCurrentStep(2);
+      showToast({
+        type: 'alert',
+        title: 'Could Not Parse File',
+        message: err?.message || 'Please fill in your details manually.',
+      });
     } finally {
       setIsProcessingFile(false);
     }
   };
 
-  const handleAddSkill = (category: SkillCategoryKey, skill: string) => {
-    const trimmed = skill.trim().toUpperCase();
-    if (!trimmed) return;
-    skillSetters[category](prev => Array.from(new Set([...prev, trimmed])));
-  };
+  // Validate Screen 1
+  const canProceedScreen1 =
+    firstName.trim().length > 0 &&
+    lastName.trim().length > 0 &&
+    phoneDigits.length >= 10 &&
+    barangay.trim().length > 0 &&
+    educationalAttainment.trim().length > 0;
 
-  const handleRemoveSkill = (category: SkillCategoryKey, skillToRemove: string) => {
-    skillSetters[category](prev => prev.filter(s => s !== skillToRemove));
-  };
+  // Final persistence on Screen 6
+  const handleFinishOnboarding = async (requestNotificationPermission: boolean) => {
+    if (isSaving) return;
+    setIsSaving(true);
 
-  const toggleSelection = (item: string, currentList: string[], setList: React.Dispatch<React.SetStateAction<string[]>>) => {
-    if (currentList.includes(item)) {
-      if (currentList.length > 1) {
-        setList(currentList.filter(i => i !== item));
-      } else {
-        showToast('Please keep at least one preference selected.', 'info');
+    try {
+      if (
+        requestNotificationPermission &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'default'
+      ) {
+        try {
+          await Notification.requestPermission();
+        } catch {
+          // Ignore browser permission errors
+        }
       }
-    } else {
-      setList([...currentList, item]);
+
+      const formattedPhone = phoneDigits ? `+63${phoneDigits}` : '';
+      const computedAge = dateOfBirth ? Number(computeAgeFromDob(dateOfBirth)) || undefined : undefined;
+      const fullNameCombined = [firstName.trim(), middleName.trim(), lastName.trim()]
+        .filter(Boolean)
+        .join(' ')
+        .toUpperCase();
+
+      const payload: Partial<JobSeekerProfile> & Record<string, any> = {
+        firstName: firstName.trim().toUpperCase(),
+        middleName: middleName.trim().toUpperCase(),
+        lastName: lastName.trim().toUpperCase(),
+        fullName: fullNameCombined,
+        contactNumber: formattedPhone,
+        email: currentSeekerProfile?.email || currentUser?.email || '',
+        sex: sex || undefined,
+        barangay: barangay.trim(),
+        municipality: 'Roxas',
+        address: barangay ? `Brgy. ${barangay}, Roxas, Oriental Mindoro` : 'Roxas, Oriental Mindoro',
+        educationalAttainment: educationalAttainment.trim(),
+        primaryDegree: primaryDegree.trim().toUpperCase(),
+        dateOfBirth: dateOfBirth || undefined,
+        age: computedAge,
+        civilStatus: civilStatus || undefined,
+        profilePicture: profilePicture || '',
+        professionalSummary: professionalSummary || undefined,
+        workExperience: workExperience.length > 0 ? workExperience : currentSeekerProfile?.workExperience || [],
+        certifications:
+          extractedCertifications.length > 0
+            ? extractedCertifications
+            : currentSeekerProfile?.certifications || [],
+        tradeSkills: extractedSkills.trade,
+        administrativeSkills: extractedSkills.admin,
+        serviceHospitalitySkills: extractedSkills.service,
+        salesCustomerSkills: extractedSkills.sales,
+        itCreativeSkills: extractedSkills.it,
+        technicalSkills: extractedSkills.it,
+        softSkills: extractedSkills.soft,
+        resumes: uploadedResumeObj
+          ? [uploadedResumeObj, ...(currentSeekerProfile?.resumes || [])]
+          : currentSeekerProfile?.resumes || [],
+        jobSeekingStatus: 'actively_looking',
+        jobPreferences: {
+          ...(currentSeekerProfile?.jobPreferences || {}),
+          employmentTypes: selectedJobTypes,
+          experienceLevels: selectedExperienceLevels,
+          workModels: selectedWorkModels,
+          categories: selectedJobTitles,
+          locations: barangay ? [barangay, 'Roxas, Oriental Mindoro'] : ['Roxas, Oriental Mindoro'],
+        },
+        isProfileCompleted: true,
+      };
+
+      const targetId = currentSeekerProfile?.id || currentUser?.id;
+      if (targetId) {
+        await updateJobSeekerProfile(targetId, payload);
+        markProfileCompletedInStorage(targetId, 'job_seeker', currentUser?.email);
+      }
+
+      if (currentUser?.id) {
+        addNotification({
+          userId: currentUser.id,
+          type: 'system',
+          title: 'Welcome to eHANAP Roxas!',
+          message: 'Your job seeker profile is complete. Explore matched vacancies in Roxas, Oriental Mindoro.',
+        });
+      }
+
+      showToast({
+        type: 'success',
+        title: 'Profile Completed',
+        message: 'Welcome to eHANAP! Showing your matched local vacancies.',
+      });
+
+      onComplete('seeker-dashboard');
+    } catch (err: any) {
+      showToast({
+        type: 'alert',
+        title: 'Save Failed',
+        message: err?.message || 'Could not save your profile. Please try again.',
+      });
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const technicalSkillsCount = tradeSkills.length + adminSkills.length + serviceSkills.length + salesSkills.length + itSkills.length;
-  const totalEnteredSkills = technicalSkillsCount + softSkills.length;
+  // Progress bar helper for screens 2–5
+  const preferenceStepIndex = screen >= 2 && screen <= 5 ? screen - 1 : 0;
+  const preferencePercent = preferenceStepIndex * 25;
 
-  const validationResults = {
-    hasName: Boolean(firstName.trim() && lastName.trim()),
-    hasContact: Boolean(contactNumber.trim() && email.trim()),
-    hasAddress: Boolean(address.trim() || municipality.trim()),
-    hasEducation: Boolean(educationalAttainment.trim() || primaryDegree.trim()),
-    hasSkills: true,
-    hasPreferences: selectedCategories.length > 0 && selectedLocations.length > 0 && selectedEmpTypes.length > 0,
-  };
-
-  const isProfileValid = Object.values(validationResults).every(Boolean);
-
-  const handleCompleteSetup = () => {
-    const seekerId = currentSeekerProfile?.id || (currentUser ? `seeker-${currentUser.id}` : `seeker-${Date.now()}`);
-    const userId = currentUser?.id || currentSeekerProfile?.userId || `user-${Date.now()}`;
-
-    const allTechCombined = Array.from(new Set([
-      ...tradeSkills,
-      ...adminSkills,
-      ...serviceSkills,
-      ...salesSkills,
-      ...itSkills,
-    ]));
-
-    const eduRecord = (primaryDegree.trim() || school.trim() || educationalAttainment.trim()) ? [{
-      id: `edu-${Date.now()}`,
-      degreeCourse: primaryDegree.trim(),
-      school: school.trim(),
-      yearGraduated: yearGraduated ? (parseInt(yearGraduated, 10) || undefined) : undefined,
-      educationalAttainment,
-    }] : [];
-
-    const userFullName = [firstName, middleName, lastName].filter(Boolean).map(s => s.trim()).filter(Boolean).join(' ');
-    const activeResumeRecord = uploadedResumeObj ? {
-      ...uploadedResumeObj,
-      candidateName: userFullName || uploadedResumeObj.candidateName,
-      firstName: firstName.trim() || uploadedResumeObj.firstName,
-      middleName: middleName.trim() || uploadedResumeObj.middleName,
-      lastName: lastName.trim() || uploadedResumeObj.lastName,
-    } : null;
-
-    const existingResumes = currentSeekerProfile?.resumes || [];
-    const updatedResumes = activeResumeRecord
-      ? [activeResumeRecord, ...existingResumes.filter(r => r.fileName !== activeResumeRecord.fileName)]
-      : existingResumes;
-
-    const updatedProfile: Partial<JobSeekerProfile> = {
-      userId,
-      profilePicture: profilePicture || '',
-      firstName: firstName.trim(),
-      middleName: middleName.trim() || undefined,
-      lastName: lastName.trim(),
-      dateOfBirth: dateOfBirth ? dateOfBirth.trim() : undefined,
-      age: age ? parseInt(age, 10) : undefined,
-      civilStatus: civilStatus || undefined,
-      sex: sex || undefined,
-      contactNumber: contactNumber.trim(),
-      email: email.trim(),
-      address: address.trim(),
-      barangay: barangay.trim() || undefined,
-      municipality: municipality.trim() || 'Roxas',
-      educationalAttainment,
-      primaryDegree: primaryDegree.trim(),
-      professionalSummary: professionalSummary.trim(),
-      education: eduRecord as any,
-      workExperience,
-      certifications: extractedCertifications,
-      tradeSkills,
-      administrativeSkills: adminSkills,
-      serviceHospitalitySkills: serviceSkills,
-      salesCustomerSkills: salesSkills,
-      itCreativeSkills: itSkills,
-      technicalSkills: allTechCombined,
-      softSkills,
-      resumes: updatedResumes,
-      activeResumeId: updatedResumes[0]?.id,
-      jobPreferences: {
-        categories: selectedCategories,
-        municipalities: municipality.trim() ? [municipality.trim()] : [],
-        locations: selectedLocations,
-        employmentTypes: selectedEmpTypes,
-        minSalary: selectedSalary,
-      },
-      isProfileCompleted: true,
-      profileSetupCompletedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    updateJobSeekerProfile(seekerId, updatedProfile);
-    markProfileCompletedInStorage([currentUser?.id, currentUser?.email, email, seekerId], 'job_seeker');
-
-    if (typeof addNotification === 'function') {
-      addNotification({ recipientId: userId, recipientRole: 'job_seeker', title: 'Profile Setup Completed & Saved! 🎉', message: 'Your qualifications and resume have been saved to your profile. The Decision Tree has unlocked personalized job recommendations aligned with your profile.', type: 'success', actionUrl: 'seeker-dashboard' });
-    }
-    if (typeof showToast === 'function') {
-      showToast({ type: 'success', title: 'Profile Saved & Setup Complete!', message: 'Loading personalized job recommendations matching your profile...' });
-    }
-
-    onComplete('seeker-dashboard');
-  };
-
+  // Shared outer container: crisp white on mobile, cool slate-50 + centered card on desktop
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12">
-      {/* Wizard Header & Stepper */}
-      <div className="bg-[var(--color-paper)] rounded-2xl border border-[var(--color-rule)] p-6 sm:p-8 mb-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-rule)]">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--color-paper-warm)] text-[var(--color-ink)] border border-[var(--color-rule)]">
-                <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-                <span>Job Seeker Onboarding</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--color-paper-warm)] text-[var(--color-ink)] border border-[var(--color-rule)]">
-                <Lock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-                <span>Profile Setup</span>
-              </span>
+    <div className="min-h-screen w-full bg-white dark:bg-slate-950 md:bg-slate-50 md:dark:bg-slate-950 flex flex-col md:items-center md:justify-center md:py-8 md:px-4">
+      <div className="w-full flex-1 md:flex-none md:max-w-lg bg-white dark:bg-slate-900 md:rounded-3xl md:border md:border-slate-200/80 md:dark:border-white/10 md:shadow-sm flex flex-col min-h-screen md:min-h-[680px] overflow-hidden">
+        {/* ==================== RESUME UPLOAD SUB-VIEW ==================== */}
+        {showResumeSubView ? (
+          <div className="flex flex-col flex-1">
+            <header className="flex items-center justify-between px-5 pt-5 pb-3">
               <button
                 type="button"
-                onClick={() => onComplete('seeker-dashboard')}
-                className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-ink)] hover:text-[var(--color-accent)] bg-[var(--color-paper-warm)] px-3 py-1 rounded-full border border-[var(--color-rule)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
-                title="View Job Recommendations"
+                onClick={() => setShowResumeSubView(false)}
+                className="w-11 h-11 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors"
+                aria-label="Back to profile form"
               >
-                <span>View Job Recommendations</span>
-                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                Auto-fill Profile
+              </span>
+              <div className="w-11" />
+            </header>
+
+            <div className="flex-1 px-6 py-4 flex flex-col justify-center">
+              <div className="text-center mb-8">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  Upload Resume / Bio-data
+                </h1>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Upload a PDF or DOCX resume to automatically extract your personal details, education, and skills.
+                </p>
+              </div>
+
+              <input
+                ref={resumeInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleResumeUpload(f);
+                }}
+              />
+
+              <button
+                type="button"
+                disabled={isProcessingFile}
+                onClick={() => resumeInputRef.current?.click()}
+                className="w-full rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.03] hover:border-[#0B5FFF] hover:bg-blue-50/40 dark:hover:bg-blue-500/10 p-8 flex flex-col items-center justify-center gap-3 transition-colors"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-[#0B5FFF] dark:text-blue-400 flex items-center justify-center">
+                  {isProcessingFile ? (
+                    <Loader2 className="w-7 h-7 animate-spin" />
+                  ) : (
+                    <FileUp className="w-7 h-7" />
+                  )}
+                </div>
+                <div className="text-center">
+                  <p className="text-base font-semibold text-slate-900 dark:text-white">
+                    {isProcessingFile
+                      ? `Extracting ${activeFileName || 'file'}...`
+                      : 'Tap to choose PDF or DOCX'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Maximum file size 5MB · Processed securely
+                  </p>
+                </div>
               </button>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-ink)] font-display tracking-tight">
-              Job Seeker Profile Setup
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--color-ink-muted)] mt-1.5 max-w-xl leading-relaxed">
-              Please complete your profile and skills inventory first. You must first set up your profile before you can access the dashboard and view local job postings.
-            </p>
-          </div>
 
-          <div className="text-left sm:text-right bg-[var(--color-paper-warm)] sm:bg-transparent p-3 sm:p-0 rounded-xl sm:rounded-none border sm:border-0 border-[var(--color-rule)] w-full sm:w-auto">
-            <div className="flex items-center justify-between sm:justify-end gap-2">
-              <span className="text-xs font-medium text-[var(--color-ink-muted)]">Step {currentStep} of 5</span>
-              <span className="text-[11px] font-bold text-[var(--color-ink)] bg-[var(--color-paper-warm)] px-2 py-0.5 rounded-md border border-[var(--color-rule)] tabular-nums">
-                {Math.round((currentStep / 5) * 100)}% Complete
+            <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-white/10 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setShowResumeSubView(false)}
+                className="w-full min-h-[52px] rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-base hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
+                Skip & Fill Manually
+              </button>
+            </div>
+          </div>
+        ) : screen === 1 ? (
+          /* ==================== SCREEN 1: COMPLETE YOUR PROFILE ==================== */
+          <div className="flex flex-col flex-1">
+            <header className="flex items-center justify-between px-5 pt-5 pb-2">
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="w-11 h-11 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors"
+                aria-label="Back and sign out"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white min-h-[44px] px-2 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto px-6 pb-8">
+              <div className="text-center mt-2 mb-6">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  Complete Your Profile
+                </h1>
+                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm mx-auto">
+                  Your details are protected under RA 10173 and used only to match you with verified Roxas PESO employers.
+                </p>
+              </div>
+
+              {/* Blank clean-slate circular photo uploader */}
+              <div className="flex flex-col items-center mb-5">
+                <div className="relative">
+                  <div className="w-24 h-24 rounded-full bg-slate-100 border border-slate-200 dark:bg-white/10 dark:border-white/15 overflow-hidden">
+                    {profilePicture && !photoError ? (
+                      <img
+                        src={profilePicture}
+                        alt="Profile"
+                        onError={() => setPhotoError(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarFileUpload}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] flex items-center justify-center shadow-md border-2 border-white dark:border-slate-900 transition-colors"
+                    aria-label="Upload profile photo"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                </div>
+                {profilePicture && !photoError && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfilePicture('');
+                      setPhotoError(false);
+                    }}
+                    className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                  >
+                    Remove photo
+                  </button>
+                )}
+
+                {/* Compact one-tap resume auto-fill pill */}
+                <button
+                  type="button"
+                  onClick={() => setShowResumeSubView(true)}
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 dark:bg-blue-500/15 text-[#1D4ED8] dark:text-blue-300 text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Have a resume or bio-data? Auto-fill from file →
+                </button>
+              </div>
+
+              {/* Single-column form */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    First Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value.toUpperCase())}
+                    placeholder="JUAN"
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Last Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value.toUpperCase())}
+                    placeholder="DELA CRUZ"
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Middle Name / Initial{' '}
+                    <span className="text-xs font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={middleName}
+                    onChange={(e) => setMiddleName(e.target.value.toUpperCase())}
+                    placeholder="SANTOS"
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Phone Number <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="flex items-center min-h-[48px] rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus-within:border-[#0B5FFF] focus-within:bg-white dark:focus-within:bg-slate-900 overflow-hidden transition-colors">
+                    <span className="pl-4 pr-3 text-base font-semibold text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-white/10 select-none">
+                      +63
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={phoneDigits}
+                      onChange={(e) => setPhoneDigits(normalizePhoneDigits(e.target.value))}
+                      placeholder="912 345 6789"
+                      className="flex-1 min-h-[48px] px-3 bg-transparent text-base text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Sex / Gender
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={sex}
+                      onChange={(e) => setSex(e.target.value)}
+                      className="w-full min-h-[48px] px-4 pr-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white outline-none appearance-none transition-colors"
+                    >
+                      <option value="">Select</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Prefer not to say">Prefer not to say</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Barangay (Roxas, Oriental Mindoro) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={barangay}
+                      onChange={(e) => setBarangay(e.target.value)}
+                      className="w-full min-h-[48px] px-4 pr-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white outline-none appearance-none transition-colors"
+                    >
+                      <option value="">Select Barangay</option>
+                      {ROXAS_BARANGAYS.map((b) => (
+                        <option key={b} value={b}>
+                          Brgy. {b}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    Educational Attainment <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={educationalAttainment}
+                      onChange={(e) => setEducationalAttainment(e.target.value)}
+                      className="w-full min-h-[48px] px-4 pr-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white outline-none appearance-none transition-colors"
+                    >
+                      <option value="">Select Educational Attainment</option>
+                      {EDUCATION_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* Collapsible optional details */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowOptionalDetails((prev) => !prev)}
+                    className="text-sm font-medium text-[#0B5FFF] dark:text-blue-400 hover:underline min-h-[44px] inline-flex items-center gap-1"
+                  >
+                    {showOptionalDetails
+                      ? '− Hide optional details'
+                      : '+ Add birthdate, civil status & course/strand (optional)'}
+                  </button>
+
+                  {showOptionalDetails && (
+                    <div className="mt-3 space-y-4 pt-3 border-t border-slate-100 dark:border-white/10">
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                          Date of Birth
+                        </label>
+                        <input
+                          type="date"
+                          value={dateOfBirth}
+                          onChange={(e) => setDateOfBirth(e.target.value)}
+                          className="w-full min-h-[48px] px-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white outline-none transition-colors"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                          Civil Status
+                        </label>
+                        <div className="relative">
+                          <select
+                            value={civilStatus}
+                            onChange={(e) => setCivilStatus(e.target.value)}
+                            className="w-full min-h-[48px] px-4 pr-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white outline-none appearance-none transition-colors"
+                          >
+                            <option value="">Select</option>
+                            <option value="Single">Single</option>
+                            <option value="Married">Married</option>
+                            <option value="Widowed">Widowed</option>
+                            <option value="Separated">Separated</option>
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <CourseAutocompleteInput
+                          label="Course / Strand / Specialization"
+                          value={primaryDegree}
+                          onChange={setPrimaryDegree}
+                          educationLevel={educationalAttainment}
+                          placeholder="E.G. BS COMPUTER SCIENCE / ABM / COOKERY NC II"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Sticky full-width pill CTA */}
+            <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-white/10 px-6 py-4">
+              <button
+                type="button"
+                disabled={!canProceedScreen1}
+                onClick={() => setScreen(2)}
+                className="w-full min-h-[52px] rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] font-semibold text-base transition-colors"
+              >
+                Complete Profile
+              </button>
+            </div>
+          </div>
+        ) : screen >= 2 && screen <= 5 ? (
+          /* ==================== SCREENS 2–5: 4-STEP JOB PREFERENCES ==================== */
+          <div className="flex flex-col flex-1">
+            <header className="flex items-center gap-3 px-5 pt-5 pb-3">
+              <button
+                type="button"
+                onClick={() => setScreen((screen - 1) as WizardScreen)}
+                className="w-11 h-11 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors shrink-0"
+                aria-label="Go back"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+
+              <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0B5FFF] dark:bg-[#2563EB] transition-all duration-300"
+                  style={{ width: `${preferencePercent}%` }}
+                />
+              </div>
+
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+                {preferenceStepIndex}/4
               </span>
-            </div>
-            <div className="text-sm font-semibold text-[var(--color-accent)] mt-1">
-              {STEP_TITLES[currentStep]}
-            </div>
-          </div>
-        </div>
+            </header>
 
-        {/* Informational Banner */}
-        <div className="mt-4 p-3 bg-[var(--color-paper-warm)] border border-[var(--color-rule)] rounded-xl flex items-center gap-2.5 text-xs text-[var(--color-ink)] font-medium">
-          <Lock className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
-          <span>
-            <strong>Requirement Notice:</strong> Your personalized job matching dashboard and employer job postings will become available as soon as you complete the steps below.
-          </span>
-        </div>
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              {screen === 2 && (
+                <>
+                  <div className="text-center mb-6">
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                      What Type of Job Are You Interested In?
+                    </h1>
+                    <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                      Select one or more employment types
+                    </p>
+                  </div>
 
-        {/* Linear progress bar */}
-        <div className="mt-5 pt-4 border-t border-[var(--color-rule)]">
-          <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)] mb-1.5 font-medium">
-            <span>Onboarding Progress: Step {currentStep} of 5</span>
-            <span className="font-bold text-[var(--color-ink)] tabular-nums">{Math.round((currentStep / 5) * 100)}%</span>
+                  <div className="space-y-3">
+                    {JOB_TYPE_OPTIONS.map((opt) => {
+                      const active = selectedJobTypes.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => toggleItem(opt, selectedJobTypes, setSelectedJobTypes)}
+                          className={`w-full min-h-[56px] px-4 rounded-2xl border flex items-center justify-between text-left transition-colors ${
+                            active
+                              ? 'border-[#0B5FFF] bg-blue-50/60 dark:bg-blue-500/15 dark:border-blue-500'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-white/20'
+                          }`}
+                        >
+                          <span className="text-base font-medium text-slate-900 dark:text-white">
+                            {opt}
+                          </span>
+                          <span
+                            className={`w-6 h-6 rounded-md flex items-center justify-center border transition-colors ${
+                              active
+                                ? 'bg-[#0B5FFF] border-[#0B5FFF] text-[#FFFFFF]'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="w-4 h-4 stroke-[2.5]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {screen === 3 && (
+                <>
+                  <div className="text-center mb-6">
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                      What is Your Level of Experience?
+                    </h1>
+                    <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                      Select all levels that apply to you
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {EXPERIENCE_LEVEL_OPTIONS.map((opt) => {
+                      const active = selectedExperienceLevels.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() =>
+                            toggleItem(opt, selectedExperienceLevels, setSelectedExperienceLevels)
+                          }
+                          className={`w-full min-h-[56px] px-4 rounded-2xl border flex items-center justify-between text-left transition-colors ${
+                            active
+                              ? 'border-[#0B5FFF] bg-blue-50/60 dark:bg-blue-500/15 dark:border-blue-500'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-white/20'
+                          }`}
+                        >
+                          <span className="text-base font-medium text-slate-900 dark:text-white">
+                            {opt}
+                          </span>
+                          <span
+                            className={`w-6 h-6 rounded-md flex items-center justify-center border transition-colors ${
+                              active
+                                ? 'bg-[#0B5FFF] border-[#0B5FFF] text-[#FFFFFF]'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="w-4 h-4 stroke-[2.5]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {screen === 4 && (
+                <>
+                  <div className="text-center mb-6">
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                      Preferred Working Model
+                    </h1>
+                    <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                      Your ideal work structure
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {WORK_MODEL_OPTIONS.map((opt) => {
+                      const active = selectedWorkModels.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() =>
+                            toggleItem(opt, selectedWorkModels, setSelectedWorkModels)
+                          }
+                          className={`w-full min-h-[56px] px-4 rounded-2xl border flex items-center justify-between text-left transition-colors ${
+                            active
+                              ? 'border-[#0B5FFF] bg-blue-50/60 dark:bg-blue-500/15 dark:border-blue-500'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-white/20'
+                          }`}
+                        >
+                          <span className="text-base font-medium text-slate-900 dark:text-white">
+                            {opt}
+                          </span>
+                          <span
+                            className={`w-6 h-6 rounded-md flex items-center justify-center border transition-colors ${
+                              active
+                                ? 'bg-[#0B5FFF] border-[#0B5FFF] text-[#FFFFFF]'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="w-4 h-4 stroke-[2.5]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {screen === 5 && (
+                <>
+                  <div className="text-center mb-5">
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                      What Job Title Are You Seeking?
+                    </h1>
+                    <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                      Choose roles in Roxas or add your own
+                    </p>
+                  </div>
+
+                  {/* Soft-gray search input */}
+                  <div className="relative mb-4">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={titleSearch}
+                      onChange={(e) => setTitleSearch(e.target.value)}
+                      placeholder="Search or add a job title..."
+                      className="w-full min-h-[48px] pl-10 pr-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:border-[#0B5FFF] focus:bg-white dark:focus:bg-slate-900 text-base text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+                    />
+                    {titleSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setTitleSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        aria-label="Clear search"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {canAddCustomTitle && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const custom = titleSearch.trim();
+                        if (custom && !selectedJobTitles.includes(custom)) {
+                          setSelectedJobTitles([...selectedJobTitles, custom]);
+                        }
+                        setTitleSearch('');
+                      }}
+                      className="w-full mb-3 min-h-[48px] px-4 rounded-2xl border border-dashed border-[#0B5FFF] bg-blue-50/50 dark:bg-blue-500/10 text-[#1D4ED8] dark:text-blue-300 font-semibold text-sm flex items-center gap-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add &ldquo;{titleSearch.trim()}&rdquo;
+                    </button>
+                  )}
+
+                  <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
+                    {filteredJobTitles.map((title) => {
+                      const active = selectedJobTitles.includes(title);
+                      return (
+                        <button
+                          key={title}
+                          type="button"
+                          onClick={() =>
+                            toggleItem(title, selectedJobTitles, setSelectedJobTitles)
+                          }
+                          className={`w-full min-h-[52px] px-4 rounded-2xl border flex items-center justify-between text-left transition-colors ${
+                            active
+                              ? 'border-[#0B5FFF] bg-blue-50/60 dark:bg-blue-500/15 dark:border-blue-500'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-white/20'
+                          }`}
+                        >
+                          <span className="text-base font-medium text-slate-900 dark:text-white pr-3">
+                            {title}
+                          </span>
+                          <span
+                            className={`w-6 h-6 rounded-md flex items-center justify-center border shrink-0 transition-colors ${
+                              active
+                                ? 'bg-[#0B5FFF] border-[#0B5FFF] text-[#FFFFFF]'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="w-4 h-4 stroke-[2.5]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-white/10 px-6 py-4">
+              <button
+                type="button"
+                disabled={
+                  (screen === 2 && selectedJobTypes.length === 0) ||
+                  (screen === 3 && selectedExperienceLevels.length === 0) ||
+                  (screen === 4 && selectedWorkModels.length === 0) ||
+                  (screen === 5 && selectedJobTitles.length === 0)
+                }
+                onClick={() => setScreen((screen + 1) as WizardScreen)}
+                className="w-full min-h-[52px] rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] font-semibold text-base transition-colors"
+              >
+                Next
+              </button>
+            </div>
           </div>
-          <div className="w-full h-2 bg-[var(--color-paper-warm)] border border-[var(--color-rule)] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[var(--color-accent)] rounded-full"
-              style={{ width: `${(currentStep / 5) * 100}%` }}
-            />
+        ) : (
+          /* ==================== SCREEN 6: ENABLE NOTIFICATION ACCESS ==================== */
+          <div className="flex flex-col flex-1 justify-between px-6 py-10">
+            <div className="flex-1 flex flex-col items-center justify-center text-center">
+              <div className="w-24 h-24 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center mb-6">
+                <Bell className="w-10 h-10 text-[#0B5FFF] dark:text-blue-400 fill-[#0B5FFF] dark:fill-blue-400" />
+              </div>
+
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Enable Notification Access
+              </h1>
+              <p className="mt-2.5 text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">
+                Get instant alerts when Roxas PESO employers review your application, invite you for an interview, or post matching vacancies.
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-6">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => handleFinishOnboarding(true)}
+                className="w-full min-h-[52px] rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-60 text-[#FFFFFF] font-semibold text-base flex items-center justify-center gap-2 transition-colors"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Saving Profile...
+                  </>
+                ) : (
+                  'Allow Notification'
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => handleFinishOnboarding(false)}
+                className="w-full min-h-[48px] rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold text-sm transition-colors"
+              >
+                Maybe Later
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
-
-      {currentStep === 1 && (
-        <WizardStepResumeUpload
-          isProcessingFile={isProcessingFile}
-          extractionSuccess={extractionSuccess}
-          activeFileName={activeFileName}
-          onFileSelected={processUploadedFile}
-          onProceedManual={() => setCurrentStep(2)}
-        />
-      )}
-
-      {currentStep === 2 && (
-        <WizardStepPersonalEducation
-          profilePicture={profilePicture}
-          setProfilePicture={setProfilePicture}
-          onAvatarFileUpload={handleAvatarFileUpload}
-          photoSkippedForNow={photoSkippedForNow}
-          setPhotoSkippedForNow={setPhotoSkippedForNow}
-          onSkipPhoto={handleSkipPhoto}
-          firstName={firstName}
-          setFirstName={setFirstName}
-          middleName={middleName}
-          setMiddleName={setMiddleName}
-          lastName={lastName}
-          setLastName={setLastName}
-          dateOfBirth={dateOfBirth}
-          setDateOfBirth={setDateOfBirth}
-          age={age}
-          setAge={setAge}
-          civilStatus={civilStatus}
-          setCivilStatus={setCivilStatus}
-          sex={sex}
-          setSex={setSex}
-          contactNumber={contactNumber}
-          setContactNumber={setContactNumber}
-          email={email}
-          setEmail={setEmail}
-          address={address}
-          setAddress={setAddress}
-          barangay={barangay}
-          setBarangay={setBarangay}
-          educationalAttainment={educationalAttainment}
-          setEducationalAttainment={setEducationalAttainment}
-          primaryDegree={primaryDegree}
-          setPrimaryDegree={setPrimaryDegree}
-          school={school}
-          setSchool={setSchool}
-          yearGraduated={yearGraduated}
-          setYearGraduated={setYearGraduated}
-          professionalSummary={professionalSummary}
-          setProfessionalSummary={setProfessionalSummary}
-          workExperience={workExperience}
-          setWorkExperience={setWorkExperience}
-          onBack={() => setCurrentStep(1)}
-          onNext={() => {
-            if (!firstName.trim() || !lastName.trim()) {
-              showToast({ title: 'Required Field', message: 'Please provide your First Name and Last Name.', type: 'alert' });
-              return;
-            }
-            if (!primaryDegree.trim() && !educationalAttainment.trim()) {
-              showToast({ title: 'Required Field', message: 'Please specify your Educational Attainment or Degree.', type: 'alert' });
-              return;
-            }
-            setCurrentStep(3);
-          }}
-        />
-      )}
-
-      {currentStep === 3 && (
-        <WizardStepSkillsInventory
-          skillsByCategory={{
-            trade: tradeSkills,
-            admin: adminSkills,
-            service: serviceSkills,
-            sales: salesSkills,
-            it: itSkills,
-            soft: softSkills,
-          }}
-          totalEnteredSkills={totalEnteredSkills}
-          onAddSkill={handleAddSkill}
-          onRemoveSkill={handleRemoveSkill}
-          onBack={() => setCurrentStep(2)}
-          onNext={() => setCurrentStep(4)}
-        />
-      )}
-
-      {currentStep === 4 && (
-        <WizardStepJobPreferences
-          selectedCategories={selectedCategories}
-          selectedLocations={selectedLocations}
-          selectedEmpTypes={selectedEmpTypes}
-          selectedSalary={selectedSalary}
-          onToggleCategory={label => toggleSelection(label, selectedCategories, setSelectedCategories)}
-          onToggleLocation={label => toggleSelection(label, selectedLocations, setSelectedLocations)}
-          onToggleEmpType={label => toggleSelection(label, selectedEmpTypes, setSelectedEmpTypes)}
-          onSalaryChange={setSelectedSalary}
-          onBack={() => setCurrentStep(3)}
-          onNext={() => setCurrentStep(5)}
-        />
-      )}
-
-      {currentStep === 5 && (
-        <WizardStepValidation
-          firstName={firstName}
-          middleName={middleName}
-          lastName={lastName}
-          contactNumber={contactNumber}
-          email={email}
-          address={address}
-          barangay={barangay}
-          municipality={municipality}
-          educationalAttainment={educationalAttainment}
-          primaryDegree={primaryDegree}
-          technicalSkillsCount={technicalSkillsCount}
-          softSkillsCount={softSkills.length}
-          totalEnteredSkills={totalEnteredSkills}
-          selectedCategoriesCount={selectedCategories.length}
-          selectedLocationsCount={selectedLocations.length}
-          selectedEmpTypesCount={selectedEmpTypes.length}
-          validationResults={validationResults}
-          isProfileValid={isProfileValid}
-          onBack={() => setCurrentStep(4)}
-          onComplete={handleCompleteSetup}
-        />
-      )}
     </div>
   );
 };

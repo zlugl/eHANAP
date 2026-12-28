@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ORIENTAL_MINDORO_MUNICIPALITIES } from '../../constants';
 import { EncodeWalkInModal } from '../../components/admin/EncodeWalkInModal';
 import { WalkInAssessmentModal } from '../../components/admin/WalkInAssessmentModal';
 import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
+import { DeleteSeekerModal } from '../../components/admin/DeleteSeekerModal';
+import { SeekerDetailDrawer } from '../../components/admin/SeekerDetailDrawer';
+import { supabase } from '../../lib/supabase';
 import { JobSeekerProfile } from '../../types';
 import { 
   Users, 
@@ -25,7 +28,8 @@ import {
   Award,
   Wrench,
   Flame,
-  FileCheck
+  FileCheck,
+  Trash2
 } from 'lucide-react';
 
 interface AdminUsersPageProps {
@@ -33,7 +37,25 @@ interface AdminUsersPageProps {
 }
 
 export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) => {
-  const { jobSeekers, employers, applications, jobPosts } = useApp();
+  const { jobSeekers, employers, applications, jobPosts, updateJobSeekerProfile, showToast } = useApp();
+  const [isHeadAdmin, setIsHeadAdmin] = useState(false);
+  const [deletingSeeker, setDeletingSeeker] = useState<JobSeekerProfile | null>(null);
+  const [selectedSeeker, setSelectedSeeker] = useState<JobSeekerProfile | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        const appRole = String(data?.session?.user?.app_metadata?.role || '').trim().toLowerCase();
+        setIsHeadAdmin(appRole === 'peso_head');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState<'seekers' | 'employers'>('seekers');
   const [searchQuery, setSearchQuery] = useState('');
@@ -420,22 +442,33 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                   </div>
 
                   {/* Quick PESO Officer Actions */}
-                  <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-1.5">
+                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
                     <button
-                      onClick={() => setAssessingSeeker(seeker)}
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1"
+                      type="button"
+                      onClick={() => setSelectedSeeker(seeker)}
+                      className="w-full min-h-[40px] px-3 py-1.5 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Compass className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
-                      <span>View Job Matches</span>
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{isHeadAdmin ? 'View & Manage' : 'View Profile'}</span>
                     </button>
 
-                    <button
-                      onClick={() => setReferralSeeker(seeker)}
-                      className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-amber-950 rounded-lg text-[11px] font-black transition-colors flex items-center justify-center gap-1 shadow-2xs"
-                    >
-                      <FileCheck className="w-3 h-3 text-amber-950" />
-                      <span>Issue Referral Slip</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        onClick={() => setAssessingSeeker(seeker)}
+                        className="min-h-[38px] px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Compass className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
+                        <span>View Job Matches</span>
+                      </button>
+
+                      <button
+                        onClick={() => setReferralSeeker(seeker)}
+                        className="min-h-[38px] px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-[#FFFFFF] rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
+                      >
+                        <FileCheck className="w-3 h-3" />
+                        <span>Issue Referral Slip</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -519,20 +552,15 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span>Active Vacancies: <strong className="text-slate-900">{empJobs.filter(j => j.status === 'active').length}</strong></span>
-                    {emp.status === 'pending' ? (
-                      <button
-                        onClick={() => onNavigate('admin-verifications', { employerId: emp.id })}
-                        className="text-amber-800 font-bold hover:underline"
-                      >
-                        Verify 11 Req →
-                      </button>
-                    ) : (
-                      <span className="text-emerald-700 font-semibold flex items-center gap-0.5">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Accredited
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('admin-verifications', { employerId: emp.id })}
+                      className="min-h-[36px] px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0B5FFF] font-semibold transition-colors cursor-pointer"
+                    >
+                      View / Manage →
+                    </button>
                   </div>
                 </div>
               );
@@ -564,6 +592,77 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
           isOpen={!!referralSeeker}
           onClose={() => setReferralSeeker(null)}
           initialSeeker={referralSeeker}
+        />
+      )}
+
+      {/* Seeker Detail / Edit / Delete Slide-Over Drawer */}
+      {selectedSeeker && (
+        <SeekerDetailDrawer
+          seeker={selectedSeeker}
+          isHeadAdmin={isHeadAdmin}
+          activityCounts={{
+            applications: (applications || []).filter(
+              (a) => a.jobSeekerId === selectedSeeker.id || a.jobSeekerId === selectedSeeker.userId
+            ).length,
+            interviews: (applications || []).filter(
+              (a) =>
+                (a.jobSeekerId === selectedSeeker.id || a.jobSeekerId === selectedSeeker.userId) &&
+                Boolean(a.interviewDate || a.status === 'interview_scheduled')
+            ).length,
+            invitations: 0,
+            referrals: 0,
+          }}
+          onClose={() => setSelectedSeeker(null)}
+          onViewMatches={(s) => {
+            setSelectedSeeker(null);
+            setAssessingSeeker(s);
+          }}
+          onIssueReferral={(s) => {
+            setSelectedSeeker(null);
+            setReferralSeeker(s);
+          }}
+          onRequestDelete={(s) => {
+            setSelectedSeeker(null);
+            setDeletingSeeker(s);
+          }}
+          onUpdated={(updatedFields) => {
+            updateJobSeekerProfile(selectedSeeker.id, updatedFields);
+            setSelectedSeeker((prev) => (prev ? { ...prev, ...updatedFields } : null));
+            showToast({
+              type: 'success',
+              title: 'Seeker profile updated.',
+              message: `${updatedFields.firstName || selectedSeeker.firstName} ${updatedFields.lastName || selectedSeeker.lastName} has been updated and logged in Audit Logs.`,
+            });
+          }}
+        />
+      )}
+
+      {/* Head Admin–Only Delete Seeker / Walk-In Modal */}
+      {isHeadAdmin && deletingSeeker && (
+        <DeleteSeekerModal
+          isOpen={!!deletingSeeker}
+          seeker={deletingSeeker}
+          applicationsCount={
+            (applications || []).filter(
+              (a) => a.jobSeekerId === deletingSeeker.id || a.jobSeekerId === deletingSeeker.userId
+            ).length
+          }
+          onClose={() => setDeletingSeeker(null)}
+          onDeleted={() => {
+            try {
+              localStorage.removeItem('ehanap_seekers');
+              localStorage.removeItem('ehanap_applications');
+              localStorage.removeItem('ehanap_audit_logs');
+            } catch {
+              // ignore storage errors
+            }
+            showToast({
+              type: 'status',
+              title: deletingSeeker.isWalkIn ? 'Walk-In Record Deleted' : 'Seeker Account Deleted',
+              message: `${deletingSeeker.firstName} ${deletingSeeker.lastName} has been permanently removed and logged in Audit Logs.`,
+            });
+            window.location.reload();
+          }}
         />
       )}
 

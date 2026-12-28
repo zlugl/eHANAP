@@ -1,6 +1,6 @@
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck } from './controllers/resumeController.js';
+import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck, handleEnhanceResumeBullets } from './controllers/resumeController.js';
 import {
   handleGetCurrentPesoStaff,
   handleListPesoStaff,
@@ -10,6 +10,8 @@ import {
   handleUpdatePesoPreferences,
   handleChangePesoPassword,
   handleDeleteEmployerByHeadAdmin,
+  handleDeleteSeekerByHeadAdmin,
+  handleUpdateSeekerByHeadAdmin,
 } from './controllers/pesoStaffController.js';
 
 export interface AppOptions {
@@ -251,6 +253,7 @@ export function createApp(options?: AppOptions): express.Express {
   app.post('/api/parse-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/extract-resume', rateLimitMiddleware, authMiddleware, validateResumeParsePayload, handleResumeParsing);
   app.post('/api/ats-check', rateLimitMiddleware, authMiddleware, validateAtsCheckPayload, handleAtsResumeCheck);
+  app.post('/api/resume/enhance', rateLimitMiddleware, authMiddleware, handleEnhanceResumeBullets);
 
   // Unlisted Municipal PESO Staff Provisioning, Activation & Settings Routes
   app.get('/api/peso/staff/me', handleGetCurrentPesoStaff);
@@ -261,6 +264,8 @@ export function createApp(options?: AppOptions): express.Express {
   app.post('/api/peso/staff', rateLimitMiddleware, handleCreatePesoStaff);
   app.patch('/api/peso/staff/:userId', rateLimitMiddleware, handleUpdatePesoStaff);
   app.post('/api/admin/employers/:employerId/delete', rateLimitMiddleware, handleDeleteEmployerByHeadAdmin);
+  app.patch('/api/admin/seekers/:seekerId', rateLimitMiddleware, handleUpdateSeekerByHeadAdmin);
+  app.post('/api/admin/seekers/:seekerId/delete', rateLimitMiddleware, handleDeleteSeekerByHeadAdmin);
 
   // JSON catch-all for any unknown /api/* path (prevents HTML 404 fallback)
   app.all('/api/*', (_req, res) => {

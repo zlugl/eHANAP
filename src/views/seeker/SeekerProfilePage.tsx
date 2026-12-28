@@ -18,6 +18,11 @@ import { ResumeBuilderModal } from '../../components/ResumeBuilderModal';
 import { AtsResumeModal } from '../../components/AtsResumeModal';
 import { ProfileHub } from '../../components/profile/ProfileHub';
 import { DetailedProfileView } from '../../components/profile/DetailedProfileView';
+import { SeekerYourProfileView } from './components/SeekerYourProfileView';
+import { SeekerJobSeekingStatusView } from './components/SeekerJobSeekingStatusView';
+import { SeekerHelpCenterView } from './components/SeekerHelpCenterView';
+import { getJobSeekingStatusDisplay } from '../../utils/jobSeekingStatus';
+import { supabase } from '../../lib/supabase';
 
 export interface SeekerProfilePageProps {
   onNavigate?: (view: string, params?: any) => void;
@@ -29,9 +34,32 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
   const [showSetupWizard, setShowSetupWizard] = useState(false);
   const form = useSeekerProfileForm(currentSeekerProfile);
 
-  const [profileView, setProfileView] = useState<'hub' | 'detail'>(
-    params?.mode === 'detail' || params?.edit ? 'detail' : 'hub'
+  const [profileView, setProfileView] = useState<'hub' | 'detail' | 'your-profile' | 'job-status' | 'help-center'>(
+    params?.mode === 'detail' || params?.edit ? 'your-profile' : 'hub'
   );
+  const [isLogoutSheetOpen, setIsLogoutSheetOpen] = useState(false);
+  const [liveJobSeekingStatus, setLiveJobSeekingStatus] = useState<string | null>(
+    (currentSeekerProfile as any)?.jobSeekingStatus ?? null
+  );
+
+  useEffect(() => {
+    if (!currentSeekerProfile?.id) return;
+    let active = true;
+    supabase
+      .from('seeker_profiles')
+      .select('job_seeking_status')
+      .eq('id', currentSeekerProfile.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return;
+        if (data && 'job_seeking_status' in data) {
+          setLiveJobSeekingStatus(data.job_seeking_status ?? null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentSeekerProfile?.id]);
   const [isPersonalModalOpen, setIsPersonalModalOpen] = useState(Boolean(params?.edit));
   const [personalTab, setPersonalTab] = useState<
     'personal' | 'education' | 'experience' | 'skills' | 'certifications' | 'resumes'
@@ -198,24 +226,80 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
 
   return (
     <>
-      {profileView === 'hub' ? (
+      {!(isOwner && isPersonalModalOpen) && (profileView === 'hub' ? (
         <ProfileHub
           role="job_seeker"
           displayName={fullName}
           email={emailText}
           photoUrl={photoUrl}
-          onOpenDetailedProfile={() => setProfileView('detail')}
+          onOpenDetailedProfile={() => setProfileView('detailed')}
+          onOpenManageProfile={() => {
+            setPersonalTab('personal');
+            setIsPersonalModalOpen(true);
+          }}
+          onOpenJobSeekingStatus={() => setProfileView('job-status')}
+          jobSeekingStatusLabel={getJobSeekingStatusDisplay(liveJobSeekingStatus).label}
+          jobSeekingStatusDotClass={getJobSeekingStatusDisplay(liveJobSeekingStatus).dotClass}
+          onOpenNotificationsPage={() => onNavigate?.('seeker-notifications')}
+          onOpenHelpCenterPage={() => setProfileView('help-center')}
           onNavigateInterviews={() => onNavigate?.('seeker-interviews')}
-          onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
-          onOpenPreviewResume={() => setIsPDFModalOpen(true)}
-          onOpenAtsCheck={() => handleOpenAtsAudit(null)}
+          onOpenResumeBuilder={() => onNavigate?.('seeker-resume-builder')}
+          onOpenPreviewResume={() => onNavigate?.('seeker-resume-preview')}
+          onOpenAtsCheck={() => onNavigate?.('seeker-ats-check')}
           onNavigateTerms={() => onNavigate?.('terms-of-use')}
           onNavigatePrivacy={() => onNavigate?.('privacy-policy')}
-          onLogout={() => {
-            logout();
-            onNavigate?.('landing');
+          onLogout={() => setIsLogoutSheetOpen(true)}
+        />
+      ) : profileView === 'your-profile' ? (
+        <SeekerYourProfileView
+          profile={{ ...currentSeekerProfile, profilePicture: photoUrl }}
+          onBack={() => setProfileView('hub')}
+          onEditContact={() => {
+            setPersonalTab('personal');
+            setIsPersonalModalOpen(true);
+          }}
+          onEditAbout={() => {
+            setPersonalTab('personal');
+            setIsPersonalModalOpen(true);
+          }}
+          onAddExperience={() => {
+            setEditingExp(null);
+            setIsExpModalOpen(true);
+          }}
+          onAddEducation={() => {
+            setEditingEdu(null);
+            setIsEduModalOpen(true);
+          }}
+          onAddCertificate={() => {
+            setEditingCert(null);
+            setIsCertModalOpen(true);
+          }}
+          onEditSkills={() => {
+            setPersonalTab('skills');
+            setIsPersonalModalOpen(true);
+          }}
+          onUploadResume={() => setIsUploadModalOpen(true)}
+          onOpenResumeBuilder={() => setIsResumeBuilderOpen(true)}
+          onOpenAtsCheck={() => handleOpenAtsAudit(null)}
+        />
+      ) : profileView === 'job-status' ? (
+        <SeekerJobSeekingStatusView
+          seekerId={currentSeekerProfile.id}
+          onBack={() => setProfileView('hub')}
+          onSaved={(newStatus) => {
+            setLiveJobSeekingStatus(newStatus);
+            updateJobSeekerProfile(currentSeekerProfile.id, {
+              jobSeekingStatus: newStatus,
+            } as any);
+            showToast({
+              title: 'Status Updated',
+              message: `Job seeking status updated to ${getJobSeekingStatusDisplay(newStatus).label}.`,
+              type: 'status',
+            });
           }}
         />
+      ) : profileView === 'help-center' ? (
+        <SeekerHelpCenterView onBack={() => setProfileView('hub')} />
       ) : (
         <DetailedProfileView
           profileType="job_seeker"
@@ -238,7 +322,50 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
           }}
           onUploadResume={() => setIsUploadModalOpen(true)}
           onViewResume={handleOpenAtsAudit}
+          jobSeekingStatus={liveJobSeekingStatus}
+          onOpenJobSeekingStatus={() => setProfileView('job-status')}
         />
+      ))}
+
+      {/* Logout Confirmation Bottom Sheet */}
+      {isLogoutSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setIsLogoutSheetOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] space-y-4 shadow-2xl"
+          >
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto sm:hidden" />
+            <h3 className="text-base font-bold text-center text-slate-900 dark:text-white">Logout</h3>
+            <div className="border-t border-slate-100 dark:border-white/10 pt-3 text-center">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Are you sure you want to log out?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsLogoutSheetOpen(false)}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogoutSheetOpen(false);
+                  logout();
+                  onNavigate?.('landing');
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+              >
+                Yes, Logout
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Owner Edit Modals */}
@@ -247,6 +374,7 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
           <SeekerPersonalInfoModal
             isOpen={isPersonalModalOpen}
             onClose={() => setIsPersonalModalOpen(false)}
+            seekerId={currentSeekerProfile.id}
             activeTab={personalTab}
             onTabChange={setPersonalTab}
             saveSuccessMsg={saveSuccessMsg}

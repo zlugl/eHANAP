@@ -166,9 +166,20 @@ export const SeekerLayout: React.FC<SeekerLayoutProps> = ({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setIsNotifOpen((prev) => !prev)}
+                onClick={() =>
+                  onNavigate(
+                    currentView === 'seeker-notifications'
+                      ? 'seeker-dashboard'
+                      : 'seeker-notifications'
+                  )
+                }
                 aria-label="Notifications"
-                className="relative w-10 h-10 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] flex items-center justify-center transition-colors cursor-pointer"
+                aria-current={currentView === 'seeker-notifications' ? 'page' : undefined}
+                className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                  currentView === 'seeker-notifications'
+                    ? 'bg-blue-50 text-[#1D4ED8] border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30'
+                    : 'border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)]'
+                }`}
               >
                 <Bell className="w-4 h-4" aria-hidden="true" />
                 {unreadNotifs > 0 && (
@@ -177,19 +188,6 @@ export const SeekerLayout: React.FC<SeekerLayoutProps> = ({
                   </span>
                 )}
               </button>
-
-              {isNotifOpen && (
-                <div className="fixed right-4 top-16 z-50">
-                  <NotificationDrawer
-                    isOpen={isNotifOpen}
-                    onClose={() => setIsNotifOpen(false)}
-                    onNavigate={(path) => {
-                      setIsNotifOpen(false);
-                      onNavigate(path);
-                    }}
-                  />
-                </div>
-              )}
             </div>
 
             {isMobile ? (

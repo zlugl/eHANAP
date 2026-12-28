@@ -221,11 +221,12 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         if (remoteSeekers.length > 0) {
+          // Treat Supabase as the authoritative source of truth so deleted seekers/walk-ins
+          // are never resurrected from stale localStorage caches.
           setJobSeekers((prev) => {
-            const map = new Map<string, JobSeekerProfile>();
-            prev.forEach((s) => map.set(s.id, s));
-            remoteSeekers.forEach((s) => {
-              const existing = map.get(s.id);
+            const prevMap = new Map<string, JobSeekerProfile>(prev.map((s) => [s.id, s]));
+            return remoteSeekers.map((s) => {
+              const existing = prevMap.get(s.id);
               const isCompleted = Boolean(
                 s.isProfileCompleted ||
                   existing?.isProfileCompleted ||
@@ -233,9 +234,8 @@ export const DirectoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   (s.userId && storageAdapter.isProfileCompletedInStorage(s.userId)) ||
                   (s.email && storageAdapter.isProfileCompletedInStorage(s.email))
               );
-              map.set(s.id, { ...s, isProfileCompleted: isCompleted });
+              return { ...s, isProfileCompleted: isCompleted };
             });
-            return Array.from(map.values());
           });
         }
 

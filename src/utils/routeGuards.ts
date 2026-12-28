@@ -29,6 +29,10 @@ export const SEEKER_ROUTES = [
   'seeker-applications',
   'seeker-interviews',
   'seeker-settings',
+  'seeker-notifications',
+  'seeker-resume-builder',
+  'seeker-resume-preview',
+  'seeker-ats-check',
 ] as const;
 
 export const EMPLOYER_ROUTES = [

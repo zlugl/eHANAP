@@ -1085,3 +1085,342 @@ export async function handleDeleteEmployerByHeadAdmin(req: Request, res: Respons
     return res.status(500).json({ success: false, error: err?.message || 'Unexpected error deleting employer.' });
   }
 }
+
+export async function handleDeleteSeekerByHeadAdmin(req: Request, res: Response) {
+  try {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return res.status(500).json({ success: false, error: 'Server Supabase credentials not configured.' });
+    }
+
+    // Strict Head Admin RBAC check (blocks regular peso_staff, employers, seekers, guests)
+    const caller = await resolveCaller(req, admin, { requireHead: true });
+    if (caller.ok === false) {
+      return res.status(caller.status).json({ success: false, error: caller.error, code: caller.code });
+    }
+
+    const seekerId = String(req.params?.seekerId || '').trim();
+    const fallbackEmail = String(req.body?.email || '').trim().toLowerCase();
+    const reason = String(req.body?.reason || '').trim();
+    const notes = String(req.body?.notes || '').trim();
+    const confirmation = String(req.body?.confirmation || '').trim();
+
+    if (!seekerId) {
+      return res.status(400).json({ success: false, error: 'Missing seeker ID.' });
+    }
+    if (!reason) {
+      return res.status(400).json({ success: false, error: 'Please select a deletion reason.' });
+    }
+    if (reason === 'Other' && notes.length < 3) {
+      return res.status(400).json({ success: false, error: 'Please provide details when selecting "Other".' });
+    }
+
+    // Resolve target across seeker_profiles (id, user_id, or fallback email)
+    let { data: seeker } = await admin
+      .from('seeker_profiles')
+      .select('id, user_id, first_name, last_name, email, is_walk_in, profile_picture, resume_url')
+      .or(`id.eq.${seekerId},user_id.eq.${seekerId}`)
+      .maybeSingle();
+
+    if (!seeker && fallbackEmail) {
+      const byEmail = await admin
+        .from('seeker_profiles')
+        .select('id, user_id, first_name, last_name, email, is_walk_in, profile_picture, resume_url')
+        .ilike('email', fallbackEmail)
+        .maybeSingle();
+      seeker = byEmail.data || null;
+    }
+
+    if (!seeker) {
+      if (fallbackEmail) {
+        const { data: orphanUser } = await admin
+          .from('users')
+          .select('id, role')
+          .ilike('email', fallbackEmail)
+          .maybeSingle();
+        if (orphanUser && orphanUser.role === 'job_seeker') {
+          await admin.from('users').delete().eq('id', orphanUser.id);
+          if (UUID_REGEX.test(orphanUser.id)) {
+            await admin.auth.admin.deleteUser(orphanUser.id).catch(() => {});
+          }
+        }
+      }
+      return res.json({
+        success: true,
+        alreadyRemoved: true,
+        deletedSeekerId: seekerId,
+        deletedUserId: null,
+        counts: { applications: 0, interviews: 0, invitations: 0, referrals: 0 },
+      });
+    }
+
+    const fullName = `${seeker.first_name || ''} ${seeker.last_name || ''}`.trim();
+    const isConfirmed =
+      confirmation.toUpperCase() === 'DELETE' ||
+      (fullName.length > 0 && confirmation.toLowerCase() === fullName.toLowerCase());
+    if (!isConfirmed) {
+      return res.status(400).json({
+        success: false,
+        error: `Confirmation failed. Type "${fullName}" or "DELETE" to confirm.`,
+      });
+    }
+
+    const targetUserId = String(seeker.user_id || '').trim();
+    const isWalkIn = Boolean(seeker.is_walk_in);
+
+    // Safety guard: never allow deleting PESO personnel or Employer accounts
+    if (targetUserId) {
+      const { data: staffCheck } = await admin
+        .from('peso_staff_profiles')
+        .select('user_id')
+        .eq('user_id', targetUserId)
+        .maybeSingle();
+      if (staffCheck) {
+        return res.status(403).json({ success: false, error: 'Cannot delete a Municipal PESO personnel account.' });
+      }
+      const { data: userRow } = await admin
+        .from('users')
+        .select('role')
+        .eq('id', targetUserId)
+        .maybeSingle();
+      if (userRow && userRow.role && userRow.role !== 'job_seeker') {
+        return res.status(403).json({
+          success: false,
+          error: `Target account has role "${userRow.role}" and cannot be deleted via seeker deletion.`,
+        });
+      }
+    }
+
+    const idFilter = targetUserId
+      ? `job_seeker_id.eq.${seeker.id},job_seeker_id.eq.${targetUserId}`
+      : `job_seeker_id.eq.${seeker.id}`;
+
+    const [appsRes, invsRes, refsRes] = await Promise.all([
+      admin.from('applications').select('id', { count: 'exact', head: true }).or(idFilter),
+      admin.from('candidate_invitations').select('id', { count: 'exact', head: true }).or(idFilter),
+      admin.from('peso_referral_slips').select('id', { count: 'exact', head: true }).or(idFilter),
+    ]);
+    const appsCount = appsRes.count || 0;
+    const invsCount = invsRes.count || 0;
+    const refsCount = refsRes.count || 0;
+
+    // 1. Write immutable Audit Log FIRST
+    await appendAuditLog(admin, {
+      actorId: caller.userId,
+      actorName: caller.fullName,
+      actorRole: caller.role,
+      action: 'SEEKER_DELETED',
+      targetType: isWalkIn ? 'walk_in_record' : 'seeker_profile',
+      targetId: seeker.id,
+      details: `Head Admin ${caller.fullName} permanently deleted ${isWalkIn ? 'walk-in record' : 'registered seeker'} "${fullName || seeker.id}". Reason: ${reason}${notes ? ` — ${notes}` : ''}. Removed ${appsCount} applications, ${invsCount} invitations, ${refsCount} referral slips.`,
+      metadata: {
+        full_name: fullName,
+        account_type: isWalkIn ? 'walk_in' : 'registered',
+        reason,
+        notes: notes || null,
+        applications_removed: appsCount,
+        invitations_removed: invsCount,
+        referrals_removed: refsCount,
+      },
+    });
+
+    // 2. Clean up Storage files (best-effort across seeker folders)
+    const bucketsToClean = ['resume-assets', 'avatars', 'documents'];
+    for (const bucket of bucketsToClean) {
+      for (const folder of Array.from(new Set([seeker.id, targetUserId].filter(Boolean)))) {
+        try {
+          const { data: files } = await admin.storage.from(bucket).list(folder);
+          if (files && files.length > 0) {
+            const paths = files.map((f) => `${folder}/${f.name}`);
+            await admin.storage.from(bucket).remove(paths);
+          }
+        } catch {
+          // Bucket or folder may not exist
+        }
+      }
+    }
+
+    // 3. Delete dependent DB rows in FK-safe order
+    await admin.from('interviews').delete().or(idFilter);
+    await admin.from('applications').delete().or(idFilter);
+    await admin.from('candidate_invitations').delete().or(idFilter);
+    await admin.from('peso_referral_slips').delete().or(idFilter);
+
+    const { error: delSeekerErr } = await admin.from('seeker_profiles').delete().eq('id', seeker.id);
+    if (delSeekerErr) {
+      return res.status(500).json({ success: false, error: `Failed to delete seeker profile: ${delSeekerErr.message}` });
+    }
+
+    if (targetUserId && !isWalkIn) {
+      await admin.from('users').delete().eq('id', targetUserId);
+      if (UUID_REGEX.test(targetUserId)) {
+        await admin.auth.admin.deleteUser(targetUserId).catch(() => {});
+      }
+    }
+
+    return res.json({
+      success: true,
+      deletedSeekerId: seeker.id,
+      deletedUserId: !isWalkIn ? targetUserId || null : null,
+      counts: {
+        applications: appsCount,
+        invitations: invsCount,
+        referrals: refsCount,
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Unexpected error deleting seeker.' });
+  }
+}
+
+export async function handleUpdateSeekerByHeadAdmin(req: Request, res: Response) {
+  try {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return res.status(500).json({ success: false, error: 'Server Supabase credentials not configured.' });
+    }
+
+    // Strict Head Admin RBAC check
+    const caller = await resolveCaller(req, admin, { requireHead: true });
+    if (caller.ok === false) {
+      return res.status(caller.status).json({ success: false, error: caller.error, code: caller.code });
+    }
+
+    const seekerId = String(req.params?.seekerId || '').trim();
+    if (!seekerId) {
+      return res.status(400).json({ success: false, error: 'Missing seeker ID.' });
+    }
+
+    const { data: existing, error: fetchErr } = await admin
+      .from('seeker_profiles')
+      .select('id, user_id, first_name, last_name, is_walk_in')
+      .or(`id.eq.${seekerId},user_id.eq.${seekerId}`)
+      .maybeSingle();
+
+    if (fetchErr) {
+      return res.status(500).json({ success: false, error: `Failed to look up seeker: ${fetchErr.message}` });
+    }
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Seeker record not found.' });
+    }
+
+    const targetUserId = String(existing.user_id || '').trim();
+    if (targetUserId) {
+      const { data: staffCheck } = await admin
+        .from('peso_staff_profiles')
+        .select('user_id')
+        .eq('user_id', targetUserId)
+        .maybeSingle();
+      if (staffCheck) {
+        return res.status(403).json({ success: false, error: 'Cannot edit a Municipal PESO personnel account here.' });
+      }
+      const { data: userRow } = await admin
+        .from('users')
+        .select('role')
+        .eq('id', targetUserId)
+        .maybeSingle();
+      if (userRow && userRow.role && userRow.role !== 'job_seeker') {
+        return res.status(403).json({
+          success: false,
+          error: `Target account has role "${userRow.role}" and cannot be edited via seeker update.`,
+        });
+      }
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const updatePayload: Record<string, any> = {};
+    const changedFields: string[] = [];
+
+    const setUpper = (bodyKey: string, dbCol: string) => {
+      if (typeof body[bodyKey] === 'string') {
+        updatePayload[dbCol] = body[bodyKey].trim().toUpperCase();
+        changedFields.push(dbCol);
+      }
+    };
+    const setPlain = (bodyKey: string, dbCol: string) => {
+      if (typeof body[bodyKey] === 'string') {
+        updatePayload[dbCol] = body[bodyKey].trim();
+        changedFields.push(dbCol);
+      }
+    };
+
+    setUpper('firstName', 'first_name');
+    setUpper('middleName', 'middle_name');
+    setUpper('lastName', 'last_name');
+    setPlain('dateOfBirth', 'date_of_birth');
+    if (typeof body.age === 'number' && Number.isFinite(body.age) && body.age > 0) {
+      updatePayload.age = Math.floor(body.age);
+      changedFields.push('age');
+    }
+    setPlain('sex', 'sex');
+    setPlain('civilStatus', 'civil_status');
+    setPlain('contactNumber', 'contact_number');
+    setPlain('barangay', 'barangay');
+    setUpper('address', 'address');
+    setPlain('educationalAttainment', 'educational_attainment');
+    setUpper('primaryDegree', 'primary_degree');
+    setPlain('geographicMobility', 'geographic_mobility');
+    setPlain('jobSeekingStatus', 'job_seeking_status');
+
+    if (Array.isArray(body.practicalSkills)) {
+      const cleaned = body.practicalSkills.map((s: any) => String(s || '').trim()).filter(Boolean);
+      updatePayload.practical_skills = cleaned;
+      updatePayload.trade_skills = cleaned;
+      changedFields.push('practical_skills');
+    }
+    if (Array.isArray(body.tradeCertifications)) {
+      const cleaned = body.tradeCertifications.map((s: any) => String(s || '').trim()).filter(Boolean);
+      updatePayload.trade_certifications = cleaned;
+      changedFields.push('trade_certifications');
+    }
+
+    if (Object.keys(updatePayload).length === 0) {
+      return res.status(400).json({ success: false, error: 'No valid editable fields provided.' });
+    }
+
+    const { data: updatedRow, error: updateErr } = await admin
+      .from('seeker_profiles')
+      .update(updatePayload)
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (updateErr) {
+      return res.status(500).json({ success: false, error: `Failed to update seeker profile: ${updateErr.message}` });
+    }
+
+    if (targetUserId && (updatePayload.first_name || updatePayload.last_name)) {
+      const combinedName = [
+        updatePayload.first_name ?? existing.first_name ?? '',
+        updatePayload.middle_name ?? '',
+        updatePayload.last_name ?? existing.last_name ?? '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+        .toUpperCase();
+      if (combinedName) {
+        await admin.from('users').update({ full_name: combinedName }).eq('id', targetUserId);
+      }
+    }
+
+    const targetLabel = `${updatedRow?.first_name || existing.first_name || ''} ${updatedRow?.last_name || existing.last_name || ''}`.trim();
+    await writeAuditLog(admin, {
+      actor_id: caller.userId,
+      actor_name: caller.fullName,
+      actor_role: caller.role,
+      action: 'SEEKER_UPDATED',
+      target_type: existing.is_walk_in ? 'walk_in_seeker' : 'job_seeker',
+      target_id: existing.id,
+      details: `Updated ${targetLabel} (${existing.id}). Changed fields: ${changedFields.join(', ')}.`,
+    });
+
+    return res.json({
+      success: true,
+      seeker: updatedRow,
+      changedFields,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Unexpected error updating seeker.' });
+  }
+}

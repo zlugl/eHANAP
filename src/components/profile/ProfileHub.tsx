@@ -31,6 +31,13 @@ export interface ProfileHubProps {
   photoUrl?: string;
   subtitleBadge?: React.ReactNode;
   onOpenDetailedProfile: () => void;
+  onOpenManageProfile?: () => void;
+  manageProfileProgress?: string;
+  onOpenJobSeekingStatus?: () => void;
+  jobSeekingStatusLabel?: string;
+  jobSeekingStatusDotClass?: string;
+  onOpenNotificationsPage?: () => void;
+  onOpenHelpCenterPage?: () => void;
   onNavigateInterviews: () => void;
   onOpenResumeBuilder?: () => void;
   onOpenPreviewResume?: () => void;
@@ -122,6 +129,13 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
   photoUrl,
   subtitleBadge,
   onOpenDetailedProfile,
+  onOpenManageProfile,
+  manageProfileProgress,
+  onOpenJobSeekingStatus,
+  jobSeekingStatusLabel,
+  jobSeekingStatusDotClass,
+  onOpenNotificationsPage,
+  onOpenHelpCenterPage,
   onNavigateInterviews,
   onOpenResumeBuilder,
   onOpenPreviewResume,
@@ -333,11 +347,13 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
     icon,
     label,
     value,
+    valueDotClass,
     onClick,
   }: {
     icon: React.ReactNode;
     label: string;
     value?: string;
+    valueDotClass?: string;
     onClick: () => void;
   }) => (
     <button
@@ -352,7 +368,14 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
         <span className="text-sm font-medium text-[#111111] truncate">{label}</span>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        {value && <span className="text-xs text-[#6B7280] font-normal">{value}</span>}
+        {value && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#6B7280] font-medium">
+            {valueDotClass && (
+              <span className={`w-2 h-2 rounded-full shrink-0 ${valueDotClass}`} aria-hidden="true" />
+            )}
+            <span>{value}</span>
+          </span>
+        )}
         <ChevronRight className="w-4 h-4 text-[#525866]" />
       </div>
     </button>
@@ -370,7 +393,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
         <button
           type="button"
           onClick={onOpenDetailedProfile}
-          className="w-full text-left bg-[#FFFFFF] rounded-[20px] border border-[#EAEAEA] hover:border-[#111111] p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors cursor-pointer group"
+          className="w-full min-h-[76px] text-left bg-[#FFFFFF] rounded-[20px] border border-slate-200 dark:border-white/10 hover:border-[#0B5FFF]/40 focus-visible:outline-2 focus-visible:outline-[#0B5FFF] p-4 sm:p-5 flex items-center justify-between gap-4 transition-colors cursor-pointer group"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             {/* Circular Profile Photo — Completely blank neutral container if no photo uploaded */}
@@ -405,8 +428,17 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
             {renderMenuRow({
               icon: <UserIcon className="w-4 h-4" />,
               label: 'Manage Profile',
-              onClick: onOpenDetailedProfile,
+              value: role === 'job_seeker' ? manageProfileProgress : undefined,
+              onClick: onOpenManageProfile || onOpenDetailedProfile,
             })}
+            {role === 'job_seeker' && onOpenJobSeekingStatus &&
+              renderMenuRow({
+                icon: <Eye className="w-4 h-4" />,
+                label: 'Job Seeking Status',
+                value: jobSeekingStatusLabel,
+                valueDotClass: jobSeekingStatusDotClass,
+                onClick: onOpenJobSeekingStatus,
+              })}
             {renderMenuRow({
               icon: <Shield className="w-4 h-4" />,
               label: 'Password & Security',
@@ -415,14 +447,15 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
             {renderMenuRow({
               icon: <Bell className="w-4 h-4" />,
               label: 'Notifications',
-              onClick: () => setActiveModal('notifications'),
+              onClick: onOpenNotificationsPage || (() => setActiveModal('notifications')),
             })}
-            {renderMenuRow({
-              icon: <Globe className="w-4 h-4" />,
-              label: 'Language',
-              value: language,
-              onClick: () => setActiveModal('language'),
-            })}
+            {role !== 'job_seeker' &&
+              renderMenuRow({
+                icon: <Globe className="w-4 h-4" />,
+                label: 'Language',
+                value: language,
+                onClick: () => setActiveModal('language'),
+              })}
           </div>
         </section>
 
@@ -484,7 +517,7 @@ export const ProfileHub: React.FC<ProfileHubProps> = ({
             {renderMenuRow({
               icon: <HelpCircle className="w-4 h-4" />,
               label: 'Help Center',
-              onClick: () => setActiveModal('help'),
+              onClick: onOpenHelpCenterPage || (() => setActiveModal('help')),
             })}
             {renderMenuRow({
               icon: <Info className="w-4 h-4" />,
