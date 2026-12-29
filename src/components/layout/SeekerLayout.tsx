@@ -195,9 +195,17 @@ export const SeekerLayout: React.FC<SeekerLayoutProps> = ({
                 type="button"
                 onClick={() => onNavigate('seeker-profile')}
                 aria-label="Open Profile"
-                className="w-10 h-10 rounded-xl bg-[#EBF3FF] dark:bg-[#0068FF]/20 border border-[#BFDBFE] dark:border-[#3B82F6]/30 text-[#0055D4] dark:text-[#93C5FD] text-xs font-bold flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#EBF3FF] dark:bg-[#0068FF]/20 border border-[#BFDBFE] dark:border-[#3B82F6]/30 text-[#0055D4] dark:text-[#93C5FD] text-xs font-bold flex items-center justify-center overflow-hidden cursor-pointer"
               >
-                {getInitials(displayName)}
+                {currentSeekerProfile?.profilePicture ? (
+                  <img
+                    src={currentSeekerProfile.profilePicture}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitials(displayName)
+                )}
               </button>
             ) : (
               <div className="relative" ref={userMenuRef}>
@@ -206,8 +214,16 @@ export const SeekerLayout: React.FC<SeekerLayoutProps> = ({
                   onClick={() => setIsUserMenuOpen((prev) => !prev)}
                   className="min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] flex items-center gap-2 transition-colors cursor-pointer"
                 >
-                  <span className="w-7 h-7 rounded-lg bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] text-[11px] font-bold flex items-center justify-center shrink-0">
-                    {getInitials(displayName)}
+                  <span className="w-7 h-7 rounded-lg bg-[#EBF3FF] dark:bg-[#0068FF]/20 text-[#0055D4] dark:text-[#93C5FD] text-[11px] font-bold flex items-center justify-center overflow-hidden shrink-0">
+                    {currentSeekerProfile?.profilePicture ? (
+                      <img
+                        src={currentSeekerProfile.profilePicture}
+                        alt={displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      getInitials(displayName)
+                    )}
                   </span>
                   <span className="text-xs font-semibold text-[var(--color-ink)] max-w-[120px] truncate hidden sm:inline">
                     {displayName}

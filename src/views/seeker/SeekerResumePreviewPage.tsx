@@ -11,6 +11,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { AtsResumeData } from '../../utils/atsResumeTypes';
+import { AtsResumePaperPreview } from '../../components/profile/AtsResumePaperPreview';
 
 interface SeekerResumePreviewPageProps {
   onNavigate: (view: string, params?: any) => void;
@@ -198,85 +199,7 @@ export const SeekerResumePreviewPage: React.FC<SeekerResumePreviewPageProps> = (
           )}
 
           {/* Clean A4 Document Render */}
-          <div className="bg-white text-[#111111] rounded-2xl border border-slate-200 shadow-xs p-7 sm:p-10 space-y-4 font-sans text-sm leading-relaxed">
-            <div>
-              <h2 className="text-2xl font-bold uppercase tracking-wide text-black">
-                {activeResume.resume_data?.fullName || 'UNNAMED'}
-              </h2>
-              <p className="text-xs text-slate-700 mt-1">
-                {[
-                  activeResume.resume_data?.location,
-                  activeResume.resume_data?.phone,
-                  activeResume.resume_data?.email,
-                ]
-                  .filter(Boolean)
-                  .join(' | ')}
-              </p>
-            </div>
-
-            {activeResume.resume_data?.summary && (
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-1 mb-2">
-                  PROFESSIONAL SUMMARY
-                </h3>
-                <p className="text-sm text-slate-800">{activeResume.resume_data.summary}</p>
-              </div>
-            )}
-
-            {(activeResume.resume_data?.experience || []).length > 0 && (
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-1 mb-2">
-                  WORK EXPERIENCE
-                </h3>
-                <div className="space-y-3">
-                  {activeResume.resume_data.experience.map((exp) => (
-                    <div key={exp.id}>
-                      <p className="font-bold uppercase">
-                        {[exp.jobTitle, exp.company].filter(Boolean).join(' - ')}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        {[exp.location, [exp.startDate, exp.current ? 'Present' : exp.endDate].filter(Boolean).join(' - ')]
-                          .filter(Boolean)
-                          .join(' | ')}
-                      </p>
-                      <ul className="list-disc pl-5 mt-1 space-y-1 text-xs text-slate-800">
-                        {(exp.bullets || []).filter(Boolean).map((b, i) => (
-                          <li key={i}>{b}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(activeResume.resume_data?.education || []).length > 0 && (
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-1 mb-2">
-                  EDUCATION
-                </h3>
-                <div className="space-y-2">
-                  {activeResume.resume_data.education.map((edu) => (
-                    <div key={edu.id}>
-                      <p className="font-bold uppercase">{edu.degree}</p>
-                      <p className="text-xs text-slate-600">
-                        {[edu.school.toUpperCase(), edu.graduationDate].filter(Boolean).join(' | ')}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(activeResume.resume_data?.skills || []).length > 0 && (
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-1 mb-2">
-                  SKILLS
-                </h3>
-                <p className="text-xs text-slate-800">{activeResume.resume_data.skills.join(', ')}</p>
-              </div>
-            )}
-          </div>
+          <AtsResumePaperPreview data={activeResume.resume_data} />
         </div>
       )}
     </div>

@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { EmployerProfile, JobPost, Application } from '../types';
+import { evaluateEmployerWeightedMatch } from '../lib/matchingEngine';
+import { useApp } from '../context/AppContext';
 
 function formatAppStatusLabel(status?: string): string {
   const s = String(status || 'submitted').replace(/_/g, ' ');
@@ -57,6 +59,7 @@ export const JobOfferBelowHero: React.FC<JobOfferBelowHeroProps> = ({
   onNavigate,
   onSelectOtherJob,
 }) => {
+  const { currentSeekerProfile } = useApp();
   const [activeTab, setActiveTab] = useState<'about' | 'company'>('about');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [companyLogoErr, setCompanyLogoErr] = useState(false);
@@ -123,11 +126,9 @@ export const JobOfferBelowHero: React.FC<JobOfferBelowHeroProps> = ({
     });
   })();
 
-  const matchScore = Math.round(applicantMatch?.overallScore ?? applicantMatch?.score ?? 0);
-  const eduScore = Math.round(applicantMatch?.breakdown?.educationScore ?? applicantMatch?.educationScore ?? 0);
-  const skillsScore = Math.round(applicantMatch?.breakdown?.skillsScore ?? applicantMatch?.skillsScore ?? 0);
-  const expScore = Math.round(applicantMatch?.breakdown?.experienceScore ?? applicantMatch?.experienceScore ?? 0);
-  const eligScore = Math.round(applicantMatch?.breakdown?.eligibilityScore ?? applicantMatch?.eligibilityScore ?? 0);
+  const weightedInsight = isApplicant
+    ? evaluateEmployerWeightedMatch(currentSeekerProfile, fullJobPost || job)
+    : null;
 
   return (
     <>
@@ -303,63 +304,54 @@ export const JobOfferBelowHero: React.FC<JobOfferBelowHeroProps> = ({
 
               {/* Slim Right Summary Column */}
               <div className="lg:col-span-4 space-y-4">
-                {/* Theme-Matched Light & Dark Match Breakdown Card */}
-                {isApplicant && applicantMatch && (
-                  <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 sm:p-5 dark:bg-white/[0.04] dark:border-white/10 space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Sparkles className="w-4 h-4 text-[#0B5FFF] dark:text-blue-400 shrink-0" />
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                          Match Breakdown
-                        </h3>
-                      </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30 text-xs font-bold tabular-nums shrink-0">
-                        {matchScore}% Match
+                {/* Plain-Language "Why This Job Matches You" Card (Zero Algorithm/Weight Exposure) */}
+                {isApplicant && weightedInsight && (
+                  <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-4 sm:p-5 dark:bg-white/[0.04] dark:border-white/10 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Why This Job Matches You
+                      </h3>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-xs font-bold tabular-nums shrink-0 ${
+                          weightedInsight.meetsMinimum
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/15'
+                        }`}
+                      >
+                        {weightedInsight.meetsMinimum
+                          ? `${weightedInsight.matchScore}% Match · ${weightedInsight.tierLabel}`
+                          : 'Below minimum requirement'}
                       </span>
                     </div>
 
-                    <div className="space-y-3">
-                      {[
-                        { label: 'Education', weight: '35%', pct: eduScore, bar: 'bg-emerald-500 dark:bg-emerald-400' },
-                        { label: 'Skills & Tools', weight: '35%', pct: skillsScore, bar: 'bg-[#0B5FFF] dark:bg-blue-400' },
-                        { label: 'Experience', weight: '20%', pct: expScore, bar: 'bg-[#0B5FFF] dark:bg-blue-400' },
-                        { label: 'Eligibility', weight: '10%', pct: eligScore, bar: 'bg-slate-500 dark:bg-slate-400' },
-                      ].map((row) => (
-                        <div key={row.label} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-slate-700 dark:text-slate-200">
-                              {row.label}{' '}
-                              <span className="font-normal text-slate-400">({row.weight})</span>
-                            </span>
-                            <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                              {row.pct}%
-                            </span>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${row.bar}`}
-                              style={{ width: `${Math.min(100, Math.max(0, row.pct))}%` }}
-                            />
-                          </div>
+                    <div className="space-y-2">
+                      {weightedInsight.plainReasons.map((reason) => (
+                        <div
+                          key={reason}
+                          className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+                        >
+                          <CheckCircle2 className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5" />
+                          <span>{reason}</span>
                         </div>
                       ))}
                     </div>
 
-                    <div className="pt-3 border-t border-slate-200/80 dark:border-white/10 space-y-1.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Verified Qualification Factors
-                      </p>
-                      {[
-                        'Local Residency Priority (Roxas)',
-                        'PESO Accredited Employer · Zero Fees',
-                        'DOLE Labor Standards Compliant',
-                      ].map((factor) => (
-                        <div key={factor} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] dark:text-[#34D399] shrink-0" />
-                          <span>{factor}</span>
-                        </div>
-                      ))}
-                    </div>
+                    {weightedInsight.missingHint && (
+                      <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/10">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {weightedInsight.missingHint}
+                        </p>
+                        {onNavigate && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('seeker-profile')}
+                            className="mt-1 text-xs font-semibold text-[#0B5FFF] dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            Update skills in Profile →
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

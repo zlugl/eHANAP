@@ -1,291 +1,378 @@
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, pdf } from '@react-pdf/renderer';
+import { Document, Image, Page, Text, View, StyleSheet, pdf } from '@react-pdf/renderer';
+import {
+  AtsResumeData,
+  dedupeLocationParts,
+  sanitizeResumeFileName,
+} from './atsResumeTypes';
 
-export interface AtsResumeExperience {
-  id: string;
-  jobTitle: string;
-  company: string;
-  location?: string;
-  startDate: string;
-  endDate: string;
-  current?: boolean;
-  bullets: string[];
-}
-
-export interface AtsResumeEducation {
-  id: string;
-  degree: string;
-  school: string;
-  graduationDate: string;
-  honors?: string;
-  coursework?: string;
-}
-
-export interface AtsResumeProject {
-  id: string;
-  name: string;
-  role?: string;
-  dates?: string;
-  url?: string;
-  bullets: string[];
-}
-
-export interface AtsResumeCertification {
-  id: string;
-  name: string;
-  issuer: string;
-  date?: string;
-}
-
-export interface AtsResumeSimpleItem {
-  id: string;
-  title: string;
-  organization: string;
-  date?: string;
-  description?: string;
-}
-
-export interface AtsResumeData {
-  fullName: string;
-  email: string;
-  phone: string;
-  location: string;
-  linkedinUrl?: string;
-  portfolioUrl?: string;
-  summary: string;
-  experience: AtsResumeExperience[];
-  education: AtsResumeEducation[];
-  projects: AtsResumeProject[];
-  certifications: AtsResumeCertification[];
-  skills: string[];
-  volunteer: AtsResumeSimpleItem[];
-  awards: AtsResumeSimpleItem[];
-}
+export type { AtsResumeData };
+export { sanitizeResumeFileName };
 
 const styles = StyleSheet.create({
   page: {
     fontFamily: 'Helvetica',
-    fontSize: 10,
+    fontSize: 9.5,
     lineHeight: 1.4,
-    paddingTop: 36,
-    paddingBottom: 36,
+    paddingTop: 38,
+    paddingBottom: 38,
     paddingHorizontal: 40,
-    color: '#111111',
+    color: '#111827',
     backgroundColor: '#FFFFFF',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  headerPhoto: {
+    width: 78,
+    height: 90,
+    objectFit: 'cover',
+    marginRight: 18,
+  },
+  headerRight: {
+    flex: 1,
   },
   name: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 18,
-    letterSpacing: 0.6,
-    marginBottom: 4,
+    fontSize: 19,
+    letterSpacing: 0.5,
+    marginBottom: 6,
     color: '#000000',
   },
-  contactLine: {
-    fontSize: 9.5,
-    color: '#222222',
+  contactRow: {
+    flexDirection: 'row',
     marginBottom: 2,
+    fontSize: 9.5,
+    lineHeight: 1.35,
+  },
+  contactLabel: {
+    fontFamily: 'Helvetica-Bold',
+    width: 60,
+    color: '#000000',
+  },
+  contactValue: {
+    flex: 1,
+    color: '#111827',
   },
   section: {
-    marginTop: 12,
+    marginTop: 10,
   },
   sectionHeading: {
     fontFamily: 'Helvetica-Bold',
     fontSize: 10.5,
-    letterSpacing: 0.5,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222222',
-    paddingBottom: 2,
+    letterSpacing: 0.4,
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#52525B',
+    paddingBottom: 3,
     marginBottom: 6,
     color: '#000000',
+    width: '100%',
   },
   entry: {
-    marginBottom: 7,
+    marginBottom: 8,
+  },
+  entryHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 1.5,
   },
   entryTitle: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 10,
-    color: '#000000',
+    fontSize: 9.75,
+    color: '#111827',
+    flex: 1,
+    paddingRight: 8,
   },
-  entryMeta: {
+  entryDate: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 9.25,
+    color: '#111827',
+  },
+  schoolLine: {
     fontSize: 9.5,
-    color: '#333333',
+    color: '#1F2937',
     marginBottom: 2,
   },
   paragraph: {
-    fontSize: 9.8,
-    color: '#111111',
+    fontSize: 9.5,
+    lineHeight: 1.4,
+    color: '#111827',
   },
-  bullet: {
-    fontSize: 9.6,
-    marginLeft: 10,
+  bulletRow: {
+    flexDirection: 'row',
     marginBottom: 2,
-    color: '#111111',
+    paddingLeft: 6,
+  },
+  bulletGlyph: {
+    width: 10,
+    fontSize: 9.25,
+    color: '#111827',
+  },
+  bulletText: {
+    flex: 1,
+    fontSize: 9.25,
+    lineHeight: 1.38,
+    color: '#111827',
+  },
+  boldInline: {
+    fontFamily: 'Helvetica-Bold',
+    color: '#000000',
   },
 });
 
-export const AtsResumePdfDocument: React.FC<{ data: AtsResumeData }> = ({ data }) => {
-  const contactParts = [data.location, data.phone, data.email].filter((p) => Boolean(p && p.trim()));
-  const linkParts = [data.linkedinUrl, data.portfolioUrl].filter((p) => Boolean(p && p.trim()));
+async function resolveSafePhotoDataUrl(url?: string): Promise<string | undefined> {
+  if (!url || !url.trim()) return undefined;
+  if (url.startsWith('data:image/')) return url;
+  try {
+    const resp = await fetch(url, { mode: 'cors' });
+    if (!resp.ok) return undefined;
+    const blob = await resp.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Image conversion failed'));
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export const AtsResumePdfDocument: React.FC<{ data: AtsResumeData; safePhotoDataUrl?: string }> = ({
+  data,
+  safePhotoDataUrl,
+}) => {
+  const cleanAddress = dedupeLocationParts([data.location]);
+  const website = (data.linkedinUrl || data.portfolioUrl || '').trim();
+  const showPhoto = Boolean(data.includePhoto && safePhotoDataUrl);
+
+  const certItems = (data.certifications || [])
+    .map((c) => {
+      const meta = [c.issuer, c.date].filter(Boolean).join(', ');
+      return meta ? `${c.name} (${meta})` : c.name;
+    })
+    .filter(Boolean);
+
+  const awardsActivities = [
+    ...(data.awards || []).map((a) =>
+      [a.title, a.organization, a.date].filter(Boolean).join(' — ')
+    ),
+    ...(data.volunteer || []).map((v) =>
+      [v.title, v.organization, v.description].filter(Boolean).join(' — ')
+    ),
+  ].filter(Boolean);
+
+  const languages = (data.languages || []).filter(Boolean);
+  const skills = (data.skills || []).filter(Boolean);
+  const hasAdditionalInfo =
+    skills.length > 0 ||
+    languages.length > 0 ||
+    certItems.length > 0 ||
+    awardsActivities.length > 0;
 
   return (
     <Document title={`${(data.fullName || 'RESUME').toUpperCase()} - ATS Resume`}>
       <Page size="A4" style={styles.page}>
-        {/* Header & Contact inside main body (never PDF header/footer, zero photo/icons) */}
-        <View>
-          <Text style={styles.name}>{(data.fullName || '').toUpperCase()}</Text>
-          {contactParts.length > 0 && (
-            <Text style={styles.contactLine}>{contactParts.join(' | ')}</Text>
-          )}
-          {linkParts.length > 0 && (
-            <Text style={styles.contactLine}>{linkParts.join(' | ')}</Text>
-          )}
+        {/* A. Header Block */}
+        <View style={styles.headerRow}>
+          {showPhoto && safePhotoDataUrl ? (
+            <Image src={safePhotoDataUrl} style={styles.headerPhoto} />
+          ) : null}
+          <View style={styles.headerRight}>
+            <Text style={styles.name}>{(data.fullName || '').toUpperCase()}</Text>
+            {cleanAddress ? (
+              <View style={styles.contactRow}>
+                <Text style={styles.contactLabel}>Address:</Text>
+                <Text style={styles.contactValue}>{cleanAddress}</Text>
+              </View>
+            ) : null}
+            {data.phone ? (
+              <View style={styles.contactRow}>
+                <Text style={styles.contactLabel}>Phone:</Text>
+                <Text style={styles.contactValue}>{data.phone}</Text>
+              </View>
+            ) : null}
+            {data.email ? (
+              <View style={styles.contactRow}>
+                <Text style={styles.contactLabel}>Email:</Text>
+                <Text style={styles.contactValue}>{data.email}</Text>
+              </View>
+            ) : null}
+            {website ? (
+              <View style={styles.contactRow}>
+                <Text style={styles.contactLabel}>Website:</Text>
+                <Text style={styles.contactValue}>{website}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
-        {/* PROFESSIONAL SUMMARY */}
-        {data.summary.trim().length > 0 && (
+        {/* B. SUMMARY */}
+        {data.summary && data.summary.trim().length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionHeading}>PROFESSIONAL SUMMARY</Text>
+            <Text style={styles.sectionHeading}>SUMMARY</Text>
             <Text style={styles.paragraph}>{data.summary.trim()}</Text>
           </View>
-        )}
+        ) : null}
 
-        {/* WORK EXPERIENCE */}
-        {data.experience.length > 0 && (
+        {/* C. WORK EXPERIENCE */}
+        {data.experience && data.experience.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionHeading}>WORK EXPERIENCE</Text>
-            {data.experience.map((exp) => (
-              <View key={exp.id} style={styles.entry}>
-                <Text style={styles.entryTitle}>
-                  {[exp.jobTitle.toUpperCase(), exp.company.toUpperCase()].filter(Boolean).join(' - ')}
-                </Text>
-                <Text style={styles.entryMeta}>
-                  {[
-                    exp.location,
-                    [exp.startDate, exp.current ? 'Present' : exp.endDate].filter(Boolean).join(' - '),
-                  ]
-                    .filter(Boolean)
-                    .join(' | ')}
-                </Text>
-                {exp.bullets
-                  .filter((b) => b.trim().length > 0)
-                  .map((b, i) => (
-                    <Text key={i} style={styles.bullet}>
-                      - {b.trim()}
+            {data.experience.map((exp) => {
+              const dateRange = [exp.startDate, exp.current ? 'Present' : exp.endDate]
+                .filter(Boolean)
+                .join(' - ');
+              return (
+                <View key={exp.id} style={styles.entry} wrap={false}>
+                  <View style={styles.entryHeaderRow}>
+                    <Text style={styles.entryTitle}>
+                      {[exp.jobTitle, exp.company].filter(Boolean).join(', ')}
                     </Text>
-                  ))}
-              </View>
-            ))}
+                    {dateRange ? <Text style={styles.entryDate}>{dateRange}</Text> : null}
+                  </View>
+                  {(exp.bullets || [])
+                    .filter((b) => b.trim().length > 0)
+                    .map((b, i) => (
+                      <View key={i} style={styles.bulletRow}>
+                        <Text style={styles.bulletGlyph}>•</Text>
+                        <Text style={styles.bulletText}>{b.trim()}</Text>
+                      </View>
+                    ))}
+                </View>
+              );
+            })}
           </View>
-        )}
+        ) : null}
 
-        {/* EDUCATION */}
-        {data.education.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeading}>EDUCATION</Text>
-            {data.education.map((edu) => (
-              <View key={edu.id} style={styles.entry}>
-                <Text style={styles.entryTitle}>{edu.degree.toUpperCase()}</Text>
-                <Text style={styles.entryMeta}>
-                  {[edu.school.toUpperCase(), edu.graduationDate].filter(Boolean).join(' | ')}
-                </Text>
-                {edu.honors && <Text style={styles.paragraph}>Honors: {edu.honors}</Text>}
-                {edu.coursework && (
-                  <Text style={styles.paragraph}>Relevant Coursework: {edu.coursework}</Text>
-                )}
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* PROJECTS */}
-        {data.projects.length > 0 && (
+        {/* D. PROJECTS */}
+        {data.projects && data.projects.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionHeading}>PROJECTS</Text>
             {data.projects.map((proj) => (
-              <View key={proj.id} style={styles.entry}>
-                <Text style={styles.entryTitle}>
-                  {[proj.name.toUpperCase(), proj.role].filter(Boolean).join(' - ')}
-                </Text>
-                {(proj.dates || proj.url) && (
-                  <Text style={styles.entryMeta}>
-                    {[proj.dates, proj.url].filter(Boolean).join(' | ')}
+              <View key={proj.id} style={styles.entry} wrap={false}>
+                <View style={styles.entryHeaderRow}>
+                  <Text style={styles.entryTitle}>
+                    {[proj.name, proj.role].filter(Boolean).join(', ')}
                   </Text>
-                )}
-                {proj.bullets
+                  {proj.dates ? <Text style={styles.entryDate}>{proj.dates}</Text> : null}
+                </View>
+                {proj.url ? <Text style={styles.schoolLine}>{proj.url}</Text> : null}
+                {(proj.bullets || [])
                   .filter((b) => b.trim().length > 0)
                   .map((b, i) => (
-                    <Text key={i} style={styles.bullet}>
-                      - {b.trim()}
-                    </Text>
+                    <View key={i} style={styles.bulletRow}>
+                      <Text style={styles.bulletGlyph}>•</Text>
+                      <Text style={styles.bulletText}>{b.trim()}</Text>
+                    </View>
                   ))}
               </View>
             ))}
           </View>
-        )}
+        ) : null}
 
-        {/* CERTIFICATIONS */}
-        {data.certifications.length > 0 && (
+        {/* E. EDUCATION */}
+        {data.education && data.education.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionHeading}>CERTIFICATIONS</Text>
-            {data.certifications.map((cert) => (
-              <Text key={cert.id} style={styles.bullet}>
-                - {[cert.name.toUpperCase(), cert.issuer, cert.date].filter(Boolean).join(' | ')}
-              </Text>
-            ))}
+            <Text style={styles.sectionHeading}>EDUCATION</Text>
+            {data.education.map((edu) => {
+              const eduDates = [edu.startDate, edu.graduationDate].filter(Boolean).join(' - ');
+              return (
+                <View key={edu.id} style={styles.entry} wrap={false}>
+                  <View style={styles.entryHeaderRow}>
+                    <Text style={styles.entryTitle}>{edu.degree}</Text>
+                    {eduDates ? <Text style={styles.entryDate}>{eduDates}</Text> : null}
+                  </View>
+                  {edu.school ? <Text style={styles.schoolLine}>{edu.school}</Text> : null}
+                  {edu.major ? (
+                    <View style={styles.bulletRow}>
+                      <Text style={styles.bulletGlyph}>•</Text>
+                      <Text style={styles.bulletText}>Major in {edu.major}.</Text>
+                    </View>
+                  ) : null}
+                  {edu.thesis ? (
+                    <View style={styles.bulletRow}>
+                      <Text style={styles.bulletGlyph}>•</Text>
+                      <Text style={styles.bulletText}>Thesis on "{edu.thesis}".</Text>
+                    </View>
+                  ) : null}
+                  {edu.coursework ? (
+                    <View style={styles.bulletRow}>
+                      <Text style={styles.bulletGlyph}>•</Text>
+                      <Text style={styles.bulletText}>Relevant coursework in {edu.coursework}.</Text>
+                    </View>
+                  ) : null}
+                  {edu.honors ? (
+                    <View style={styles.bulletRow}>
+                      <Text style={styles.bulletGlyph}>•</Text>
+                      <Text style={styles.bulletText}>Honors: {edu.honors}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
-        )}
+        ) : null}
 
-        {/* SKILLS */}
-        {data.skills.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeading}>SKILLS</Text>
-            <Text style={styles.paragraph}>{data.skills.join(', ')}</Text>
-          </View>
-        )}
-
-        {/* VOLUNTEER EXPERIENCE (optional) */}
-        {data.volunteer.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeading}>VOLUNTEER EXPERIENCE</Text>
-            {data.volunteer.map((v) => (
-              <View key={v.id} style={styles.entry}>
-                <Text style={styles.entryTitle}>
-                  {[v.title.toUpperCase(), v.organization.toUpperCase()].filter(Boolean).join(' - ')}
+        {/* F. ADDITIONAL INFORMATION */}
+        {hasAdditionalInfo ? (
+          <View style={styles.section} wrap={false}>
+            <Text style={styles.sectionHeading}>ADDITIONAL INFORMATION</Text>
+            {skills.length > 0 ? (
+              <View style={styles.bulletRow}>
+                <Text style={styles.bulletGlyph}>•</Text>
+                <Text style={styles.bulletText}>
+                  <Text style={styles.boldInline}>
+                    {data.skillsLabel === 'Skills' ? 'Skills: ' : 'Technical Skills: '}
+                  </Text>
+                  {skills.join(', ')}
                 </Text>
-                {v.date && <Text style={styles.entryMeta}>{v.date}</Text>}
-                {v.description && <Text style={styles.paragraph}>{v.description}</Text>}
               </View>
-            ))}
+            ) : null}
+            {languages.length > 0 ? (
+              <View style={styles.bulletRow}>
+                <Text style={styles.bulletGlyph}>•</Text>
+                <Text style={styles.bulletText}>
+                  <Text style={styles.boldInline}>Languages: </Text>
+                  {languages.join(', ')}
+                </Text>
+              </View>
+            ) : null}
+            {certItems.length > 0 ? (
+              <View style={styles.bulletRow}>
+                <Text style={styles.bulletGlyph}>•</Text>
+                <Text style={styles.bulletText}>
+                  <Text style={styles.boldInline}>Certifications: </Text>
+                  {certItems.join(', ')}
+                </Text>
+              </View>
+            ) : null}
+            {awardsActivities.length > 0 ? (
+              <View style={styles.bulletRow}>
+                <Text style={styles.bulletGlyph}>•</Text>
+                <Text style={styles.bulletText}>
+                  <Text style={styles.boldInline}>Awards/Activities: </Text>
+                  {awardsActivities.join('; ')}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        )}
-
-        {/* AWARDS & ACHIEVEMENTS (optional) */}
-        {data.awards.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeading}>AWARDS &amp; ACHIEVEMENTS</Text>
-            {data.awards.map((a) => (
-              <Text key={a.id} style={styles.bullet}>
-                - {[a.title.toUpperCase(), a.organization, a.date].filter(Boolean).join(' | ')}
-              </Text>
-            ))}
-          </View>
-        )}
+        ) : null}
       </Page>
     </Document>
   );
 };
 
-export function sanitizeResumeFileName(fullName: string): string {
-  const clean = (fullName || 'SEEKER')
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return `${clean || 'SEEKER'}_ATS_Resume.pdf`;
-}
-
 export async function generateAtsResumePdfBlob(data: AtsResumeData): Promise<Blob> {
-  return await pdf(<AtsResumePdfDocument data={data} />).toBlob();
+  const safePhotoDataUrl = data.includePhoto
+    ? await resolveSafePhotoDataUrl(data.photoUrl)
+    : undefined;
+  return await pdf(
+    <AtsResumePdfDocument data={data} safePhotoDataUrl={safePhotoDataUrl} />
+  ).toBlob();
 }
 
 export async function downloadAtsResumePdf(data: AtsResumeData): Promise<void> {

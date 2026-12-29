@@ -13,7 +13,10 @@ export interface AtsResumeEducation {
   id: string;
   degree: string;
   school: string;
+  startDate?: string;
   graduationDate: string;
+  major?: string;
+  thesis?: string;
   honors?: string;
   coursework?: string;
 }
@@ -55,6 +58,10 @@ export interface AtsResumeData {
   projects: AtsResumeProject[];
   certifications: AtsResumeCertification[];
   skills: string[];
+  skillsLabel?: 'Technical Skills' | 'Skills';
+  languages?: string[];
+  includePhoto?: boolean;
+  photoUrl?: string;
   volunteer: AtsResumeSimpleItem[];
   awards: AtsResumeSimpleItem[];
 }
@@ -106,6 +113,12 @@ export function normalizeResumeDraft(
     skills: Array.isArray(merged.skills)
       ? merged.skills.map((s) => String(s || '').trim()).filter(Boolean)
       : [],
+    skillsLabel: merged.skillsLabel === 'Skills' ? 'Skills' : 'Technical Skills',
+    languages: Array.isArray(merged.languages)
+      ? merged.languages.map((l) => String(l || '').trim()).filter(Boolean)
+      : [],
+    includePhoto: Boolean(merged.includePhoto),
+    photoUrl: String(merged.photoUrl || '').trim(),
     volunteer: Array.isArray(merged.volunteer) ? merged.volunteer : [],
     awards: Array.isArray(merged.awards) ? merged.awards : [],
   };

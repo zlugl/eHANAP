@@ -631,3 +631,15 @@ select:-webkit-autofill {
   caret-color: var(--color-ink);
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* Isolated typography for A4 Resume Preview sheet */
+.ats-resume-sheet,
+.ats-resume-sheet h1,
+.ats-resume-sheet h2,
+.ats-resume-sheet h3,
+.ats-resume-sheet p,
+.ats-resume-sheet span,
+.ats-resume-sheet li,
+.ats-resume-sheet div {
+  font-family: 'Inter', Helvetica, Arial, sans-serif !important;
+}

@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { resolveApiUrl } from '../../utils/apiBase';
 import { ROXAS_BARANGAYS } from '../../constants';
 import { CourseAutocompleteInput } from '../../components/common/CourseAutocompleteInput';
+import { AtsResumePaperPreview } from '../../components/profile/AtsResumePaperPreview';
 import {
   AtsResumeData,
   dedupeLocationParts,
@@ -60,6 +61,7 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
   const [activeResumeId, setActiveResumeId] = useState<string | null>(initialResumeId || null);
   const [barangay, setBarangay] = useState(currentSeekerProfile?.barangay || '');
   const [skillInput, setSkillInput] = useState('');
+  const [languageInput, setLanguageInput] = useState('');
   const [syncBackToProfile, setSyncBackToProfile] = useState(false);
 
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
@@ -145,6 +147,9 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
               ...(sp?.softSkills || []),
             ].filter(Boolean))
           ),
+          languages: [],
+          includePhoto: Boolean(sp?.profilePicture),
+          photoUrl: sp?.profilePicture || '',
           volunteer: [],
           awards: [],
         };
@@ -833,6 +838,20 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
                           />
                           <input
                             type="text"
+                            value={edu.startDate || ''}
+                            onChange={(e) =>
+                              setData({
+                                ...data,
+                                education: data.education.map((x) =>
+                                  x.id === edu.id ? { ...x, startDate: e.target.value } : x
+                                ),
+                              })
+                            }
+                            placeholder="Start (e.g. Aug 2023)"
+                            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                          />
+                          <input
+                            type="text"
                             value={edu.graduationDate}
                             onChange={(e) =>
                               setData({
@@ -842,8 +861,50 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
                                 ),
                               })
                             }
-                            placeholder="Year Graduated (e.g. 2026)"
+                            placeholder="End / Expected (e.g. Jun 2027)"
                             className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                          />
+                          <input
+                            type="text"
+                            value={edu.major || ''}
+                            onChange={(e) =>
+                              setData({
+                                ...data,
+                                education: data.education.map((x) =>
+                                  x.id === edu.id ? { ...x, major: e.target.value } : x
+                                ),
+                              })
+                            }
+                            placeholder="Major / Specialization (optional)"
+                            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                          />
+                          <input
+                            type="text"
+                            value={edu.thesis || ''}
+                            onChange={(e) =>
+                              setData({
+                                ...data,
+                                education: data.education.map((x) =>
+                                  x.id === edu.id ? { ...x, thesis: e.target.value } : x
+                                ),
+                              })
+                            }
+                            placeholder="Thesis / Capstone Title (optional)"
+                            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                          />
+                          <input
+                            type="text"
+                            value={edu.coursework || ''}
+                            onChange={(e) =>
+                              setData({
+                                ...data,
+                                education: data.education.map((x) =>
+                                  x.id === edu.id ? { ...x, coursework: e.target.value } : x
+                                ),
+                              })
+                            }
+                            placeholder="Relevant Coursework (optional)"
+                            className="sm:col-span-2 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
                           />
                         </div>
                       </div>
@@ -960,6 +1021,53 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
                             placeholder="COMPANY / ORGANIZATION"
                             className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
                           />
+                          <input
+                            type="text"
+                            value={exp.startDate}
+                            onChange={(e) =>
+                              setData({
+                                ...data,
+                                experience: data.experience.map((x) =>
+                                  x.id === exp.id ? { ...x, startDate: e.target.value } : x
+                                ),
+                              })
+                            }
+                            placeholder="Start Date (e.g. Jan 2024)"
+                            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                          />
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              disabled={Boolean(exp.current)}
+                              value={exp.current ? 'Present' : exp.endDate}
+                              onChange={(e) =>
+                                setData({
+                                  ...data,
+                                  experience: data.experience.map((x) =>
+                                    x.id === exp.id ? { ...x, endDate: e.target.value } : x
+                                  ),
+                                })
+                              }
+                              placeholder="End Date (e.g. Dec 2025)"
+                              className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white disabled:opacity-50"
+                            />
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(exp.current)}
+                                onChange={(e) =>
+                                  setData({
+                                    ...data,
+                                    experience: data.experience.map((x) =>
+                                      x.id === exp.id ? { ...x, current: e.target.checked } : x
+                                    ),
+                                  })
+                                }
+                                className="w-4 h-4 accent-[#0B5FFF]"
+                              />
+                              Present
+                            </label>
+                          </div>
                         </div>
                         <textarea
                           rows={3}
@@ -985,9 +1093,27 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
             {step === 3 && (
               <>
                 <div className="space-y-3">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Skills &amp; Keywords
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      Skills &amp; Keywords
+                    </h2>
+                    <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/15 p-0.5 text-[11px] font-semibold">
+                      {(['Technical Skills', 'Skills'] as const).map((lbl) => (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => setData({ ...data, skillsLabel: lbl })}
+                          className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                            (data.skillsLabel || 'Technical Skills') === lbl
+                              ? 'bg-[#0B5FFF] text-[#FFFFFF]'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -1036,6 +1162,88 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
                     ))}
                   </div>
                 </div>
+
+                {/* Languages (Additional Information) */}
+                <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-white/10">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Languages (Optional)
+                  </h2>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={languageInput}
+                      onChange={(e) => setLanguageInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && languageInput.trim()) {
+                          e.preventDefault();
+                          const langs = data.languages || [];
+                          if (!langs.includes(languageInput.trim())) {
+                            setData({ ...data, languages: [...langs, languageInput.trim()] });
+                          }
+                          setLanguageInput('');
+                        }
+                      }}
+                      placeholder="Add a language (e.g., English, Filipino)..."
+                      className="flex-1 min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-800 text-base text-slate-900 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const langs = data.languages || [];
+                        if (languageInput.trim() && !langs.includes(languageInput.trim())) {
+                          setData({ ...data, languages: [...langs, languageInput.trim()] });
+                          setLanguageInput('');
+                        }
+                      }}
+                      className="min-h-[46px] px-4 rounded-xl bg-[#0B5FFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {(data.languages || []).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {(data.languages || []).map((lang) => (
+                        <span
+                          key={lang}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+                        >
+                          {lang}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setData({
+                                ...data,
+                                languages: (data.languages || []).filter((x) => x !== lang),
+                              })
+                            }
+                            aria-label={`Remove ${lang}`}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Include 2x2 Photo Toggle (default OFF) */}
+                <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(data.includePhoto)}
+                    disabled={!data.photoUrl}
+                    onChange={(e) => setData({ ...data, includePhoto: e.target.checked })}
+                    className="mt-1 w-4 h-4 accent-[#0B5FFF] disabled:opacity-40"
+                  />
+                  <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                    <strong className="block text-slate-900 dark:text-white">
+                      Include 2×2 Photo
+                    </strong>
+                    {data.photoUrl
+                      ? 'Turn off for strict ATS submission; turn on for local employers requesting a 2×2 photo.'
+                      : 'Upload a profile photo in My Profile first if you want to include a 2×2 photo.'}
+                  </span>
+                </label>
 
                 {/* Profile Sync Toggle */}
                 <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] cursor-pointer">
@@ -1131,7 +1339,10 @@ export const SeekerResumeBuilderPage: React.FC<SeekerResumeBuilderPageProps> = (
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">
               Live ATS A4 Preview
             </p>
-            {renderLivePreview()}
+            <AtsResumePaperPreview
+              data={data}
+              onTogglePhoto={(next) => setData((prev) => ({ ...prev, includePhoto: next }))}
+            />
           </div>
         </div>
       </div>

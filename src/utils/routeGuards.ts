@@ -57,6 +57,7 @@ export const ADMIN_ROUTES = [
   'admin-lra',
   'admin-settings',
   'admin-manage-staff',
+  'admin-matching-diagnostics',
 ] as const;
 
 export type PublicRoute = (typeof PUBLIC_ROUTES)[number];

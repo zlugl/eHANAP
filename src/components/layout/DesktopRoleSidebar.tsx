@@ -221,6 +221,11 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
             label: 'Manage PESO Staff',
             icon: <User className="w-4 h-4 shrink-0" aria-hidden="true" />,
           },
+          {
+            id: 'admin-matching-diagnostics',
+            label: 'Matching Diagnostics',
+            icon: <GitBranch className="w-4 h-4 shrink-0" aria-hidden="true" />,
+          },
         ].filter((item) => {
           if (pesoAppRole !== 'peso_staff' || !pesoAssignedModules) return true;
           const moduleMap: Record<string, string> = {

@@ -82,6 +82,9 @@ const PesoSetPasswordPage = React.lazy(() =>
 const AdminManageStaffPage = React.lazy(() =>
   import('./views/admin/AdminManageStaffPage').then((m) => ({ default: m.AdminManageStaffPage }))
 );
+const AdminMatchingDiagnosticsPage = React.lazy(() =>
+  import('./views/admin/AdminMatchingDiagnosticsPage').then((m) => ({ default: m.AdminMatchingDiagnosticsPage }))
+);
 const PesoSettingsPage = React.lazy(() =>
   import('./views/admin/PesoSettingsPage').then((m) => ({ default: m.PesoSettingsPage }))
 );
@@ -120,6 +123,7 @@ const KNOWN_VIEWS = new Set([
   'admin-job-matching',
   'admin-lra',
   'admin-manage-staff',
+  'admin-matching-diagnostics',
   'admin-settings',
   'peso-portal-login',
   'peso-portal-set-password',
@@ -970,6 +974,10 @@ function AppContent() {
 
                       {currentView === 'admin-manage-staff' && (
                         <AdminManageStaffPage />
+                      )}
+
+                      {currentView === 'admin-matching-diagnostics' && (
+                        <AdminMatchingDiagnosticsPage />
                       )}
 
                       {currentView === 'admin-settings' && (

@@ -181,6 +181,41 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
     setIsAtsModalOpen(true);
   };
 
+  const handleSaveCroppedPhotoBlob = async (blob: Blob) => {
+    if (!isOwner || !currentSeekerProfile?.id) return;
+    const ownerUuid = currentUser?.id || currentSeekerProfile.userId || currentSeekerProfile.id;
+    const filePath = `${ownerUuid}/avatar-${Date.now()}.jpg`;
+
+    let finalUrl = '';
+    try {
+      const { error: uploadErr } = await supabase.storage
+        .from('resume-assets')
+        .upload(filePath, blob, { contentType: 'image/jpeg', upsert: true });
+      if (!uploadErr) {
+        const { data: signed } = await supabase.storage
+          .from('resume-assets')
+          .createSignedUrl(filePath, 60 * 60 * 24 * 365);
+        if (signed?.signedUrl) {
+          finalUrl = signed.signedUrl;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
+    if (!finalUrl) {
+      finalUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read cropped image.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    form.setProfilePicture(finalUrl);
+    await updateJobSeekerProfile(currentSeekerProfile.id, { profilePicture: finalUrl });
+  };
+
   const handlePhotoFileUpload = (file: File) => {
     if (!isOwner) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -315,10 +350,11 @@ export const SeekerProfilePage: React.FC<SeekerProfilePageProps> = ({ onNavigate
             setIsPersonalModalOpen(true);
           }}
           onUploadPhotoFile={handlePhotoFileUpload}
-          onRemovePhoto={() => {
+          onSaveCroppedPhotoBlob={handleSaveCroppedPhotoBlob}
+          onRemovePhoto={async () => {
             if (!isOwner) return;
             form.setProfilePicture('');
-            updateJobSeekerProfile(currentSeekerProfile.id, { profilePicture: '' });
+            await updateJobSeekerProfile(currentSeekerProfile.id, { profilePicture: '' });
           }}
           onUploadResume={() => setIsUploadModalOpen(true)}
           onViewResume={handleOpenAtsAudit}

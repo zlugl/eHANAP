@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { EmployerProfile, JobPost, JobSeekerProfile, ResumeFile } from '../../types';
 import { SecureDocumentFile, SecureDocumentViewer } from '../SecureDocumentViewer';
+import { ProfilePhotoSheet } from './ProfilePhotoSheet';
 import { resumeToSecureDocument } from '../../utils/secureDocumentHelper';
 import { getJobSeekingStatusDisplay } from '../../utils/jobSeekingStatus';
 
@@ -30,7 +31,8 @@ export interface DetailedProfileViewProps {
   backLabel?: string;
   onEditInfo?: () => void;
   onUploadPhotoFile?: (file: File) => void;
-  onRemovePhoto?: () => void;
+  onSaveCroppedPhotoBlob?: (blob: Blob) => Promise<void>;
+  onRemovePhoto?: () => Promise<void> | void;
   onUploadResume?: () => void;
   onViewResume?: (resume: ResumeFile) => void;
   jobSeekingStatus?: string | null;
@@ -50,6 +52,7 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
   backLabel = 'Back',
   onEditInfo,
   onUploadPhotoFile,
+  onSaveCroppedPhotoBlob,
   onRemovePhoto,
   onUploadResume,
   onViewResume,
@@ -61,6 +64,8 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
 }) => {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [viewerFile, setViewerFile] = useState<SecureDocumentFile | null>(null);
+  const [isPhotoSheetOpen, setIsPhotoSheetOpen] = useState(false);
+  const [photoLoadErr, setPhotoLoadErr] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -173,50 +178,53 @@ export const DetailedProfileView: React.FC<DetailedProfileViewProps> = ({
             )}
 
             <div className="flex flex-col md:flex-row items-center md:items-start gap-6 md:gap-9">
-              {/* Photo Column */}
-              <div className="w-40 sm:w-52 shrink-0 flex flex-col items-center">
-                <div
-                  onClick={
-                    isOwner && onUploadPhotoFile
-                      ? () => photoInputRef.current?.click()
-                      : undefined
-                  }
-                  className={`w-full aspect-[3/4] rounded-[16px] overflow-hidden bg-[#F7F7F8] ${
-                    photoUrl
-                      ? 'border border-[#EAEAEA]'
-                      : 'border-2 border-dashed border-[#D1D5DB]'
-                  } ${isOwner && onUploadPhotoFile ? 'cursor-pointer hover:border-[#111111] transition-colors' : ''}`}
-                >
-                  {photoUrl ? (
-                    <img
-                      src={photoUrl}
-                      alt={fullName || 'Profile Photo'}
-                      className="w-full h-full object-cover"
-                    loading="lazy" decoding="async"/>
-                  ) : null}
-                </div>
+              {/* Compact 1:1 Interactive Photo Badge */}
+              <div className="shrink-0 flex flex-col items-center">
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={!isOwner}
+                    onClick={() => isOwner && setIsPhotoSheetOpen(true)}
+                    aria-label="Profile picture options"
+                    className={`w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-2xl overflow-hidden bg-slate-100 dark:bg-white/10 block ${
+                      photoUrl && !photoLoadErr
+                        ? 'border border-slate-200 dark:border-white/15'
+                        : 'border-2 border-dashed border-slate-300 dark:border-white/20'
+                    } ${isOwner ? 'cursor-pointer hover:border-[#0B5FFF] transition-colors focus-visible:outline-2 focus-visible:outline-[#0B5FFF]' : ''}`}
+                  >
+                    {photoUrl && !photoLoadErr ? (
+                      <img
+                        src={photoUrl}
+                        alt={fullName || 'Profile Photo'}
+                        onError={() => setPhotoLoadErr(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : null}
+                  </button>
 
-                {/* Owner-only Photo Controls */}
-                {isOwner && onUploadPhotoFile && (
-                  <div className="w-full mt-3 space-y-1.5 text-center">
+                  {isOwner && (
                     <button
                       type="button"
-                      onClick={() => photoInputRef.current?.click()}
-                      className="w-full min-h-[44px] py-2.5 px-4 rounded-full bg-white border border-slate-200 text-slate-900 hover:bg-slate-50 dark:bg-slate-900 dark:border-white/15 dark:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      onClick={() => setIsPhotoSheetOpen(true)}
+                      aria-label="Change profile picture"
+                      className="absolute -bottom-2 -right-2 w-10 h-10 rounded-full border-2 border-white dark:border-slate-900 bg-slate-100 hover:bg-slate-200 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white shadow-sm flex items-center justify-center cursor-pointer transition-colors"
                     >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>{photoUrl ? 'Change Profile Picture' : 'Upload Profile Picture'}</span>
+                      <Camera className="w-4 h-4" />
                     </button>
-                    {photoUrl && onRemovePhoto && (
-                      <button
-                        type="button"
-                        onClick={onRemovePhoto}
-                        className="text-[11px] font-medium text-[#6B7280] hover:text-rose-600 transition-colors cursor-pointer"
-                      >
-                        Remove Photo
-                      </button>
-                    )}
-                  </div>
+                  )}
+                </div>
+
+                {isOwner && onSaveCroppedPhotoBlob && (
+                  <ProfilePhotoSheet
+                    isOpen={isPhotoSheetOpen}
+                    photoUrl={photoUrl && !photoLoadErr ? photoUrl : undefined}
+                    onClose={() => setIsPhotoSheetOpen(false)}
+                    onSaveCroppedBlob={async (blob) => {
+                      await onSaveCroppedPhotoBlob(blob);
+                      setPhotoLoadErr(false);
+                    }}
+                    onRemovePhoto={onRemovePhoto}
+                  />
                 )}
               </div>
 
