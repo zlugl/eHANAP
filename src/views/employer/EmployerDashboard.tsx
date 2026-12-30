@@ -327,7 +327,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
             <Sparkles className="w-4 h-4 text-emerald-600" />
           </div>
           <p className="text-2xl font-black text-emerald-600 mt-1 tabular-nums">{qualifiedCandidatesCount}</p>
-          <p className="text-[11px] text-emerald-700 font-bold mt-1">Decision Tree score &ge;75%</p>
+          <p className="text-[11px] text-emerald-700 font-bold mt-1">High Match (&ge;75%)</p>
         </div>
 
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
@@ -434,7 +434,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
             <div>
               <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-blue-600" />
-                Candidate Rankings (Decision Tree Evaluated)
+                Candidate Rankings
               </h2>
               <p className="text-xs text-slate-500">
                 Top applicants ranked automatically based on degree, skills, and qualifications.
@@ -456,7 +456,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
               <div>
                 <p className="text-sm font-bold text-slate-800">Explore Candidate Rankings</p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  The automated Decision Tree engine has ranked registered job seekers for your vacancies. Proactively invite top talent to apply.
+                  Qualified applicants are ranked based on your vacancy requirements. Proactively invite top talent to apply.
                 </p>
               </div>
               <button

@@ -355,15 +355,17 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
           <button
             type="button"
             onClick={() =>
-              onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-profile')
+              onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-settings')
             }
             aria-current={
-              currentUser.role === 'admin' && currentView === 'admin-settings'
+              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
+              (currentUser.role === 'employer' && currentView === 'employer-settings')
                 ? 'page'
                 : undefined
             }
             className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs transition-colors cursor-pointer text-left ${
-              currentUser.role === 'admin' && currentView === 'admin-settings'
+              (currentUser.role === 'admin' && currentView === 'admin-settings') ||
+              (currentUser.role === 'employer' && currentView === 'employer-settings')
                 ? 'bg-[#EBF3FF] text-[#0055D4] border border-[#BFDBFE] dark:bg-[#0068FF]/20 dark:text-[#93C5FD] dark:border-[#3B82F6]/30 font-semibold shadow-2xs'
                 : 'border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-[var(--color-ink)] font-medium'
             }`}
@@ -410,7 +412,7 @@ export const DesktopRoleSidebar: React.FC<DesktopRoleSidebarProps> = ({
             <button
               type="button"
               onClick={() =>
-                onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-profile')
+                onNavigate(currentUser.role === 'admin' ? 'admin-settings' : 'employer-settings')
               }
               title="Open Profile & Settings"
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-lg hover:opacity-85 transition-opacity cursor-pointer"

@@ -111,6 +111,7 @@ const KNOWN_VIEWS = new Set([
   'employer-analytics',
   'employer-profile-setup',
   'employer-profile',
+  'employer-settings',
   'admin-dashboard',
   'admin-jobs',
   'admin-users',
@@ -191,8 +192,12 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     description: 'Coordinate scheduled candidate interviews on eHANAP.',
   },
   'employer-profile': {
-    title: 'Employer Profile Hub | eHANAP PESO Roxas',
-    description: 'Manage company details, PESO verification documents, and cloud sync.',
+    title: 'Company & Permits | eHANAP PESO Roxas',
+    description: 'Manage company details, logo, and PESO verification documents.',
+  },
+  'employer-settings': {
+    title: 'Profile & Settings | eHANAP PESO Roxas',
+    description: 'Manage employer account preferences, notifications, and security settings.',
   },
   'admin-dashboard': {
     title: 'PESO Admin Oversight | eHANAP PESO Roxas',
@@ -929,7 +934,17 @@ function AppContent() {
                       )}
 
                       {currentView === 'employer-profile' && (
-                        <EmployerProfilePage onNavigate={handleNavigate} params={viewParams} />
+                        <EmployerProfilePage
+                          onNavigate={handleNavigate}
+                          params={{ mode: 'detail', ...(viewParams || {}) }}
+                        />
+                      )}
+
+                      {currentView === 'employer-settings' && (
+                        <EmployerProfilePage
+                          onNavigate={handleNavigate}
+                          params={{ mode: 'hub', ...(viewParams || {}) }}
+                        />
                       )}
 
                       {/* Admin Views */}

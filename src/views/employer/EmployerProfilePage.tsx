@@ -525,6 +525,240 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
             onNavigate?.('landing');
           }}
         />
+      ) : isEditingInfo ? (
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+          {/* Top Bar in Edit Mode */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (hasUnsavedChanges) {
+                  if (window.confirm('Discard unsaved company profile changes?')) {
+                    handleDiscardChanges();
+                    setIsEditingInfo(false);
+                  }
+                } else {
+                  setIsEditingInfo(false);
+                }
+              }}
+              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>← Company Profile</span>
+            </button>
+
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0B5FFF] border border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400/30">
+              Editing Mode
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (hasUnsavedChanges) {
+                  if (window.confirm('Discard unsaved company profile changes?')) {
+                    handleDiscardChanges();
+                    setIsEditingInfo(false);
+                  }
+                } else {
+                  setIsEditingInfo(false);
+                }
+              }}
+              className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          {saveError && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
+          {/* In-Place Top Edit Company Information Card */}
+          <form
+            onSubmit={handleSave}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 space-y-5 shadow-xs"
+          >
+            <div className="border-b border-slate-200 dark:border-white/10 pb-3">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Company Information
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Update your business details below, then click Save Changes to publish.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Company Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium uppercase"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Authorized Representative *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={representativeName}
+                  onChange={(e) => setRepresentativeName(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium uppercase"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Industry / Business Classification *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={industry}
+                  onChange={(e) => setIndustry(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Contact Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={contactNumber}
+                  onChange={(e) => setContactNumber(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Business Address *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium uppercase"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Website
+                </label>
+                <input
+                  type="text"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://yourcompany.ph"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Company Overview *
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={companyDescription}
+                  onChange={(e) => setCompanyDescription(e.target.value)}
+                  className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-medium"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Business Permit No.
+                </label>
+                <input
+                  type="text"
+                  value={businessPermitNo}
+                  onChange={(e) => setBusinessPermitNo(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-mono uppercase"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  DTI / SEC Reg No.
+                </label>
+                <input
+                  type="text"
+                  value={dtiSecRegistration}
+                  onChange={(e) => setDtiSecRegistration(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-mono uppercase"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  BIR Form 2303 (TIN)
+                </label>
+                <input
+                  type="text"
+                  value={bir2303No}
+                  onChange={(e) => setBir2303No(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none font-mono uppercase"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasUnsavedChanges) {
+                    if (window.confirm('Discard unsaved company profile changes?')) {
+                      handleDiscardChanges();
+                      setIsEditingInfo(false);
+                    }
+                  } else {
+                    setIsEditingInfo(false);
+                  }
+                }}
+                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="min-h-[44px] px-5 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Save Changes</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
       ) : (
         <DetailedProfileView
           profileType="employer"
@@ -546,7 +780,10 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
             setProfileView('hub');
           }}
           backLabel="Profile"
-          onEditInfo={() => setIsEditingInfo((prev) => !prev)}
+          onEditInfo={() => {
+            setIsEditingInfo(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onUploadPhotoFile={handleLogoFile}
           onRemovePhoto={() => {
             if (!isOwner) return;
@@ -560,61 +797,44 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
           onSelectJob={(jobId) => onNavigate?.('job-detail', { jobId })}
           extraOwnerSections={
             <div className="space-y-5">
-              {/* Always-Visible Save Changes Bar (Logo + Company Info) */}
-              <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {hasUnsavedChanges ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1D4ED8] border border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30">
-                      Unsaved changes
-                    </span>
-                  ) : isSaved ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      All changes saved
-                    </span>
-                  ) : (
-                    <span className="text-xs text-[var(--color-muted)]">
-                      Upload a logo or edit company info, then click Save Changes to publish.
-                    </span>
-                  )}
-                </div>
+              {/* Show Save Changes Bar ONLY when an unsaved logo change exists */}
+              {hasUnsavedChanges && (
+                <div className="rounded-2xl border border-blue-200 dark:border-blue-400/30 bg-blue-50/50 dark:bg-blue-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-blue-200">
+                    Unsaved logo changes — click Save Changes to publish.
+                  </span>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {hasUnsavedChanges && (
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleDiscardChanges}
                       disabled={isSaving}
-                      className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-3)] text-xs font-semibold text-[var(--color-ink)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 hover:bg-slate-50 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Discard</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveChanges()}
-                    disabled={!hasUnsavedChanges || isSaving}
-                    className={`min-h-[44px] px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
-                      hasUnsavedChanges && !isSaving
-                        ? 'bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] shadow-sm cursor-pointer'
-                        : 'bg-[var(--color-paper-3)] text-[var(--color-muted)] border border-[var(--color-rule)] cursor-not-allowed opacity-70'
-                    }`}
-                  >
-                    {isSaving ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Save className="w-4 h-4" aria-hidden="true" />
-                        <span>Save Changes</span>
-                      </>
-                    )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveChanges()}
+                      disabled={isSaving}
+                      className="min-h-[44px] px-5 py-2 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSaving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="w-4 h-4" aria-hidden="true" />
+                          <span>Save Changes</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {saveError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
