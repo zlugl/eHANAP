@@ -405,8 +405,10 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
     }
   }, [initialJobId, registeredDisplayJobs]);
 
-  // Filtered lists
+  // Filtered lists — keep Recommended For You strictly to genuine aligned matches (>= 55%)
   const filteredSuggested = suggestedJobs.filter(job => {
+    const score = getJobMatchScore(job.id).score;
+    if (score < 55) return false;
     const matchesSearch = !searchQuery || 
       job.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
       job.companyName.toLowerCase().includes(searchQuery.toLowerCase());
@@ -414,6 +416,12 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
     const matchesType = filterJobType === 'all' || job.type === filterJobType;
     return matchesSearch && matchesSetup && matchesType;
   });
+
+  const hasSavedResume = Boolean(
+    currentSeekerProfile?.resumeUrl ||
+      (currentSeekerProfile as any)?.resumeFileName ||
+      ((currentSeekerProfile as any)?.resumes && (currentSeekerProfile as any).resumes.length > 0)
+  );
 
   // Cap Dashboard preview to top 3 matched vacancies
   const topRecommendedPreview = filteredSuggested.slice(0, 3);
@@ -904,6 +912,31 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
               See all{filteredSuggested.length > 0 ? ` (${filteredSuggested.length})` : ''} →
             </button>
           </div>
+
+          {/* Subtle Resume Boost Strip (shown only when seeker has no saved/uploaded resume yet) */}
+          {currentSeekerProfile && !hasSavedResume && (
+            <div className="rounded-2xl bg-blue-50/70 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-400/25 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                Showing initial matches based on your profile and course. Upload or build your resume to sharpen your recommendations.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('seeker-profile', { tab: 'resume' })}
+                  className="min-h-[44px] px-4 rounded-xl border border-blue-200 dark:border-blue-400/30 bg-white dark:bg-slate-900 text-xs font-bold text-[#0B5FFF] dark:text-blue-300 hover:bg-blue-50 cursor-pointer"
+                >
+                  Upload Resume
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('seeker-resume-builder')}
+                  className="min-h-[44px] px-4 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-bold cursor-pointer"
+                >
+                  Build Resume
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Top 3 Preview Grid (Zero Clipping) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">

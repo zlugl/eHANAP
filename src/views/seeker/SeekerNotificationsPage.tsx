@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getFilteredUserNotifications } from '../../utils/notificationUtils';
+import { formatReadableDateTime } from '../../utils/addressUtils';
 
 interface SeekerNotificationsPageProps {
   onNavigate: (view: string, params?: any) => void;
@@ -197,11 +198,20 @@ export const SeekerNotificationsPage: React.FC<SeekerNotificationsPageProps> = (
                         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                           {notif.message}
                         </p>
-                        {notif.createdAt && (
-                          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-                            {new Date(notif.createdAt).toLocaleString()}
-                          </p>
-                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+                          {notif.createdAt && (
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                              {formatReadableDateTime(notif.createdAt)}
+                            </p>
+                          )}
+                          {(notif as any).actionUrl && (
+                            <span className="text-xs font-medium text-[#0B5FFF] dark:text-blue-400">
+                              {(notif as any).actionUrl === 'seeker-profile'
+                                ? 'Finish Profile →'
+                                : 'Explore Vacancies →'}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </button>
                   ))}

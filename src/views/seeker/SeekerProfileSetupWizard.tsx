@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { markProfileCompletedInStorage } from '../../utils/routeGuards';
+import { getSeekerProfileCompleteness } from '../../utils/seekerProfileCompleteness';
 import {
   ExtractedResumePayload,
   formatProperName,
@@ -414,18 +415,22 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
       }
 
       if (currentUser?.id) {
+        const completeness = getSeekerProfileCompleteness(payload, Boolean(activeFileName));
         addNotification({
           userId: currentUser.id,
           type: 'system',
-          title: 'Welcome to eHANAP Roxas!',
-          message: 'Your job seeker profile is complete. Explore matched vacancies in Roxas, Oriental Mindoro.',
+          title: "Welcome to eHANAP Roxas — glad you're here!",
+          message: completeness.isComplete
+            ? 'Thanks for joining and completing your profile! Explore matched vacancies across Roxas, Oriental Mindoro.'
+            : `We're happy to have you on board! You can start exploring early matches now—finish setting up your profile (add your ${completeness.missingSummary}) to get sharper job matches in Roxas, Oriental Mindoro.`,
+          actionUrl: completeness.isComplete ? 'jobs' : 'seeker-profile',
         });
       }
 
       showToast({
         type: 'success',
-        title: 'Profile Completed',
-        message: 'Welcome to eHANAP! Showing your matched local vacancies.',
+        title: "Welcome to eHANAP Roxas!",
+        message: 'Showing your initial local vacancy matches.',
       });
 
       onComplete('seeker-dashboard');
@@ -974,6 +979,9 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
                     <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
                       Choose roles in Roxas or add your own
                     </p>
+                    <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                      Not sure yet? Skip this step—we&apos;ll start recommending roles based on your course and background.
+                    </p>
                   </div>
 
                   {/* Soft-gray search input */}
@@ -1015,8 +1023,40 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
                     </button>
                   )}
 
-                  <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
-                    {filteredJobTitles.map((title) => {
+                  <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] dark:[scrollbar-color:#334155_transparent]">
+                    {[...filteredJobTitles]
+                      .sort((a, b) => {
+                        const courseLower = (course || '').toLowerCase();
+                        if (!courseLower) return 0;
+                        const tokens = courseLower
+                          .split(/[\s,/()-]+/)
+                          .filter((t) => t.length >= 3 && !['bachelor', 'science', 'arts', 'major', 'bsba', 'bs'].includes(t));
+                        const scoreTitle = (title: string) => {
+                          const tl = title.toLowerCase();
+                          if (tokens.some((tok) => tl.includes(tok))) return 2;
+                          if (
+                            courseLower.includes('market') &&
+                            /(sales|marketing|retail|supervisor|customer|admin|clerk|cashier|office|brand|social|account|promoter)/i.test(tl)
+                          ) {
+                            return 1;
+                          }
+                          if (
+                            (courseLower.includes('computer') || courseLower.includes('information') || courseLower.includes('it')) &&
+                            /(developer|software|it|tech|support|data|encoder|system|web)/i.test(tl)
+                          ) {
+                            return 1;
+                          }
+                          if (
+                            (courseLower.includes('account') || courseLower.includes('finance') || courseLower.includes('business')) &&
+                            /(account|finance|bookkeep|cashier|teller|clerk|admin|audit|office|sales)/i.test(tl)
+                          ) {
+                            return 1;
+                          }
+                          return 0;
+                        };
+                        return scoreTitle(b) - scoreTitle(a);
+                      })
+                      .map((title) => {
                       const active = selectedJobTitles.includes(title);
                       return (
                         <button
@@ -1051,7 +1091,19 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
               )}
             </div>
 
-            <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-white/10 px-6 py-4">
+            <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-white/10 px-6 py-4 space-y-2.5">
+              {screen === 5 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedJobTitles([]);
+                    setScreen(6);
+                  }}
+                  className="w-full min-h-[44px] rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+                >
+                  Skip for now
+                </button>
+              )}
               <button
                 type="button"
                 disabled={
@@ -1061,7 +1113,7 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
                   (screen === 5 && selectedJobTitles.length === 0)
                 }
                 onClick={() => setScreen((screen + 1) as WizardScreen)}
-                className="w-full min-h-[52px] rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] font-semibold text-base transition-colors"
+                className="w-full min-h-[52px] rounded-full bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] font-semibold text-base transition-colors cursor-pointer"
               >
                 Next
               </button>

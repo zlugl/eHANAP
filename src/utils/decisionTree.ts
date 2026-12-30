@@ -531,9 +531,83 @@ export function calculateDecisionTreeMatch(
     }
   }
 
+  // 6b. COURSE-TO-JOB-FAMILY AFFINITY & HARD PREREQUISITE GUARD
+  // Prevents specialized college grads (e.g. Marketing) from getting flat 65% ties on unrelated Any Course manual/driving jobs
+  const seekerDegreeText = `${seeker.primaryDegree || ''} ${seeker.course || ''} ${seeker.fieldOfStudy || ''}`.toLowerCase().trim();
+  const seekerEduText = `${seeker.educationalAttainment || ''} ${seeker.educationCategory || ''}`.toLowerCase();
+  const hasSpecializedCollegeDegree =
+    (seekerEduText.includes('college') || seekerEduText.includes('bachelor') || seekerEduText.includes('master')) &&
+    seekerDegreeText.length >= 3 &&
+    !seekerDegreeText.includes('any course');
+
+  const jobTextForAffinity = `${job.title || ''} ${job.category || ''} ${job.description || ''}`.toLowerCase();
+  const targetTitlesLower = ((seeker as any).preferredJobTitles || (seeker as any).targetJobTitles || [])
+    .map((t: string) => String(t).toLowerCase());
+  const explicitlyOptedIntoJob = targetTitlesLower.some(
+    (t: string) => t && (job.title.toLowerCase().includes(t) || t.includes(job.title.toLowerCase()))
+  );
+
+  const isManualOrDrivingRole =
+    /\b(delivery\s*rider|rider|van\s*driver|truck\s*driver|driver|mechanic|lube\s*bay|pump\s*attendant|dishwasher|kitchen\s*helper|grill\s*cook|cook|welder|carpenter|mason|janitor|utility\s*worker|porter)\b/i.test(
+      `${job.title || ''} ${job.category || ''}`
+    );
+
+  const requiresDrivingLicense =
+    /\b(delivery\s*rider|van\s*driver|truck\s*driver|driver|motorcycle|lto|driver'?s\s*license)\b/i.test(
+      `${job.title || ''} ${(job.requiredCertifications || []).join(' ')} ${(job.requirements || []).join(' ')}`
+    );
+
+  const seekerCertsAndSkillsLower = [
+    ...(seeker.tradeCertifications || []),
+    ...(seeker.certifications || []),
+    ...(seeker.practicalSkills || []),
+    ...(seeker.technicalSkills || []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  const seekerHasDrivingLicense = /\b(driver|lto|motorcycle|restriction\s*1|pro\s*license|non-pro)\b/i.test(
+    seekerCertsAndSkillsLower
+  );
+
+  // Course-to-job-family affinity boost / adjustment for specialized degree holders
+  let adjustedDegreeScore = degreeAlignmentScore;
+  if (hasSpecializedCollegeDegree && !explicitlyOptedIntoJob) {
+    const isMarketing = /market|advertis|brand|commerce/i.test(seekerDegreeText);
+    const isBusinessJob =
+      /\b(marketing|sales|social\s*media|promo|brand|account|business|retail|supervisor|customer\s*service|admin|office|clerk|cashier|merchandising|store)\b/i.test(
+        jobTextForAffinity
+      );
+    const isTech = /computer|information\s*tech|\bit\b|software|data/i.test(seekerDegreeText);
+    const isTechJob = /\b(software|developer|web|it\s*support|tech|encoder|system|network|data|computer)\b/i.test(
+      jobTextForAffinity
+    );
+    const isAccounting = /account|finance|banking|economics/i.test(seekerDegreeText);
+    const isFinanceJob = /\b(account|finance|bookkeep|cashier|teller|audit|billing|payroll|clerk|admin)\b/i.test(
+      jobTextForAffinity
+    );
+    const isHospitality = /hospitality|hotel|tourism|hrm|culinary/i.test(seekerDegreeText);
+    const isHospitalityJob = /\b(hotel|front\s*desk|food|restaurant|barista|server|waiter|reception|tourism|cook|kitchen)\b/i.test(
+      jobTextForAffinity
+    );
+
+    const isAlignedField =
+      (isMarketing && isBusinessJob) ||
+      (isTech && isTechJob) ||
+      (isAccounting && isFinanceJob) ||
+      (isHospitality && isHospitalityJob);
+
+    if (isAlignedField) {
+      adjustedDegreeScore = Math.max(adjustedDegreeScore, 92);
+      matchedReasons.push('Matches your academic background and field of study.');
+    } else if (isManualOrDrivingRole) {
+      // Unrelated manual/driving Any Course job for a specialized degree holder who did NOT opt in
+      adjustedDegreeScore = Math.min(adjustedDegreeScore, 30);
+    }
+  }
+
   // 7. DECISION TREE WEIGHTED AGGREGATION (Supports 4-Factor Custom Weights or Legacy Weights)
   const combinedEducationAndDegreeScore = Math.round(
-    educationMatchScore * 0.45 + degreeAlignmentScore * 0.55
+    educationMatchScore * 0.45 + adjustedDegreeScore * 0.55
   );
 
   let overallMatch: number;
@@ -552,11 +626,17 @@ export function calculateDecisionTreeMatch(
   } else {
     overallMatch = Math.round(
       skillsMatchScore * 0.35 +
-        degreeAlignmentScore * 0.25 +
+        adjustedDegreeScore * 0.25 +
         experienceMatchScore * 0.2 +
         educationMatchScore * 0.12 +
         certificationsMatchScore * 0.08
     );
+  }
+
+  // Hard prerequisite guard: driving/rider roles require a listed driver's license unless explicitly opted in
+  if (requiresDrivingLicense && !seekerHasDrivingLicense && !explicitlyOptedIntoJob) {
+    overallMatch = Math.min(overallMatch, 45);
+    missingQualifications.push("Driver's license / driving prerequisite not listed on profile.");
   }
 
   // Decision Tree Node Classification
