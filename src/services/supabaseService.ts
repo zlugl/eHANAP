@@ -912,32 +912,69 @@ export async function signUpWithSupabase(
   email: string,
   password?: string,
   metadata?: Record<string, any>
-): Promise<{ success: boolean; user?: any; session?: any; error?: string }> {
+): Promise<{
+  success: boolean;
+  user?: any;
+  session?: any;
+  needsEmailConfirmation?: boolean;
+  error?: string;
+}> {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    return { success: false, error: 'Email address is required.' };
+  }
+  if (!password) {
+    return { success: false, error: 'Password is required.' };
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       success: true,
-      user: { id: `offline-${Date.now()}`, email, user_metadata: metadata },
+      user: { id: `offline-${Date.now()}`, email: normalizedEmail, user_metadata: metadata },
       session: null,
+      needsEmailConfirmation: false,
     };
   }
 
   try {
     const { data, error } = await supabase.auth.signUp({
-      email,
-      password: password || 'eHANAP@2026',
+      email: normalizedEmail,
+      password,
       options: {
         data: metadata || {},
       },
     });
 
     if (error) {
+      const msgLower = String(error.message || '').toLowerCase();
+      if (msgLower.includes('already registered') || msgLower.includes('already exists')) {
+        return {
+          success: false,
+          error: 'An account with this email already exists. Try signing in or reset your password.',
+        };
+      }
+      if (msgLower.includes('rate limit') || error.status === 429) {
+        return {
+          success: false,
+          error: 'Too many signup attempts. Please wait a moment and try again.',
+        };
+      }
       return { success: false, error: error.message };
+    }
+
+    // Supabase obfuscated duplicate-email check
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        success: false,
+        error: 'An account with this email already exists. Try signing in or reset your password.',
+      };
     }
 
     return {
       success: true,
       user: data.user,
       session: data.session,
+      needsEmailConfirmation: !data.session,
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Supabase authentication failed.' };
@@ -951,26 +988,41 @@ export async function signInWithSupabase(
   email: string,
   password?: string
 ): Promise<{ success: boolean; user?: any; session?: any; error?: string }> {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!isSupabaseConfigured()) {
     return {
       success: true,
-      user: { id: `offline-${Date.now()}`, email },
+      user: { id: `offline-${Date.now()}`, email: normalizedEmail },
       session: null,
     };
   }
 
-  if (!password) {
-    return { success: false, error: 'Password is required.' };
+  if (!normalizedEmail || !password) {
+    return { success: false, error: 'Email and password are required.' };
   }
 
   try {
     const { data, error } = await supabase.auth.signInWithPassword({
-      email,
+      email: normalizedEmail,
       password,
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      const code = String((error as any).code || '').toLowerCase();
+      const msgLower = String(error.message || '').toLowerCase();
+      if (code === 'email_not_confirmed' || msgLower.includes('email not confirmed')) {
+        return {
+          success: false,
+          error: 'Please verify your email address by clicking the confirmation link sent to your inbox before signing in.',
+        };
+      }
+      if (code === 'over_request_rate_limit' || msgLower.includes('rate limit') || error.status === 429) {
+        return {
+          success: false,
+          error: 'Too many sign-in attempts. Please wait a moment and try again.',
+        };
+      }
+      return { success: false, error: error.message || 'Invalid login credentials.' };
     }
 
     return {

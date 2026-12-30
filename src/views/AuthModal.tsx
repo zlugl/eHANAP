@@ -221,7 +221,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   // 2. Submit Create Account (Sign Up)
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -312,11 +312,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           };
 
     recordSubmissionTimestamp('auth_register');
-    const result = registerUser(userData, extraProfile);
+    const result = await registerUser(userData, extraProfile);
     setIsLoading(false);
 
     if (!result.success || !result.user) {
       setErrorMessage(result.error || 'Registration failed. Please check your information.');
+      return;
+    }
+
+    if (result.needsEmailConfirmation) {
+      setErrorMessage('');
+      showToast({
+        title: 'Account Created — Check Your Email',
+        message: 'Please check your email and click the verification link before signing in.',
+        type: 'success',
+      });
+      setAuthTab('login');
       return;
     }
 

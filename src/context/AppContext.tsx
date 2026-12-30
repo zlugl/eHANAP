@@ -192,20 +192,20 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     currentEmployerProfile, currentSeekerProfile, logAudit, updateEmployerProfile, resetDirectoryState,
   } = directory;
 
-  // Wrap registerUser so newly registered seeker/employer profiles sync immediately in ALL CAPS
+  // Wrap registerUser so newly registered seeker/employer profiles sync immediately in ALL CAPS (preserving password verbatim)
   const registerUser = useCallback(
-    (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => {
+    async (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => {
       const normalizedUserData = {
         ...userData,
         name: (userData.name || '').toUpperCase(),
       };
       const normalizedExtra = userData.role === 'job_seeker'
-        ? normalizeSeekerProfileToUpperCase(extraProfile || {})
+        ? { ...normalizeSeekerProfileToUpperCase(extraProfile || {}), password: extraProfile?.password }
         : userData.role === 'employer'
-        ? normalizeEmployerProfileToUpperCase(extraProfile || {})
+        ? { ...normalizeEmployerProfileToUpperCase(extraProfile || {}), password: extraProfile?.password }
         : extraProfile;
 
-      const res = authRegisterUser(normalizedUserData, normalizedExtra);
+      const res = await authRegisterUser(normalizedUserData, normalizedExtra);
       if (res.success) {
         if (res.seekerProfile) {
           const upperSeeker = { ...res.seekerProfile, ...normalizeSeekerProfileToUpperCase(res.seekerProfile) };

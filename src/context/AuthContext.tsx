@@ -1074,7 +1074,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [users]);
 
   const registerUser = useCallback(
-    (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => {
+    async (userData: Omit<User, 'id' | 'createdAt'>, extraProfile: any) => {
       const existingAdmin = users.find((u) => u.role === 'admin');
       if (userData.role === 'admin' && existingAdmin) {
         return {
@@ -1173,31 +1173,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profileTable = SUPABASE_TABLES.EMPLOYERS;
       }
 
+      let needsEmailConfirmation = false;
       if (isSupabaseConfigured()) {
-        signUpWithSupabase(cleanRegEmail, extraProfile?.password, {
+        const authRes = await signUpWithSupabase(cleanRegEmail, extraProfile?.password, {
           name: userData.name,
           role: userData.role,
-        })
-          .then(async (authRes) => {
-            if (!authRes.success) {
-              console.warn('[AuthContext] Supabase Auth signUp warning:', authRes.error);
-              return;
-            }
-            await saveRecord(SUPABASE_TABLES.USERS, userForDb);
-            if (profileToSave && profileTable) {
-              await saveRecord(profileTable, profileToSave);
-            }
-          })
-          .catch((err) => {
-            console.warn('[AuthContext] Supabase registration sync warning:', err);
-          });
+        });
+        if (!authRes.success) {
+          return {
+            success: false,
+            error: authRes.error || 'Account registration failed. Please try again.',
+          };
+        }
+        needsEmailConfirmation = Boolean(authRes.needsEmailConfirmation);
+        if (authRes.user?.id) {
+          newUser.id = authRes.user.id;
+          userForDb.id = authRes.user.id;
+          if (profileToSave) {
+            profileToSave.userId = authRes.user.id;
+          }
+        }
+        try {
+          await saveRecord(SUPABASE_TABLES.USERS, userForDb);
+          if (profileToSave && profileTable) {
+            await saveRecord(profileTable, profileToSave);
+          }
+        } catch (err) {
+          console.warn('[AuthContext] Supabase profile sync warning:', err);
+        }
       }
 
-      setCurrentUser(newUser);
+      if (!needsEmailConfirmation) {
+        setCurrentUser(newUser);
+      }
 
       return {
         success: true,
         user: newUser,
+        needsEmailConfirmation,
         seekerProfile: createdSeeker,
         employerProfile: createdEmployer,
       };
