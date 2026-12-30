@@ -324,9 +324,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage('');
       showToast({
         title: 'Account Created — Check Your Email',
-        message: 'Please check your email and click the verification link before signing in.',
+        message: 'Account created! Please check your email inbox (including spam) to verify your address before signing in.',
         type: 'success',
       });
+      setLoginEmail(regEmail.trim().toLowerCase());
       setAuthTab('login');
       return;
     }

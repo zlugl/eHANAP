@@ -1084,9 +1084,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      const existing = users.find((u) => u.email.toLowerCase() === userData.email.toLowerCase());
-      if (existing) {
-        return { success: false, error: 'An account with this email address already exists.' };
+      if (!isSupabaseConfigured()) {
+        const existing = users.find((u) => u.email.toLowerCase() === userData.email.toLowerCase());
+        if (existing) {
+          return { success: false, error: 'An account with this email address already exists.' };
+        }
       }
 
       const newUserId = `user-${Date.now()}`;
@@ -1176,6 +1178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let needsEmailConfirmation = false;
       if (isSupabaseConfigured()) {
         const authRes = await signUpWithSupabase(cleanRegEmail, extraProfile?.password, {
+          full_name: userData.name,
           name: userData.name,
           role: userData.role,
         });
@@ -1193,13 +1196,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             profileToSave.userId = authRes.user.id;
           }
         }
-        try {
-          await saveRecord(SUPABASE_TABLES.USERS, userForDb);
-          if (profileToSave && profileTable) {
-            await saveRecord(profileTable, profileToSave);
+        // Only run client-side upsert when an authenticated session exists;
+        // when Confirm Email is ON (session === null), the SECURITY DEFINER trigger on auth.users handles row creation atomically.
+        if (!needsEmailConfirmation) {
+          try {
+            await saveRecord(SUPABASE_TABLES.USERS, userForDb);
+            if (profileToSave && profileTable) {
+              await saveRecord(profileTable, profileToSave);
+            }
+          } catch (err) {
+            console.warn('[AuthContext] Supabase profile sync warning:', err);
           }
-        } catch (err) {
-          console.warn('[AuthContext] Supabase profile sync warning:', err);
         }
       }
 
