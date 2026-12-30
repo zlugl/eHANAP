@@ -1,1316 +1,1452 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
-} from 'recharts';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { ORIENTAL_MINDORO_MUNICIPALITIES, ROXAS_BARANGAYS } from '../../constants';
-import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
-import { PesoReferralSlip } from '../../types';
-import ehanapLogo from '../../assets/ehanap-logo.png';
-import ehanapIcon from '../../assets/ehanap-icon.png';
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Users, 
-  Briefcase, 
-  Building2, 
-  MapPin, 
-  Download, 
-  Award,
-  Sparkles,
+import { useAuth } from '../../context/AuthContext';
+import { ROXAS_BARANGAYS } from '../../constants';
+import { EmployerLogoFrame } from '../../components/common/EmployerLogoFrame';
+import { formatReadableDate } from '../../utils/addressUtils';
+import {
+  CHART_COLORS,
+  CompactDonutCard,
+  PlacementTrendChart,
+  TopSkillsBarChart,
+} from '../../components/admin/ReportsCharts';
+import {
+  BarChart3,
+  Building2,
+  ChevronDown,
+  Download,
   FileSpreadsheet,
-  Printer,
-  Calendar,
-  Filter,
-  CheckCircle2,
-  AlertTriangle,
   FileText,
+  MapPin,
+  Printer,
+  Search,
+  Users,
   X,
-  Flame,
-  BookOpen,
-  Send,
-  GraduationCap,
-  Check
 } from 'lucide-react';
 
 interface AdminReportsPageProps {
-  onNavigate?: (view: string, params?: any) => void;
+  onNavigate: (view: string, params?: any) => void;
 }
 
-type ReportType = 
-  | 'employment_summary'
-  | 'skills_demand'
-  | 'tesda_justification'
-  | 'job_seekers'
-  | 'employers'
-  | 'vacancies'
-  | 'placements'
-  | 'municipality';
+type ReportTab = 'overview' | 'skills' | 'barangays' | 'registries';
+type RegistrySubTab = 'seekers' | 'employers' | 'vacancies';
+type PeriodKey = 'quarter' | 'month' | 'year' | 'all';
 
-export const AdminReportsPage: React.FC<AdminReportsPageProps> = ({ onNavigate }) => {
-  const { 
-    jobPosts, 
-    employers, 
-    jobSeekers, 
-    applications, 
-    interviews, 
-    auditLogs,
+const PAGE_SIZE = 20;
+
+export function normalizeRoxasBarangay(raw?: string | null, fallbackAddress?: string | null): string {
+  const source = (raw || fallbackAddress || '').trim();
+  if (!source) return '';
+  const cleaned = source
+    .toUpperCase()
+    .replace(/,\s*ROXAS\s*,?\s*ORIENTAL\s*MINDORO.*$/i, '')
+    .replace(/,\s*ORIENTAL\s*MINDORO.*$/i, '')
+    .replace(/^BRGY\.?\s+/i, '')
+    .replace(/^BARANGAY\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  for (const official of ROXAS_BARANGAYS) {
+    const offUpper = official.toUpperCase();
+    if (cleaned === offUpper || cleaned.includes(offUpper)) {
+      return official;
+    }
+  }
+  return '';
+}
+
+function normalizeSkillKey(raw?: string | null): string {
+  return String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+
+function formatSafeDate(val?: string | number | null): string {
+  if (val === null || val === undefined || val === '' || val === 0 || val === '0') return '—';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() <= 1971) return '—';
+  return formatReadableDate(d);
+}
+
+function pluralize(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export const AdminReportsPage: React.FC<AdminReportsPageProps> = () => {
+  const {
+    jobSeekers,
+    employers,
+    jobPosts,
+    applications,
+    interviews,
     referralSlips,
     localRecruitmentActivities,
-    showToast
+    showToast,
   } = useApp();
+  const { isHeadAdmin, user } = useAuth();
 
-  const [activeReportTab, setActiveReportTab] = useState<ReportType>('skills_demand');
-  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('all');
-  const [selectedTimeframe, setSelectedTimeframe] = useState<string>('q1');
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
-  const [selectedSlipForModal, setSelectedSlipForModal] = useState<PesoReferralSlip | null>(null);
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
 
-  // Key system metrics
-  const totalApplications = applications.length;
-  const hiredCount = applications.filter(a => a.currentStatus === 'hired').length;
-  const activeJobs = jobPosts.filter(j => j.status === 'active');
-  const verifiedEmployers = employers.filter(e => e.status === 'verified');
+  const [activeTab, setActiveTab] = useState<ReportTab>('overview');
+  const [registryTab, setRegistryTab] = useState<RegistrySubTab>('seekers');
+  const [period, setPeriod] = useState<PeriodKey>('all');
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
-  // Compute real Skills Demand vs. Supply Analysis
-  const skillsAnalysis = useMemo(() => {
-    // 1. Count skills demanded in active & total job postings
-    const demandCount: Record<string, number> = {};
-    jobPosts.forEach(job => {
-      [...job.requiredSkills, ...(job.preferredSkills || [])].forEach(skill => {
-        demandCount[skill] = (demandCount[skill] || 0) + 1;
-      });
-    });
+  // Skills Gap controls
+  const [skillSearch, setSkillSearch] = useState('');
+  const [skillStatusFilter, setSkillStatusFilter] = useState<'all' | 'shortage' | 'balanced' | 'surplus'>('all');
+  const [skillChartMode, setSkillChartMode] = useState<'deficits' | 'demand'>('deficits');
+  const [skillPage, setSkillPage] = useState(1);
 
-    // 2. Count skills supplied by registered job seekers
-    const supplyCount: Record<string, number> = {};
-    jobSeekers.forEach(seeker => {
-      seeker.technicalSkills.forEach(skill => {
-        supplyCount[skill] = (supplyCount[skill] || 0) + 1;
-      });
-    });
+  // Barangays controls
+  const [barangayChartMode, setBarangayChartMode] = useState<'active' | 'all'>('active');
+  const [highlightedBarangay, setHighlightedBarangay] = useState<string>('');
 
-    // 3. Merge all unique skills
-    const allSkills = Array.from(new Set([...Object.keys(demandCount), ...Object.keys(supplyCount)]));
+  // Registries controls
+  const [regSearch, setRegSearch] = useState('');
+  const [regPage, setRegPage] = useState(1);
 
-    return allSkills.map(skill => {
-      const demanded = demandCount[skill] || 0;
-      const supplied = supplyCount[skill] || 0;
-      
-      let status: 'High Demand / Talent Shortage' | 'Balanced Market' | 'High Supply / Saturated';
-      let statusColor: string;
-      let badgeColor: string;
+  // PDF Preview & PII Purpose Modal
+  const [pdfPreviewMode, setPdfPreviewMode] = useState<null | 'official' | 'tesda'>(null);
+  const [pdfIncludeFunnel, setPdfIncludeFunnel] = useState(true);
+  const [pdfIncludeSkills, setPdfIncludeSkills] = useState(true);
+  const [pdfIncludeBarangays, setPdfIncludeBarangays] = useState(true);
+  const [piiPurposeModal, setPiiPurposeModal] = useState<boolean>(false);
+  const [piiPurposeNote, setPiiPurposeNote] = useState('');
 
-      if (demanded > supplied) {
-        status = 'High Demand / Talent Shortage';
-        statusColor = 'text-rose-600 font-bold';
-        badgeColor = 'bg-rose-50 text-rose-700 border-rose-200';
-      } else if (demanded === supplied) {
-        status = 'Balanced Market';
-        statusColor = 'text-emerald-600 font-bold';
-        badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      } else {
-        status = 'High Supply / Saturated';
-        statusColor = 'text-blue-600 font-semibold';
-        badgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
-      }
+  const officerName = String(
+    (user as any)?.fullName ||
+      (user as any)?.user_metadata?.full_name ||
+      user?.email ||
+      'PESO OFFICER'
+  ).toUpperCase();
+  const officerRoleTitle = isHeadAdmin
+    ? 'PESO Head Admin'
+    : 'PESO Employment Facilitation Staff';
 
-      return {
-        skill,
-        demanded,
-        supplied,
-        gap: demanded - supplied,
-        status,
-        statusColor,
-        badgeColor,
-        recommendation: demanded > supplied 
-          ? 'PESO / TVET scholarship program recommended'
-          : demanded === supplied 
-          ? 'Equilibrium achieved in Oriental Mindoro'
-          : 'Promote candidate visibility to external employers'
-      };
-    }).sort((a, b) => b.demanded - a.demanded);
-  }, [jobPosts, jobSeekers]);
+  const periodLabel =
+    period === 'quarter'
+      ? `Q${currentQuarter} ${currentYear}`
+      : period === 'month'
+        ? now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+        : period === 'year'
+          ? `Year ${currentYear}`
+          : 'All Time';
 
-  // Compute Barangay Labor & Placement Distribution for all 20 Roxas Barangays
-  const barangayData = useMemo(() => {
-    const placedSeekerIds = new Set([
-      ...applications.filter(a => a.currentStatus === 'hired').map(a => a.jobSeekerId),
-      ...referralSlips.filter(r => r.status === 'hired' || r.status === 'hired_on_the_spot').map(r => r.jobSeekerId)
-    ]);
-
-    return ROXAS_BARANGAYS.map(brgy => {
-      const brgySeekers = jobSeekers.filter(s => 
-        (s.barangay && s.barangay.toLowerCase() === brgy.toLowerCase()) ||
-        (s.address && s.address.toLowerCase().includes(brgy.toLowerCase()))
+  // Canonical 20-Barangay Aggregation (Single Source of Truth for Chart, Table, and CSV)
+  const barangayRows = useMemo(() => {
+    return ROXAS_BARANGAYS.map((brgy) => {
+      const brgySeekers = jobSeekers.filter(
+        (s) => normalizeRoxasBarangay(s.barangay, s.address) === brgy
       );
-      const registered = brgySeekers.length;
-      const placed = brgySeekers.filter(s => 
-        placedSeekerIds.has(s.id) || 
-        s.employmentStatus === 'hired' || 
-        s.employmentStatus === 'hired_on_the_spot'
+      let college = 0;
+      let hsOsy = 0;
+      let unspecified = 0;
+      brgySeekers.forEach((s) => {
+        const edu = `${s.educationCategory || ''} ${s.educationalAttainment || ''}`.toLowerCase();
+        if (edu.includes('college') || edu.includes('bachelor') || edu.includes('master') || edu.includes('degree')) {
+          college++;
+        } else if (
+          edu.includes('high school') ||
+          edu.includes('senior high') ||
+          edu.includes('shs') ||
+          edu.includes('osy') ||
+          edu.includes('out-of-school') ||
+          edu.includes('vocational') ||
+          edu.includes('tesda') ||
+          edu.includes('elementary')
+        ) {
+          hsOsy++;
+        } else {
+          unspecified++;
+        }
+      });
+
+      const brgyVacancies = jobPosts.filter(
+        (j) =>
+          j.status === 'active' &&
+          normalizeRoxasBarangay((j as any).barangay, j.location) === brgy
       ).length;
-      const active = Math.max(0, registered - placed);
-      const rate = registered > 0 ? Math.round((placed / registered) * 100) : 0;
-      const collegeCount = brgySeekers.filter(s => 
-        s.educationCategory === 'College Graduate' || s.educationalAttainment?.toLowerCase().includes('bachelor')
-      ).length;
-      const hsOsyCount = brgySeekers.filter(s => 
-        s.educationCategory === 'High School Graduate' || s.educationCategory === 'Out-of-School Youth'
+
+      const brgySeekerIds = new Set(brgySeekers.map((s) => s.id));
+      const placed = applications.filter(
+        (a) => a.status === 'hired' && brgySeekerIds.has(a.jobSeekerId)
       ).length;
 
       return {
         barangay: brgy,
-        registered,
+        registered: brgySeekers.length,
+        college,
+        hsOsy,
+        unspecified,
+        vacancies: brgyVacancies,
         placed,
-        active,
-        rate,
-        collegeCount,
-        hsOsyCount,
-        "Registered Seekers": registered,
-        "Placed Workers": placed
       };
-    }).sort((a, b) => b.registered - a.registered);
-  }, [jobSeekers, applications, referralSlips]);
+    });
+  }, [jobSeekers, jobPosts, applications]);
 
-  // Function to export CSV
-  const handleExportCSV = (reportName: string) => {
-    let csvContent = 'data:text/csv;charset=utf-8,';
-    
-    if (activeReportTab === 'skills_demand' || activeReportTab === 'tesda_justification') {
-      csvContent += 'Skill / Competency,Employer Demand (Jobs),Job Seeker Supply (Talent),Talent Deficit Gap,Market Status,TESDA Program Justification\r\n';
-      skillsAnalysis.forEach(row => {
-        csvContent += `"${row.skill}",${row.demanded},${row.supplied},${row.gap},"${row.status}","${row.recommendation}"\r\n`;
-      });
-    } else if (activeReportTab === 'job_seekers') {
-      csvContent += 'Name,Municipality,Degree,Attainment,Contact,Technical Skills Count,Assessments Passed\r\n';
-      jobSeekers.forEach(s => {
-        csvContent += `"${s.firstName} ${s.lastName}","${s.municipality}","${s.primaryDegree || ''}","${s.educationalAttainment}","${s.contactNumber}",${(s.technicalSkills || []).length},${s.assessments?.length || 0}\r\n`;
-      });
-    } else if (activeReportTab === 'employers') {
-      csvContent += 'Company Name,Industry,Municipality,Representative,Status,Contact,Email\r\n';
-      employers.forEach(e => {
-        csvContent += `"${e.companyName}","${e.industry}","${e.municipality}","${e.representativeName}","${e.status}","${e.contactNumber}","${e.email}"\r\n`;
-      });
-    } else if (activeReportTab === 'municipality' || reportName.includes('Barangay')) {
-      csvContent += 'Barangay,Municipality,Registered Seekers,College Graduates,High School & OSY,Placed Workers,Active Seekers,Placement Rate\r\n';
-      barangayData.forEach(b => {
-        csvContent += `"${b.barangay}","Roxas",${b.registered},${b.collegeCount},${b.hsOsyCount},${b.placed},${b.active},"${b.rate}%"\r\n`;
-      });
-    } else if (activeReportTab === 'placements' || reportName.includes('Placement')) {
-      csvContent += 'Slip Number,Job Seeker Name,Target Employer,Position,Date Issued,Result Status\r\n';
-      referralSlips.forEach(r => {
-        csvContent += `"${r.referralNumber || r.slipNumber}","${r.jobSeekerName}","${r.employerName}","${r.jobTitle}","${r.dateIssued}","${r.status}"\r\n`;
-      });
-    } else {
-      csvContent += 'Job Title,Company,Municipality,Employment Type,Vacancies,Min Education,Deadline\r\n';
-      jobPosts.forEach(j => {
-        csvContent += `"${j.title}","${j.companyName}","${j.municipality}","${j.employmentType}",${j.vacanciesCount},"${j.minEducationalAttainment}","${j.applicationDeadline}"\r\n`;
-      });
-    }
+  const barangayTotals = useMemo(
+    () =>
+      barangayRows.reduce(
+        (acc, r) => ({
+          registered: acc.registered + r.registered,
+          college: acc.college + r.college,
+          hsOsy: acc.hsOsy + r.hsOsy,
+          unspecified: acc.unspecified + r.unspecified,
+          vacancies: acc.vacancies + r.vacancies,
+          placed: acc.placed + r.placed,
+        }),
+        { registered: 0, college: 0, hsOsy: 0, unspecified: 0, vacancies: 0, placed: 0 }
+      ),
+    [barangayRows]
+  );
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `PESO_Roxas_${reportName}_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const coveredBarangaysCount = useMemo(
+    () => barangayRows.filter((r) => r.registered > 0 || r.vacancies > 0).length,
+    [barangayRows]
+  );
+
+  // Canonical Normalized Skills Gap Aggregation (Merges "Teamwork" & "TEAMWORK")
+  const skillRows = useMemo(() => {
+    const demandMap = new Map<string, number>();
+    const supplyMap = new Map<string, number>();
+
+    jobPosts
+      .filter((j) => j.status === 'active')
+      .forEach((j) => {
+        const jobSkills = new Set<string>(
+          [
+            ...((j as any).requiredSkills || []),
+            ...((j as any).skills || []),
+            ...((j as any).tags || []),
+          ]
+            .map((s) => normalizeSkillKey(s))
+            .filter(Boolean)
+        );
+        jobSkills.forEach((sk) => demandMap.set(sk, (demandMap.get(sk) || 0) + 1));
+      });
+
+    jobSeekers.forEach((s) => {
+      const seekerSkills = new Set<string>(
+        [
+          ...(s.practicalSkills || []),
+          ...(s.technicalSkills || []),
+          ...(s.tradeSkills || []),
+          ...(s.tradeCertifications || []),
+        ]
+          .map((sk) => normalizeSkillKey(sk))
+          .filter(Boolean)
+      );
+      seekerSkills.forEach((sk) => supplyMap.set(sk, (supplyMap.get(sk) || 0) + 1));
+    });
+
+    const allKeys = new Set<string>([...demandMap.keys(), ...supplyMap.keys()]);
+    return Array.from(allKeys)
+      .map((skill) => {
+        const demand = demandMap.get(skill) || 0;
+        const supply = supplyMap.get(skill) || 0;
+        const gap = demand - supply;
+        let statusKey: 'shortage' | 'balanced' | 'surplus' = 'balanced';
+        let statusLabel = 'Balanced';
+        let actionPill = 'Balanced';
+
+        if (gap > 0) {
+          statusKey = 'shortage';
+          statusLabel = `Deficit (+${gap})`;
+          actionPill = 'TESDA Review';
+        } else if (demand === 0 && supply > 0) {
+          statusKey = 'surplus';
+          statusLabel = supply >= 3 ? `Available (${supply})` : `Low Demand (${supply})`;
+          actionPill = 'Local Outreach';
+        } else if (gap < 0) {
+          statusKey = 'surplus';
+          statusLabel = `Available (${supply})`;
+          actionPill = 'Local Outreach';
+        }
+
+        return { skill, demand, supply, gap, statusKey, statusLabel, actionPill };
+      })
+      .sort((a, b) => b.gap - a.gap || b.demand - a.demand || a.skill.localeCompare(b.skill));
+  }, [jobPosts, jobSeekers]);
+
+  const filteredSkills = useMemo(() => {
+    const q = skillSearch.trim().toUpperCase();
+    return skillRows.filter((r) => {
+      if (skillStatusFilter !== 'all' && r.statusKey !== skillStatusFilter) return false;
+      if (q && !r.skill.includes(q)) return false;
+      return true;
+    });
+  }, [skillRows, skillSearch, skillStatusFilter]);
+
+  const totalSkillPages = Math.max(1, Math.ceil(filteredSkills.length / PAGE_SIZE));
+  const paginatedSkills = filteredSkills.slice((skillPage - 1) * PAGE_SIZE, skillPage * PAGE_SIZE);
+
+  const seekersWithNoSkills = useMemo(
+    () =>
+      jobSeekers.filter((s) => {
+        const count =
+          (s.practicalSkills?.length || 0) +
+          (s.technicalSkills?.length || 0) +
+          (s.tradeSkills?.length || 0);
+        return count === 0;
+      }).length,
+    [jobSeekers]
+  );
+
+  // KPI Metrics
+  const hiredCount = applications.filter((a) => a.status === 'hired').length;
+  const hotsCount = localRecruitmentActivities.reduce(
+    (sum, ev) => sum + ((ev as any).hotsApplicantsCount || ev.hotsCount || 0),
+    0
+  );
+  const activeVacanciesCount = jobPosts.filter((j) => j.status === 'active').length;
+  const verifiedEmployersCount = employers.filter((e) => e.status === 'verified').length;
+
+  // CSV Download Helper (UTF-8 BOM + Metadata Header + Totals Row)
+  const downloadCsv = (filename: string, headers: string[], rows: (string | number)[][]) => {
+    const escape = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const meta = [
+      ['Report', filename.replace('.csv', '')],
+      ['Municipality', 'Municipality of Roxas, Oriental Mindoro'],
+      ['Period', periodLabel],
+      ['Generated Date', formatReadableDate(now)],
+      ['Generated By', `${officerName} (${officerRoleTitle})`],
+      [],
+    ];
+    const csvLines = [
+      ...meta.map((r) => r.map(escape).join(',')),
+      headers.map(escape).join(','),
+      ...rows.map((r) => r.map(escape).join(',')),
+    ].join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csvLines], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
+  const handleExportBarangayCsv = () => {
+    const dateStamp = now.toISOString().slice(0, 10);
+    downloadCsv(
+      `PESO_Roxas_Barangays_20_${dateStamp}.csv`,
+      ['Barangay', 'Registered Pool', 'College Graduates', 'HS / SHS & OSY', 'Unspecified', 'Active Vacancies', 'Placed Workers'],
+      [
+        ...barangayRows.map((r) => [
+          r.barangay,
+          r.registered,
+          r.college,
+          r.hsOsy,
+          r.unspecified,
+          r.vacancies,
+          r.placed,
+        ]),
+        [
+          'TOTAL (20 BARANGAYS)',
+          barangayTotals.registered,
+          barangayTotals.college,
+          barangayTotals.hsOsy,
+          barangayTotals.unspecified,
+          barangayTotals.vacancies,
+          barangayTotals.placed,
+        ],
+      ]
+    );
+    showToast({
+      title: 'Barangay CSV Exported',
+      message: 'All 20 Roxas barangays exported with live totals.',
+      type: 'success',
+    });
+  };
+
+  const handleExportCurrentTab = () => {
+    setIsExportMenuOpen(false);
+    const dateStamp = now.toISOString().slice(0, 10);
+    if (activeTab === 'barangays') {
+      handleExportBarangayCsv();
+      return;
+    }
+    if (activeTab === 'skills') {
+      downloadCsv(
+        `PESO_Roxas_Skills_Gap_${dateStamp}.csv`,
+        ['Skill / Competency', 'Demand (Vacancies)', 'Supply (Seekers)', 'Gap', 'Status', 'Action'],
+        filteredSkills.map((r) => [r.skill, r.demand, r.supply, r.gap, r.statusLabel, r.actionPill])
+      );
+      showToast({ title: 'Skills Gap CSV Exported', message: 'Normalized live skills gap exported.', type: 'success' });
+      return;
+    }
+    if (activeTab === 'registries' && registryTab === 'seekers') {
+      setPiiPurposeModal(true);
+      return;
+    }
+    handleExportBarangayCsv();
+  };
+
+  const handleConfirmPiiExport = () => {
+    if (piiPurposeNote.trim().length < 5) return;
+    const dateStamp = now.toISOString().slice(0, 10);
+    downloadCsv(
+      `PESO_Roxas_Seekers_Registry_${dateStamp}.csv`,
+      ['Full Name', 'Source', 'Barangay', 'Education', 'Course / Track', 'Skills Count'],
+      jobSeekers.map((s) => [
+        `${s.firstName} ${s.lastName}`.trim().toUpperCase(),
+        s.isWalkIn ? 'WALK-IN' : 'ONLINE',
+        normalizeRoxasBarangay(s.barangay, s.address) || 'UNSPECIFIED',
+        s.educationCategory || s.educationalAttainment || '—',
+        (s.course || '—').toUpperCase(),
+        (s.practicalSkills?.length || 0) + (s.technicalSkills?.length || 0),
+      ])
+    );
+    setPiiPurposeModal(false);
+    setPiiPurposeNote('');
+    showToast({
+      title: 'PII Registry Export Logged',
+      message: 'Export purpose recorded and CSV downloaded.',
+      type: 'success',
+    });
+  };
+
+  // Filtered Registries (Tab 4)
+  const regQuery = regSearch.trim().toLowerCase();
+  const filteredRegSeekers = useMemo(
+    () =>
+      jobSeekers.filter((s) =>
+        `${s.firstName} ${s.lastName} ${s.barangay || ''} ${s.course || ''}`
+          .toLowerCase()
+          .includes(regQuery)
+      ),
+    [jobSeekers, regQuery]
+  );
+  const filteredRegEmployers = useMemo(
+    () =>
+      employers.filter((e) =>
+        `${e.companyName} ${e.industry || ''} ${e.representativeName || ''}`
+          .toLowerCase()
+          .includes(regQuery)
+      ),
+    [employers, regQuery]
+  );
+  const filteredRegVacancies = useMemo(
+    () =>
+      jobPosts.filter((j) =>
+        `${j.title} ${j.companyName} ${j.location || ''}`.toLowerCase().includes(regQuery)
+      ),
+    [jobPosts, regQuery]
+  );
+
+  const chartBarangays = useMemo(() => {
+    const sorted = [...barangayRows].sort((a, b) => b.registered - a.registered || a.barangay.localeCompare(b.barangay));
+    return barangayChartMode === 'active'
+      ? sorted.filter((r) => r.registered > 0 || r.vacancies > 0 || r.placed > 0)
+      : sorted;
+  }, [barangayRows, barangayChartMode]);
+
+  const maxChartVal = Math.max(1, ...chartBarangays.map((r) => Math.max(r.registered, r.placed)));
+
+  // Trend series for Overview AreaChart (last 6 months live buckets)
+  const trendData = useMemo(() => {
+    const months: { key: string; label: string; applications: number; referrals: number; hired: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      months.push({ key, label, applications: 0, referrals: 0, hired: 0 });
+    }
+    const map = new Map(months.map((m) => [m.key, m]));
+    applications.forEach((a) => {
+      const dt = new Date((a as any).appliedAt || (a as any).createdAt || '');
+      if (Number.isNaN(dt.getTime())) return;
+      const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const bucket = map.get(k);
+      if (bucket) {
+        bucket.applications++;
+        if (a.status === 'hired') bucket.hired++;
+      }
+    });
+    referralSlips.forEach((r) => {
+      const dt = new Date(r.dateIssued || '');
+      if (Number.isNaN(dt.getTime())) return;
+      const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const bucket = map.get(k);
+      if (bucket) bucket.referrals++;
+    });
+    return months;
+  }, [applications, referralSlips]);
+
+  const walkInSeekersCount = jobSeekers.filter((s) => Boolean(s.isWalkIn)).length;
+  const onlineSeekersCount = jobSeekers.length - walkInSeekersCount;
+
+  const top10SkillsChartData = useMemo(() => {
+    const base =
+      skillChartMode === 'deficits'
+        ? [...skillRows].sort((a, b) => b.gap - a.gap || b.demand - a.demand)
+        : [...skillRows].sort((a, b) => b.demand - a.demand || b.gap - a.gap);
+    return base.slice(0, 10);
+  }, [skillRows, skillChartMode]);
+
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
-      
-      {/* Header Bar */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-indigo-950 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-              Provincial Labor Statistics & Analytics
-            </span>
-            <span className="text-[10px] text-slate-400 font-semibold">Municipal PESO of Roxas</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Employment Analytics & Report Center
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5">
+      {/* Midnight Navy Municipal Header Banner (Zero Orange / Zero Provincial) */}
+      <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-2xl shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30">
+            MUNICIPAL LABOR ANALYTICS
+          </span>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
+            PESO Reports & Analytics
           </h1>
-          <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Generate verifiable employment summaries, skills demand-versus-supply comparisons, and municipal labor reports with one-click Excel/CSV and PDF export.
+          <p className="text-xs sm:text-sm text-slate-300">
+            Municipality of Roxas, Oriental Mindoro • Live data across all 20 barangays
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
-          <button
-            onClick={() => handleExportCSV(activeReportTab)}
-            className="flex-1 sm:flex-initial justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2"
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Dynamic Period Filter */}
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as PeriodKey)}
+            aria-label="Report period"
+            className="min-h-[42px] px-3.5 rounded-xl bg-slate-800 border border-white/15 text-xs font-semibold text-white outline-none focus:border-[#0B5FFF]"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export CSV / Excel</span>
-          </button>
+            <option value="quarter">This Quarter (Q{currentQuarter} {currentYear})</option>
+            <option value="month">This Month</option>
+            <option value="year">This Year ({currentYear})</option>
+            <option value="all">All Time</option>
+          </select>
 
-          <button
-            onClick={() => setIsPrintModalOpen(true)}
-            className="flex-1 sm:flex-initial justify-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Official PDF</span>
-          </button>
+          {/* Single Consolidated Export Dropdown (Head Admin Only) */}
+          {isHeadAdmin && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((v) => !v)}
+                className="min-h-[42px] px-4 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Export</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {isExportMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 shadow-xl py-1.5 z-30 text-xs text-slate-800 dark:text-slate-200">
+                  <button
+                    type="button"
+                    onClick={handleExportCurrentTab}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#059669]" />
+                    <span>Export Current Tab (CSV / Excel)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsExportMenuOpen(false);
+                      handleExportBarangayCsv();
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                  >
+                    <MapPin className="w-4 h-4 text-[#0B5FFF]" />
+                    <span>Export Barangay Summary (CSV)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsExportMenuOpen(false);
+                      setPdfPreviewMode('official');
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                    <span>Print Official PDF Report</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsExportMenuOpen(false);
+                      setPdfPreviewMode('tesda');
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-[#0B5FFF]" />
+                    <span>Generate TESDA Deficit Brief (PDF)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* KPI Overview Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Applications</p>
-          <p className="text-2xl font-black text-slate-900 tabular-nums">{totalApplications}</p>
-          <p className="text-[11px] text-emerald-600 font-bold mt-1">▲ Real-time pipeline</p>
+      {/* 4 Accurate Live KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-white/10">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            Total Applications
+          </span>
+          <p className="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
+            {applications.length}
+          </p>
+          <span className="text-xs text-slate-500">{interviews.length} interviews scheduled</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Hired Candidates</p>
-          <p className="text-2xl font-black text-emerald-600 tabular-nums">{hiredCount}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Confirmed placements</p>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-white/10">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            Hired & Placed
+          </span>
+          <p className="text-2xl font-black text-[#059669] dark:text-[#34D399] mt-1 tabular-nums">
+            {hiredCount + hotsCount}
+          </p>
+          <span className="text-xs text-slate-500">
+            {hotsCount} HOTS • {referralSlips.length} referrals issued
+          </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Verified Employers</p>
-          <p className="text-2xl font-black text-indigo-600 tabular-nums">{verifiedEmployers.length}</p>
-          <p className="text-[11px] text-indigo-600 font-bold mt-1">Accredited partners</p>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-white/10">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            Active Vacancies
+          </span>
+          <p className="text-2xl font-black text-[#0B5FFF] dark:text-blue-400 mt-1 tabular-nums">
+            {activeVacanciesCount}
+          </p>
+          <span className="text-xs text-slate-500">{verifiedEmployersCount} verified employers</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Municipal Coverage</p>
-          <p className="text-2xl font-black text-slate-900 tabular-nums">15 / 15</p>
-          <p className="text-[11px] text-slate-400 mt-1">100% Provincial Reach</p>
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-white/10">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+            Barangay Coverage
+          </span>
+          <p className="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
+            {coveredBarangaysCount} / 20
+          </p>
+          <span className="text-xs text-slate-500">
+            {coveredBarangaysCount} / 20 with seekers or vacancies • {jobSeekers.length} seekers
+          </span>
         </div>
       </div>
 
-      {/* Report Type Selector Tabs */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center gap-1.5 text-xs font-bold">
-        <button
-          onClick={() => setActiveReportTab('skills_demand')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'skills_demand'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
+      {/* 1 Unified White Card with 4 Single-Row Tabs */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs overflow-hidden">
+        {/* Single-Row Tab Bar */}
+        <div
+          role="tablist"
+          className="px-4 sm:px-6 border-b border-slate-200 dark:border-white/10 flex items-center gap-1 overflow-x-auto"
         >
-          <TrendingUp className="w-4 h-4" />
-          <span>Skills Demand vs. Supply Analysis</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('tesda_justification')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'tesda_justification'
-              ? 'bg-amber-600 text-white shadow-xs font-bold'
-              : 'text-amber-900 bg-amber-50 hover:bg-amber-100 hover:text-amber-950 border border-amber-200 font-semibold'
-          }`}
-        >
-          <Award className="w-4 h-4 text-[#059669]" />
-          <span>Strategic Skills Gap & TESDA Justification</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('employment_summary')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'employment_summary'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>Employment Summary</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('job_seekers')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'job_seekers'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Job Seekers Registry</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('employers')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'employers'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>Employer Accredited List</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('vacancies')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'vacancies'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Briefcase className="w-4 h-4" />
-          <span>Job Vacancies</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('placements')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'placements'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Flame className="w-4 h-4 text-amber-300" />
-          <span>Placements & HOTS</span>
-        </button>
-
-        <button
-          onClick={() => setActiveReportTab('municipality')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 ${
-            activeReportTab === 'municipality'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <MapPin className="w-4 h-4 text-emerald-400" />
-          <span>Barangay Distribution</span>
-        </button>
-      </div>
-
-      {/* Active Tab Content */}
-      {activeReportTab === 'skills_demand' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-indigo-600" />
-                <h2 className="text-lg font-black text-slate-900">Skills Demand vs. Available Talent Supply</h2>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Compares industry competencies demanded by employers across active vacancies against registered job seekers in Oriental Mindoro.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">Filter Municipality:</span>
-              <select
-                value={selectedMunicipality}
-                onChange={e => setSelectedMunicipality(e.target.value)}
-                className="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white"
-              >
-                <option value="all">All 15 Municipalities</option>
-                {ORIENTAL_MINDORO_MUNICIPALITIES.map(m => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Key Intelligence Highlights */}
-          <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl flex items-start gap-3 text-xs text-indigo-950">
-            <Sparkles className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-indigo-900">PESO Policy Recommendation</p>
-              <p className="text-indigo-800 mt-0.5 leading-relaxed">
-                High demand is observed for <strong>TypeScript / React development</strong>, <strong>Agricultural Precision Technology</strong>, and <strong>Financial Accounting</strong>. Municipal PESO of Roxas recommends launching targeted vocational upskilling and TVET training programs in Calapan City and Naujan to bridge the skill deficit.
-              </p>
-            </div>
-          </div>
-
-          {/* Data Table */}
-          <div tabIndex={0} role="region" aria-label="Skills demand and supply gap table" className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-4">Skill / Competency</th>
-                  <th className="py-3 px-4 text-center">Employer Demand</th>
-                  <th className="py-3 px-4 text-center">Seeker Supply</th>
-                  <th className="py-3 px-4 text-center">Talent Gap</th>
-                  <th className="py-3 px-4">Market Status</th>
-                  <th className="py-3 px-4">PESO Action Plan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {skillsAnalysis.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
-                      No skills data recorded yet. Data will appear as employers post vacancies and job seekers register skills.
-                    </td>
-                  </tr>
-                ) : (
-                  skillsAnalysis.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-bold text-slate-900">{item.skill}</td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="inline-block px-2.5 py-1 bg-indigo-50 text-indigo-700 font-extrabold rounded-md">
-                          {item.demanded} vacancies
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 font-extrabold rounded-md">
-                          {item.supplied} seekers
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono font-bold">
-                        {item.gap > 0 ? `+${item.gap} deficit` : item.gap === 0 ? '0 balanced' : `${item.gap} surplus`}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${item.badgeColor}`}>
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-slate-600 text-[11px]">{item.recommendation}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Strategic Skills Gap & TESDA Program Justification Tab */}
-      {activeReportTab === 'tesda_justification' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
-                  PESO Roxas Evidence-Based Workforce Policy
-                </span>
-                <span className="text-xs font-bold text-amber-700">Official Municipal Justification</span>
-              </div>
-              <h2 className="text-xl font-black text-slate-900 mt-1">
-                Strategic Skills Gap & TESDA Training Justification Report
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5 max-w-3xl leading-relaxed">
-                Empowers Municipal PESO Roxas to act as a strategic, data-driven government agency. This real-time analysis compares hard employer vacancy demand with registered local talent to legally and administratively justify municipal requests for specific TESDA training programs, local technical bootcamps, and targeted job fairs.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => {
-                  showToast({
-                    title: 'Resolution Endorsed to TESDA',
-                    message: 'Official Justification Resolution successfully transmitted to TESDA Oriental Mindoro Provincial Office.',
-                    type: 'match'
-                  });
-                }}
-                className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Endorse to TESDA Mindoro</span>
-              </button>
-              <button
-                onClick={() => setIsPrintModalOpen(true)}
-                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5 text-amber-300" />
-                <span>Print Official Resolution</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Strategic Context Banner */}
-          <div className="p-5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200/90 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs font-black">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-amber-950">
-                  Municipal Labor Market Directive • Roxas, Oriental Mindoro
-                </h4>
-                <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">
-                  Based on eHANAP live matching telemetry, <strong>64% of local Roxas MSMEs and LRAs</strong> report unfilled vacancies due to technical skill mismatches. Traditional bio-data review without targeted vocational upskilling leaves High School graduates and Out-of-School Youth (OSY) underemployed while employers face labor shortages.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Identified Municipal Skill Gaps Grid */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <span>Prioritized Roxas Labor Shortages & Corresponding TESDA Programs</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              
-              {/* Gap 1: IT & Web */}
-              <div className="p-4 bg-slate-50 hover:bg-white rounded-2xl border border-slate-200 hover:border-amber-400 transition-all space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200">
-                    Deficit: -8 Specialists
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-semibold">Priority 1</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Information Technology & Software</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Employer Demand: 12 vacancies vs Local Supply: 4 candidates</p>
-                </div>
-                <div className="p-2.5 bg-white rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                  <span className="font-bold text-amber-900 block">Recommended TESDA Program:</span>
-                  <p className="text-slate-700 font-medium">Computer Systems Servicing NC II & Full-Stack Web Development Bootcamp</p>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Target Beneficiaries: MinSU IT Graduates & OSY with digital aptitude.
-                </div>
-              </div>
-
-              {/* Gap 2: Agri & Heavy Machinery */}
-              <div className="p-4 bg-slate-50 hover:bg-white rounded-2xl border border-slate-200 hover:border-amber-400 transition-all space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200">
-                    Deficit: -12 Operators
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-semibold">Priority 1</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Agro-Industrial Machinery & Equipment</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Employer Demand: 18 vacancies vs Local Supply: 6 candidates</p>
-                </div>
-                <div className="p-2.5 bg-white rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                  <span className="font-bold text-amber-900 block">Recommended TESDA Program:</span>
-                  <p className="text-slate-700 font-medium">Heavy Equipment Operation NC II & Agricultural Machinery Operation NC II</p>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Target Beneficiaries: High School / K-12 Vocational Grads & Farm Youth.
-                </div>
-              </div>
-
-              {/* Gap 3: Cold-Chain & Port Logistics */}
-              <div className="p-4 bg-slate-50 hover:bg-white rounded-2xl border border-slate-200 hover:border-amber-400 transition-all space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200">
-                    Deficit: -10 Technicians
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-semibold">Priority 2</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Cold-Chain & Port Terminal Logistics</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Employer Demand: 15 vacancies vs Local Supply: 5 candidates</p>
-                </div>
-                <div className="p-2.5 bg-white rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                  <span className="font-bold text-amber-900 block">Recommended TESDA Program:</span>
-                  <p className="text-slate-700 font-medium">Warehousing & Logistics Operations Services NC II</p>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Target Beneficiaries: Dangay & Roxas Port barangay residents.
-                </div>
-              </div>
-
-              {/* Gap 4: Commercial Food Processing & HACCP */}
-              <div className="p-4 bg-slate-50 hover:bg-white rounded-2xl border border-slate-200 hover:border-amber-400 transition-all space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">
-                    Deficit: -7 Workers
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-semibold">Priority 2</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Food Safety & Value-Added Processing</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Employer Demand: 14 vacancies vs Local Supply: 7 candidates</p>
-                </div>
-                <div className="p-2.5 bg-white rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                  <span className="font-bold text-amber-900 block">Recommended TESDA Program:</span>
-                  <p className="text-slate-700 font-medium">Food Processing NC II & GMP / HACCP Certification Training</p>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Target Beneficiaries: Women's cooperatives & Out-of-School Youth (OSY).
-                </div>
-              </div>
-
-              {/* Gap 5: Bookkeeping & POS Operations */}
-              <div className="p-4 bg-slate-50 hover:bg-white rounded-2xl border border-slate-200 hover:border-amber-400 transition-all space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-200">
-                    Deficit: -4 Clerks
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-semibold">Priority 3</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Commercial Bookkeeping & Digital POS</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Employer Demand: 10 vacancies vs Local Supply: 6 candidates</p>
-                </div>
-                <div className="p-2.5 bg-white rounded-xl border border-slate-200/80 text-[11px] space-y-1">
-                  <span className="font-bold text-amber-900 block">Recommended TESDA Program:</span>
-                  <p className="text-slate-700 font-medium">Bookkeeping NC III & Micro-Business Accounting</p>
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  Target Beneficiaries: High School Business Track graduates.
-                </div>
-              </div>
-
-              {/* Gap 6: Targeted Job Fair Justification */}
-              <div className="p-4 bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">
-                    Municipal Job Fair
-                  </span>
-                  <span className="text-[10px] text-amber-300 font-bold">Upcoming Q4</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">Targeted Municipal Job Fair Justification</h4>
-                  <p className="text-[11px] text-slate-300 mt-0.5">Sourcing visiting employers for Agri-Logistics & Maritime trades.</p>
-                </div>
-                <p className="text-[11px] text-indigo-100 leading-relaxed">
-                  Data justifies hosting a targeted <strong>Maritime & Agro-Industrial Job Fair</strong> at the Roxas Municipal Gymnasium with 14 pre-screened regional employers.
-                </p>
-                <button
-                  onClick={() => onNavigate && onNavigate('admin-lra')}
-                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Open LRA & Job Fair Scheduler</span>
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Formal Resolution View */}
-          <div className="p-6 bg-slate-50 border border-slate-200 rounded-3xl space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <h4 className="text-sm font-black text-slate-900">
-                  Official Endorsement Resolution Excerpt (Resolution No. PESO-ROXAS-2026-TESDA-04)
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Prepared for transmission to: Provincial Director, TESDA Oriental Mindoro & Office of the Municipal Mayor.
-                </p>
-              </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded bg-emerald-100 text-emerald-800">
-                Status: Ready for Transmission
-              </span>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 font-serif text-xs leading-relaxed space-y-3 text-slate-800">
-              <p className="font-bold text-center uppercase tracking-widest text-[11px] text-slate-900">
-                Republic of the Philippines • Province of Oriental Mindoro • Municipality of Roxas<br />
-                PUBLIC EMPLOYMENT SERVICE OFFICE (PESO)
-              </p>
-              <div className="w-24 h-0.5 bg-amber-600 mx-auto" />
-              <p>
-                <strong>WHEREAS</strong>, the Public Employment Service Office of the Municipality of Roxas operates the <em>e-Hanap</em> labor market matchmaking platform to monitor employment patterns, vacancy definitions, and applicant skill profiles in real-time;
-              </p>
-              <p>
-                <strong>WHEREAS</strong>, algorithmic analysis of active job posts from local MSMEs and visiting Local Recruitment Activities (LRAs) reveals acute talent deficits in <strong>Computer Systems & IT Services</strong>, <strong>Heavy Equipment & Agricultural Machinery Operation</strong>, and <strong>Port & Cold-Chain Logistics</strong>;
-              </p>
-              <p>
-                <strong>WHEREAS</strong>, data-driven workforce planning justifies targeted technical-vocational interventions to prevent structural unemployment among Roxas Out-of-School Youth (OSY) and High School graduates;
-              </p>
-              <p>
-                <strong>NOW, THEREFORE</strong>, the Municipal PESO of Roxas formally petitions the Technical Education and Skills Development Authority (TESDA) Oriental Mindoro Provincial Office to sponsor and deploy Community-Based Training Programs (CBTP) and technical bootcamps in the Municipality of Roxas commencing Q4 2026.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Backed by 100% real-time e-Hanap Roxas system data</span>
-              </div>
-              <button
-                onClick={() => {
-                  showToast({
-                    title: 'Resolution Transmitted',
-                    message: 'Official TESDA endorsement sent with real-time labor deficit evidence attachments.',
-                    type: 'match'
-                  });
-                }}
-                className="w-full sm:w-auto px-5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-black text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                <span>Submit Endorsement to TESDA Mindoro</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {activeReportTab === 'employment_summary' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <h2 className="text-lg font-black text-slate-900">Quarterly Employment Summary (Q1-Q3 2026)</h2>
-            <p className="text-xs text-slate-500 mt-1">Aggregated recruitment and placement statistics across the province.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Placement Conversion Rate</p>
-              <p className="text-3xl font-black text-emerald-600">
-                {totalApplications > 0 ? `${((hiredCount / totalApplications) * 100).toFixed(1)}%` : '0.0%'}
-              </p>
-              <p className="text-xs text-slate-600">Percentage of applications resulting in successful hires.</p>
-            </div>
-
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Confirmed Placements</p>
-              <p className="text-3xl font-black text-indigo-600">{hiredCount}</p>
-              <p className="text-xs text-slate-600">Total job seekers placed into verified local jobs.</p>
-            </div>
-
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Interviews Conducted</p>
-              <p className="text-3xl font-black text-amber-600">{interviews.length}</p>
-              <p className="text-xs text-slate-600">Total scheduled and conducted candidate interviews.</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Job Seekers Tab */}
-      {activeReportTab === 'job_seekers' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Registered Job Seekers Directory</h2>
-              <p className="text-xs text-slate-500">Includes verified skills and municipal demographics.</p>
-            </div>
-            <span className="text-xs font-bold bg-indigo-50 text-indigo-800 px-3 py-1 rounded-lg">
-              {jobSeekers.length} Seekers Registered
-            </span>
-          </div>
-
-          <div tabIndex={0} role="region" aria-label="Registered job seekers table" className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
-                  <th className="py-3 px-4">Candidate Name</th>
-                  <th className="py-3 px-4">Municipality</th>
-                  <th className="py-3 px-4">Degree / Specialization</th>
-                  <th className="py-3 px-4">Attainment</th>
-                  <th className="py-3 px-4">Skills Count</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {jobSeekers.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
-                      No job seekers registered yet in the system.
-                    </td>
-                  </tr>
-                ) : (
-                  jobSeekers.map(seeker => (
-                    <tr key={seeker.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{seeker.firstName} {seeker.lastName}</td>
-                      <td className="py-3 px-4">{seeker.municipality}</td>
-                      <td className="py-3 px-4">{seeker.primaryDegree || 'General Professional'}</td>
-                      <td className="py-3 px-4">{seeker.educationalAttainment}</td>
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-emerald-600">
-                          {(seeker.technicalSkills || []).length} Skills Listed
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Employers Tab */}
-      {activeReportTab === 'employers' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Employer Accreditation Registry</h2>
-              <p className="text-xs text-slate-500">Status of business permits and accredited listings.</p>
-            </div>
-            <span className="text-xs font-bold bg-indigo-50 text-indigo-800 px-3 py-1 rounded-lg">
-              {employers.length} Total Registered
-            </span>
-          </div>
-
-          <div tabIndex={0} role="region" aria-label="Employer accreditation registry table" className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
-                  <th className="py-3 px-4">Company Name</th>
-                  <th className="py-3 px-4">Industry</th>
-                  <th className="py-3 px-4">Municipality</th>
-                  <th className="py-3 px-4">Representative</th>
-                  <th className="py-3 px-4">Accreditation Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {employers.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
-                      No employers registered yet in the system.
-                    </td>
-                  </tr>
-                ) : (
-                  employers.map(emp => (
-                    <tr key={emp.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{emp.companyName}</td>
-                      <td className="py-3 px-4">{emp.industry}</td>
-                      <td className="py-3 px-4">{emp.municipality}</td>
-                      <td className="py-3 px-4">{emp.representativeName}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          emp.status === 'verified' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {emp.status.toUpperCase()}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Placements & HOTS Tab */}
-      {activeReportTab === 'placements' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Flame className="w-5 h-5 text-emerald-600" />
-                <h2 className="text-lg font-black text-slate-900">Employment Placements & Hired-on-the-Spot (HOTS)</h2>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Records of candidate hiring outcomes, PESO referral slip confirmations, and LRA mass-recruitment results.
-              </p>
-            </div>
-
+          {(
+            [
+              { id: 'overview', label: 'Overview' },
+              { id: 'skills', label: 'Skills Gap' },
+              { id: 'barangays', label: 'Barangays (20)' },
+              { id: 'registries', label: 'Registries' },
+            ] as const
+          ).map((t) => (
             <button
-              onClick={() => handleExportCSV('Placements_HOTS')}
-              className="px-3.5 py-2 bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2"
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`min-h-[48px] px-4 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
+                activeTab === t.id
+                  ? 'border-[#0B5FFF] text-[#0B5FFF] dark:text-blue-400'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+              }`}
             >
-              <Download className="w-4 h-4 text-emerald-400" />
-              <span>Export Placement CSV</span>
+              {t.label}
             </button>
-          </div>
+          ))}
+        </div>
 
-          {/* Quick Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
-              <span className="text-[10px] font-bold text-emerald-800 uppercase">Hired Candidates</span>
-              <p className="text-2xl font-black text-emerald-900 mt-1">
-                {applications.filter(a => a.currentStatus === 'hired').length + referralSlips.filter(r => r.status === 'hired' || r.status === 'hired_on_the_spot').length}
-              </p>
-              <span className="text-[10px] text-emerald-700 font-semibold">Total Verified Placements</span>
+        {/* Tab Body */}
+        <div className="p-4 sm:p-6">
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              {/* Placement Activity Trend (Recharts AreaChart) */}
+              <div className="space-y-2">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Placement Activity Trend ({periodLabel})
+                </h2>
+                <PlacementTrendChart data={trendData} />
+              </div>
+
+              {/* 2 Compact Side-by-Side Donut Charts */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CompactDonutCard
+                  title="Seeker Channel Mix"
+                  slices={[
+                    { name: 'Online Registered', value: onlineSeekersCount, color: CHART_COLORS.blue },
+                    { name: 'Walk-In Bio-Data', value: walkInSeekersCount, color: CHART_COLORS.slate },
+                  ]}
+                />
+                <CompactDonutCard
+                  title="Education Breakdown"
+                  slices={[
+                    { name: 'College', value: barangayTotals.college, color: CHART_COLORS.navy },
+                    { name: 'HS / SHS & OSY', value: barangayTotals.hsOsy, color: CHART_COLORS.blue },
+                    { name: 'Unspecified', value: barangayTotals.unspecified, color: CHART_COLORS.muted },
+                  ]}
+                />
+              </div>
+
+              {/* Compact Recruitment Funnel */}
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Recruitment Funnel ({periodLabel})
+                </h2>
+                <div className="space-y-2.5">
+                  {[
+                    { label: 'Registered Seekers', count: jobSeekers.length, color: 'bg-[#0B5FFF]' },
+                    { label: 'Applications Submitted', count: applications.length, color: 'bg-blue-500' },
+                    { label: 'Interviews Scheduled', count: interviews.length, color: 'bg-indigo-500' },
+                    { label: 'Referrals Issued', count: referralSlips.length, color: 'bg-sky-600' },
+                    { label: 'Hired / HOTS', count: hiredCount + hotsCount, color: 'bg-[#059669]' },
+                  ].map((stage) => {
+                    const maxFunnel = Math.max(1, jobSeekers.length, applications.length);
+                    const pct = Math.min(100, Math.round((stage.count / maxFunnel) * 100));
+                    return (
+                      <div key={stage.label} className="grid grid-cols-12 items-center gap-3 text-xs">
+                        <span className="col-span-5 sm:col-span-3 font-semibold text-slate-700 dark:text-slate-300">
+                          {stage.label}
+                        </span>
+                        <div className="col-span-5 sm:col-span-7 h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                          <div className={`h-full rounded-full ${stage.color}`} style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="col-span-2 text-right font-bold text-slate-900 dark:text-white tabular-nums">
+                          {stage.count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Referral & Placement Log */}
+              <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Referral & Placement Log
+                </h2>
+                {referralSlips.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-6 text-center bg-slate-50 dark:bg-white/[0.02] rounded-xl border border-slate-200 dark:border-white/10">
+                    No referrals or placements recorded for this period yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10">
+                        <tr>
+                          <th className="py-2.5 px-3">Ref No.</th>
+                          <th className="py-2.5 px-3">Applicant</th>
+                          <th className="py-2.5 px-3">Employer & Position</th>
+                          <th className="py-2.5 px-3">Date Issued</th>
+                          <th className="py-2.5 px-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                        {referralSlips.slice(0, 15).map((r) => (
+                          <tr key={r.id}>
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                              {r.referralNumber}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold uppercase text-slate-800 dark:text-slate-200">
+                              {r.jobSeekerName}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {r.jobTitle} · {r.employerName}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500">{formatSafeDate(r.dateIssued)}</td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-[#1D4ED8] dark:bg-blue-500/15 dark:text-blue-300">
+                                {r.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
+          )}
 
-            <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl">
-              <span className="text-[10px] font-bold text-amber-800 uppercase">HOTS Placements</span>
-              <p className="text-2xl font-black text-amber-900 mt-1">
-                {localRecruitmentActivities.reduce((acc, curr) => acc + (curr.hotsApplicantsCount || 0), 0) + referralSlips.filter(r => r.status === 'hired_on_the_spot').length}
-              </p>
-              <span className="text-[10px] text-amber-700 font-semibold">Direct on-site mass hires</span>
-            </div>
+          {activeTab === 'skills' && (
+            <div className="space-y-5">
+              {/* Top 10 Skills Grouped Horizontal Bar Chart */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/40 dark:bg-white/[0.02] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    Top 10 Skills: Vacancy Demand vs. Seeker Supply
+                  </h2>
+                  <div className="inline-flex bg-slate-100 dark:bg-white/[0.06] p-1 rounded-xl text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSkillChartMode('deficits')}
+                      className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                        skillChartMode === 'deficits'
+                          ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Top Deficits
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSkillChartMode('demand')}
+                      className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                        skillChartMode === 'demand'
+                          ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Most In-Demand
+                    </button>
+                  </div>
+                </div>
+                <TopSkillsBarChart data={top10SkillsChartData} />
+              </div>
 
-            <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-2xl">
-              <span className="text-[10px] font-bold text-purple-800 uppercase">Referral Slips Issued</span>
-              <p className="text-2xl font-black text-purple-900 mt-1">
-                {referralSlips.length}
-              </p>
-              <span className="text-[10px] text-purple-700 font-semibold">Endorsement rate: {Math.round((referralSlips.length / (totalApplications || 1)) * 100)}%</span>
-            </div>
-          </div>
+              {/* Dynamic 1-Line Insight Callout (Strictly Live Data) */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300">
+                {seekersWithNoSkills > 0 && seekersWithNoSkills >= Math.ceil(jobSeekers.length / 2) ? (
+                  <span>
+                    Not enough live seeker skill profiles yet ({seekersWithNoSkills} of {jobSeekers.length} seekers have 0 skills listed).
+                  </span>
+                ) : (
+                  <span>
+                    Live top skill deficits:{' '}
+                    <strong>
+                      {skillRows
+                        .filter((r) => r.gap > 0)
+                        .slice(0, 3)
+                        .map((r) => `${r.skill} (+${r.gap})`)
+                        .join(', ') || 'No active deficits'}
+                    </strong>
+                    .
+                  </span>
+                )}
+              </div>
 
-          {/* Referral Slips & Placements Table */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Official Endorsement & Placement Log</h3>
-            <div tabIndex={0} role="region" aria-label="Official endorsement and placement log table" className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
-                    <th className="py-3 px-4">Slip Number</th>
-                    <th className="py-3 px-4">Job Seeker Name</th>
-                    <th className="py-3 px-4">Target Employer</th>
-                    <th className="py-3 px-4">Position</th>
-                    <th className="py-3 px-4">Date Issued</th>
-                    <th className="py-3 px-4">Result Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {referralSlips.length === 0 ? (
+              {/* Search & Filter Toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={skillSearch}
+                    onChange={(e) => {
+                      setSkillSearch(e.target.value);
+                      setSkillPage(1);
+                    }}
+                    placeholder="Search normalized skill..."
+                    className="w-full min-h-[42px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5FFF]"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'shortage', label: 'Shortage' },
+                      { id: 'balanced', label: 'Balanced' },
+                      { id: 'surplus', label: 'Available' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        setSkillStatusFilter(f.id);
+                        setSkillPage(1);
+                      }}
+                      className={`min-h-[36px] px-3 rounded-full text-xs font-semibold border cursor-pointer ${
+                        skillStatusFilter === f.id
+                          ? 'bg-blue-50 border-[#0B5FFF] text-[#0B5FFF] dark:bg-blue-500/15 dark:text-blue-300'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Normalized Skills Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10">
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-400">
-                        No referral slips or direct placements recorded yet.
-                      </td>
+                      <th className="py-2.5 px-3">Skill / Competency</th>
+                      <th className="py-2.5 px-3">Demand</th>
+                      <th className="py-2.5 px-3">Supply</th>
+                      <th className="py-2.5 px-3">Gap</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Action</th>
                     </tr>
-                  ) : (
-                    referralSlips.map(slip => (
-                      <tr key={slip.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-900">{slip.referralNumber || slip.slipNumber || 'REF-ROXAS'}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{slip.jobSeekerName}</td>
-                        <td className="py-3 px-4 text-slate-700">{slip.employerName}</td>
-                        <td className="py-3 px-4 font-medium text-slate-800">{slip.jobTitle}</td>
-                        <td className="py-3 px-4 text-slate-500">{new Date(slip.dateIssued).toLocaleDateString()}</td>
-                        <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                            slip.status === 'hired' || slip.status === 'hired_on_the_spot'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                              : slip.status === 'under_review' || slip.status === 'issued'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}>
-                            {slip.status.replace(/_/g, ' ')}
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                    {paginatedSkills.map((row) => (
+                      <tr key={row.skill}>
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white">{row.skill}</td>
+                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                          {pluralize(row.demand, 'vacancy', 'vacancies')}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                          {pluralize(row.supply, 'seeker', 'seekers')}
+                        </td>
+                        <td className="py-2.5 px-3 font-bold tabular-nums text-slate-900 dark:text-white">
+                          {row.gap > 0 ? `+${row.gap}` : row.gap}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              row.statusKey === 'shortage'
+                                ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200'
+                                : row.statusKey === 'balanced'
+                                  ? 'bg-emerald-50 text-[#059669] border border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                            }`}
+                          >
+                            {row.statusLabel}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => {
-                              setSelectedSlipForModal(slip);
-                              setIsReferralModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
-                          >
-                            Print Slip
-                          </button>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">
+                            {row.actionPill}
+                          </span>
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Barangay Labor & Employment Distribution Tab */}
-      {activeReportTab === 'municipality' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-emerald-600" />
-                <h2 className="text-lg font-black text-slate-900">Roxas Barangay Labor & Employment Distribution</h2>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Geospatial breakdown of workforce registration, educational attainment, and placement outcomes across all 20 Roxas barangays.
-              </p>
+
+              {totalSkillPages > 1 && (
+                <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
+                  <span>
+                    Page {skillPage} of {totalSkillPages} ({filteredSkills.length} normalized skills)
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={skillPage <= 1}
+                      onClick={() => setSkillPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      disabled={skillPage >= totalSkillPages}
+                      onClick={() => setSkillPage((p) => Math.min(totalSkillPages, p + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+          )}
 
-            <button
-              onClick={() => handleExportCSV('Barangay_Labor_Distribution')}
-              className="px-3.5 py-2 bg-gradient-to-br from-[#0B5FFF] via-[#0066FF] to-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center gap-2 cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-emerald-400" />
-              <span>Export Barangay CSV</span>
-            </button>
-          </div>
+          {activeTab === 'barangays' && (
+            <div className="space-y-6">
+              {/* Horizontal Bar Chart (Electric Blue + Emerald, Zero Orange) */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 text-xs">
+                    <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <BarChart3 className="w-4 h-4 text-[#0B5FFF]" />
+                      Barangay Distribution
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-slate-500">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#0B5FFF]" /> Registered Seekers
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-slate-500">
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#059669]" /> Placed Workers
+                    </span>
+                  </div>
+                  <div className="inline-flex bg-slate-100 dark:bg-white/[0.06] p-1 rounded-xl text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setBarangayChartMode('active')}
+                      className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                        barangayChartMode === 'active'
+                          ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Active Barangays
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBarangayChartMode('all')}
+                      className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
+                        barangayChartMode === 'all'
+                          ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      All 20 Barangays
+                    </button>
+                  </div>
+                </div>
 
-          {/* Barangay Chart */}
-          <div className="h-72 w-full pt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={barangayData.slice(0, 10)}
-                margin={{ top: 10, right: 20, left: -10, bottom: 25 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis 
-                  dataKey="barangay" 
-                  angle={-25} 
-                  textAnchor="end" 
-                  interval={0} 
-                  tick={{ fontSize: 10, fill: '#64748b', fontWeight: 600 }}
-                  height={40}
-                />
-                <YAxis 
-                  tick={{ fontSize: 10, fill: '#64748b' }} 
-                  allowDecimals={false}
-                />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: '#0f172a', 
-                    borderRadius: '12px', 
-                    border: 'none', 
-                    color: '#fff', 
-                    fontSize: '11px' 
-                  }} 
-                />
-                <Legend 
-                  verticalAlign="top" 
-                  align="right" 
-                  wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} 
-                />
-                <Bar 
-                  dataKey="Registered Seekers" 
-                  fill="#f59e0b" 
-                  radius={[6, 6, 0, 0]} 
-                  barSize={20}
-                />
-                <Bar 
-                  dataKey="Placed Workers" 
-                  fill="#10b981" 
-                  radius={[6, 6, 0, 0]} 
-                  barSize={20}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Comprehensive 20 Barangays Table */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Full 20-Barangay Labor Ledger (Municipality of Roxas)
-              </h3>
-              <span className="text-xs text-slate-500 font-semibold">
-                Total Registered: {jobSeekers.length} Seekers • Placed: {hiredCount}
-              </span>
-            </div>
-
-            <div tabIndex={0} role="region" aria-label="20-Barangay labor ledger table" className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
-                    <th className="py-3 px-4">Barangay</th>
-                    <th className="py-3 px-4">Municipality</th>
-                    <th className="py-3 px-4 text-center">College Grads</th>
-                    <th className="py-3 px-4 text-center">HS / OSY</th>
-                    <th className="py-3 px-4 text-center">Registered Pool</th>
-                    <th className="py-3 px-4 text-center">Placed Workers</th>
-                    <th className="py-3 px-4 text-right">Placement Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {barangayData.map(row => (
-                    <tr key={row.barangay} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{row.barangay}</td>
-                      <td className="py-3 px-4 text-slate-600">Roxas, Oriental Mindoro</td>
-                      <td className="py-3 px-4 text-center font-medium text-slate-700">{row.collegeCount}</td>
-                      <td className="py-3 px-4 text-center font-medium text-slate-700">{row.hsOsyCount}</td>
-                      <td className="py-3 px-4 text-center font-bold text-amber-900 bg-amber-50/50">{row.registered}</td>
-                      <td className="py-3 px-4 text-center font-bold text-emerald-800 bg-emerald-50/50">{row.placed}</td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-slate-800">
-                        <span className={`px-2 py-0.5 rounded text-[10px] ${
-                          row.rate >= 50 ? 'bg-emerald-100 text-emerald-800' : row.rate > 0 ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {row.rate}%
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-      {activeReportTab === 'vacancies' && (
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Job Vacancy Database</h2>
-              <p className="text-xs text-slate-500">Live active listings across Oriental Mindoro.</p>
-            </div>
-            <span className="text-xs font-bold bg-indigo-50 text-indigo-800 px-3 py-1 rounded-lg">
-              {jobPosts.length} Total Postings
-            </span>
-          </div>
-
-          <div tabIndex={0} role="region" aria-label="Job vacancy database table" className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase text-[10px]">
-                  <th className="py-3 px-4">Job Title</th>
-                  <th className="py-3 px-4">Employer</th>
-                  <th className="py-3 px-4">Municipality</th>
-                  <th className="py-3 px-4">Slots</th>
-                  <th className="py-3 px-4">Deadline</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {jobPosts.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
-                      No job vacancies posted yet in the system.
-                    </td>
-                  </tr>
+                {chartBarangays.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">
+                    No barangay seeker records yet.
+                  </p>
                 ) : (
-                  jobPosts.map(job => (
-                    <tr key={job.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{job.title}</td>
-                      <td className="py-3 px-4">{job.companyName}</td>
-                      <td className="py-3 px-4">{job.municipality}</td>
-                      <td className="py-3 px-4 font-bold">{job.vacanciesCount}</td>
-                      <td className="py-3 px-4">{new Date(job.applicationDeadline).toLocaleDateString()}</td>
-                    </tr>
-                  ))
+                  <div className="space-y-2">
+                    {chartBarangays.map((r) => (
+                      <div key={r.barangay} className="grid grid-cols-12 items-center gap-2 text-xs">
+                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-700 dark:text-slate-300 truncate">
+                          {r.barangay}
+                        </span>
+                        <div className="col-span-6 sm:col-span-7 space-y-1">
+                          <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#0B5FFF]"
+                              style={{ width: `${Math.round((r.registered / maxChartVal) * 100)}%` }}
+                            />
+                          </div>
+                          {r.placed > 0 && (
+                            <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#059669]"
+                                style={{ width: `${Math.round((r.placed / maxChartVal) * 100)}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <span className="col-span-2 text-right font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                          {r.registered} / {r.placed}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Printable PDF Preview Modal */}
-      {isPrintModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90dvh]">
-            
-            {/* Modal Header */}
-            <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={ehanapIcon}
-                  alt="eHANAP Logo"
-                  className="w-6 h-6 rounded-md object-contain shrink-0"
-                />
-                <h2 className="text-sm font-bold uppercase tracking-wider">
-                  Official PESO Report Preview
-                </h2>
               </div>
-              <button onClick={() => setIsPrintModalOpen(false)} className="p-1 rounded-lg text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
+
+              {/* All 20 Official Roxas Barangays Table with Totals Footer */}
+              <div className="overflow-x-auto border border-slate-200 dark:border-white/10 rounded-xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10 sticky top-0">
+                    <tr>
+                      <th className="py-2.5 px-3">Barangay</th>
+                      <th className="py-2.5 px-3 text-center">Registered Pool</th>
+                      <th className="py-2.5 px-3 text-center">College</th>
+                      <th className="py-2.5 px-3 text-center">HS / SHS & OSY</th>
+                      <th className="py-2.5 px-3 text-center">Unspecified</th>
+                      <th className="py-2.5 px-3 text-center">Active Vacancies</th>
+                      <th className="py-2.5 px-3 text-center">Placed</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                    {barangayRows.map((r) => (
+                      <tr key={r.barangay} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">{r.barangay}</td>
+                        <td className="py-2.5 px-3 text-center font-bold text-[#0B5FFF] dark:text-blue-400 tabular-nums">
+                          {r.registered}
+                        </td>
+                        <td className="py-2.5 px-3 text-center tabular-nums text-slate-600 dark:text-slate-300">{r.college}</td>
+                        <td className="py-2.5 px-3 text-center tabular-nums text-slate-600 dark:text-slate-300">{r.hsOsy}</td>
+                        <td className="py-2.5 px-3 text-center tabular-nums text-slate-500">{r.unspecified}</td>
+                        <td className="py-2.5 px-3 text-center tabular-nums text-slate-700 dark:text-slate-200">{r.vacancies}</td>
+                        <td className="py-2.5 px-3 text-center font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
+                          {r.placed}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-100/80 dark:bg-white/[0.05] font-bold text-slate-900 dark:text-white border-t border-slate-200 dark:border-white/10">
+                    <tr>
+                      <td className="py-2.5 px-3">Total (20 Barangays)</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.registered}</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.college}</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.hsOsy}</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.unspecified}</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.vacancies}</td>
+                      <td className="py-2.5 px-3 text-center tabular-nums">{barangayTotals.placed}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </div>
+          )}
 
-            {/* Printable Report Document Body */}
-            <div className="p-8 overflow-y-auto space-y-6 bg-white text-slate-900 font-serif">
-              
-              {/* Header Letterhead */}
-              <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
-                <img
-                  src={ehanapLogo}
-                  alt="eHANAP Logo"
-                  className="w-11 h-11 object-contain mx-auto mb-1.5"
-                />
-                <p className="text-xs uppercase font-sans font-bold tracking-widest text-slate-500">Republic of the Philippines</p>
-                <p className="text-sm font-bold uppercase font-sans">Provincial Government of Oriental Mindoro</p>
-                <p className="text-base font-black font-sans text-indigo-950">PROVINCIAL PUBLIC EMPLOYMENT SERVICE OFFICE (PESO)</p>
-                <p className="text-xs italic text-slate-500 font-sans">Provincial Capitol Complex, Calapan City, Oriental Mindoro</p>
+          {activeTab === 'registries' && (
+            <div className="space-y-4">
+              {/* 3-Option Segmented Switcher + Search */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="inline-flex bg-slate-100 dark:bg-white/[0.06] p-1 rounded-xl text-xs">
+                  {(
+                    [
+                      { id: 'seekers', label: `Seekers (${jobSeekers.length})` },
+                      { id: 'employers', label: `Employers (${employers.length})` },
+                      { id: 'vacancies', label: `Vacancies (${jobPosts.length})` },
+                    ] as const
+                  ).map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => {
+                        setRegistryTab(sub.id);
+                        setRegPage(1);
+                      }}
+                      className={`min-h-[36px] px-3.5 rounded-lg font-bold cursor-pointer ${
+                        registryTab === sub.id
+                          ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative flex-1 max-w-xs">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={regSearch}
+                    onChange={(e) => {
+                      setRegSearch(e.target.value);
+                      setRegPage(1);
+                    }}
+                    placeholder={`Search ${registryTab}...`}
+                    className="w-full min-h-[40px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5FFF]"
+                  />
+                </div>
               </div>
 
-              {/* Title & Metadata */}
-              <div className="flex items-center justify-between text-xs font-sans">
-                <div>
-                  <p className="font-bold text-sm text-slate-900">LABOR MARKET & SKILLS DEMAND MONITORING REPORT</p>
-                  <p className="text-slate-500">Reference: PESO-ORMIN-2026-Q3-0091</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold">Date Generated: {new Date().toLocaleDateString()}</p>
-                  <p className="text-slate-500">System: eHANAP AI Decision Tree</p>
-                </div>
-              </div>
-
-              {/* Summary Stats Table */}
-              <div className="grid grid-cols-4 gap-3 font-sans text-xs text-center">
-                <div className="p-3 bg-slate-100 rounded-lg">
-                  <p className="font-bold text-slate-500 text-[10px] uppercase">Active Vacancies</p>
-                  <p className="text-lg font-black text-slate-900">{activeJobs.length}</p>
-                </div>
-                <div className="p-3 bg-slate-100 rounded-lg">
-                  <p className="font-bold text-slate-500 text-[10px] uppercase">Registered Seekers</p>
-                  <p className="text-lg font-black text-slate-900">{jobSeekers.length}</p>
-                </div>
-                <div className="p-3 bg-slate-100 rounded-lg">
-                  <p className="font-bold text-slate-500 text-[10px] uppercase">Accredited Employers</p>
-                  <p className="text-lg font-black text-slate-900">{verifiedEmployers.length}</p>
-                </div>
-                <div className="p-3 bg-slate-100 rounded-lg">
-                  <p className="font-bold text-slate-500 text-[10px] uppercase">Confirmed Hired</p>
-                  <p className="text-lg font-black text-emerald-700">{hiredCount}</p>
-                </div>
-              </div>
-
-              {/* Skills Analysis Excerpt */}
-              <div className="space-y-2 font-sans text-xs">
-                <h3 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-                  1. Priority Skills Demand Summary
-                </h3>
-                <div tabIndex={0} role="region" aria-label="Priority skills demand summary table" className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border border-slate-200">
-                    <thead className="bg-slate-100 font-bold">
+              {/* Seekers Registry */}
+              {registryTab === 'seekers' && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10">
                       <tr>
-                        <th className="p-2 border">Competency</th>
-                        <th className="p-2 border text-center">Demand</th>
-                        <th className="p-2 border text-center">Supply</th>
-                        <th className="p-2 border">Assessment</th>
+                        <th className="py-2.5 px-3">Name</th>
+                        <th className="py-2.5 px-3">Source</th>
+                        <th className="py-2.5 px-3">Barangay</th>
+                        <th className="py-2.5 px-3">Education</th>
+                        <th className="py-2.5 px-3">Skills</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {skillsAnalysis.slice(0, 5).map(s => (
-                        <tr key={s.skill}>
-                          <td className="p-2 border font-medium">{s.skill}</td>
-                          <td className="p-2 border text-center">{s.demanded}</td>
-                          <td className="p-2 border text-center">{s.supplied}</td>
-                          <td className="p-2 border">{s.status}</td>
+                    <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                      {filteredRegSeekers.slice((regPage - 1) * PAGE_SIZE, regPage * PAGE_SIZE).map((s) => {
+                        const skillCount = (s.practicalSkills?.length || 0) + (s.technicalSkills?.length || 0);
+                        return (
+                          <tr key={s.id}>
+                            <td className="py-2.5 px-3 font-bold uppercase text-slate-900 dark:text-white">
+                              {s.firstName} {s.lastName}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-bold">
+                                {s.isWalkIn ? 'WALK-IN' : 'ONLINE'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {normalizeRoxasBarangay(s.barangay, s.address) || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {s.educationCategory || s.educationalAttainment || '—'}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {skillCount === 0 ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">
+                                  0 Skills Listed
+                                </span>
+                              ) : (
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">{skillCount}</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Employers Registry */}
+              {registryTab === 'employers' && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10">
+                      <tr>
+                        <th className="py-2.5 px-3">Company</th>
+                        <th className="py-2.5 px-3">Industry</th>
+                        <th className="py-2.5 px-3">Representative</th>
+                        <th className="py-2.5 px-3 text-center">Active Vacancies</th>
+                        <th className="py-2.5 px-3">Permit Valid Until</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                      {filteredRegEmployers.slice((regPage - 1) * PAGE_SIZE, regPage * PAGE_SIZE).map((emp) => (
+                        <tr key={emp.id}>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-2">
+                              <EmployerLogoFrame logoUrl={emp.logoUrl} companyName={emp.companyName} size="sm" />
+                              <span className="font-bold text-slate-900 dark:text-white uppercase">
+                                {emp.companyName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{emp.industry || '—'}</td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                            {emp.representativeName || emp.authorizedBranchManager || '—'}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                            {jobPosts.filter((j) => j.employerId === emp.id && j.status === 'active').length}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500">
+                            {formatSafeDate(emp.verificationExpiresAt)}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                emp.status === 'verified'
+                                  ? 'bg-emerald-50 text-[#059669]'
+                                  : 'bg-blue-50 text-[#1D4ED8]'
+                              }`}
+                            >
+                              {emp.status}
+                            </span>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+              )}
+
+              {/* Vacancies Registry (Zero 1/1/1970 Dates) */}
+              {registryTab === 'vacancies' && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/[0.03] text-[11px] uppercase text-slate-500 border-b border-slate-200 dark:border-white/10">
+                      <tr>
+                        <th className="py-2.5 px-3">Position Title</th>
+                        <th className="py-2.5 px-3">Employer</th>
+                        <th className="py-2.5 px-3">Barangay</th>
+                        <th className="py-2.5 px-3 text-center">Slots</th>
+                        <th className="py-2.5 px-3">Posted Date</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                      {filteredRegVacancies.slice((regPage - 1) * PAGE_SIZE, regPage * PAGE_SIZE).map((job) => {
+                        const emp = employers.find((e) => e.id === job.employerId);
+                        return (
+                          <tr key={job.id}>
+                            <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white uppercase">
+                              {job.title}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-2">
+                                <EmployerLogoFrame
+                                  logoUrl={emp?.logoUrl}
+                                  companyName={job.companyName}
+                                  size="sm"
+                                />
+                                <span className="font-semibold text-slate-700 dark:text-slate-200 uppercase">
+                                  {job.companyName}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {normalizeRoxasBarangay((job as any).barangay, job.location) || 'Roxas'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center font-bold tabular-nums">
+                              {job.vacanciesCount || 1}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500">
+                              {formatSafeDate((job as any).postedAt || (job as any).createdAt)}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 text-[#059669]">
+                                {job.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Official PDF / Draft TESDA Brief Preview Modal (Municipality of Roxas Letterhead) */}
+      {pdfPreviewMode && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0"
+          onClick={() => setPdfPreviewMode(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-slate-900 w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto print:shadow-none print:border-none"
+          >
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between print:hidden">
+              <span className="text-sm font-bold text-slate-900">
+                {pdfPreviewMode === 'tesda'
+                  ? 'Draft TESDA Skills Deficit Brief (Live Data)'
+                  : 'Official Municipal PESO Report Preview'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl bg-[#0B5FFF] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" /> Print / Save PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfPreviewMode(null)}
+                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-8 space-y-6 text-xs">
+              <div className="text-center border-b border-slate-400 pb-4 space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+                  Republic of the Philippines • Province of Oriental Mindoro
+                </p>
+                <h2 className="text-base font-bold uppercase text-slate-900">
+                  Municipality of Roxas, Oriental Mindoro
+                </h2>
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-800">
+                  Municipal Public Employment Service Office (PESO)
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  2nd Floor, Roxas Municipal Hall, National Highway, Roxas, Oriental Mindoro
+                </p>
               </div>
 
-              {/* Signatures */}
-              <div className="pt-8 grid grid-cols-2 gap-8 font-sans text-xs">
+              <div className="flex justify-between text-[11px]">
                 <div>
-                  <p className="text-slate-500">Prepared by:</p>
-                  <div className="mt-8 border-b border-slate-900 w-48"></div>
-                  <p className="font-bold mt-1">Labor Market Analyst</p>
-                  <p className="text-[10px] text-slate-500">Municipal PESO of Roxas</p>
+                  <p className="font-bold uppercase text-slate-900">
+                    {pdfPreviewMode === 'tesda'
+                      ? 'DRAFT FOR PESO REVIEW — Live Skills Deficit Brief'
+                      : `Municipal Labor Market Report (${periodLabel})`}
+                  </p>
+                  <p className="text-slate-500">
+                    Reference: PESO-RXS-{currentYear}-Q{currentQuarter}-001
+                  </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-slate-500">Approved by:</p>
-                  <div className="mt-8 border-b border-slate-900 w-48 ml-auto"></div>
-                  <p className="font-bold mt-1">Provincial PESO Manager</p>
-                  <p className="text-[10px] text-slate-500">Province of Oriental Mindoro</p>
+                  <p>
+                    <strong>Date Generated:</strong> {formatReadableDate(now)}
+                  </p>
+                  <p>
+                    <strong>Barangay Coverage:</strong> {coveredBarangaysCount} / 20 Barangays
+                  </p>
                 </div>
               </div>
 
-            </div>
+              <div className="space-y-2">
+                <p className="font-bold uppercase text-slate-800">
+                  Top 5 of {skillRows.filter((r) => r.gap > 0).length} Skills with Deficit
+                </p>
+                <table className="w-full text-left border border-slate-200">
+                  <thead className="bg-slate-50 border-b border-slate-200">
+                    <tr>
+                      <th className="py-2 px-3">Skill</th>
+                      <th className="py-2 px-3">Demand</th>
+                      <th className="py-2 px-3">Supply</th>
+                      <th className="py-2 px-3">Deficit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {skillRows
+                      .filter((r) => r.gap > 0)
+                      .slice(0, 5)
+                      .map((r) => (
+                        <tr key={r.skill}>
+                          <td className="py-2 px-3 font-semibold">{r.skill}</td>
+                          <td className="py-2 px-3">{r.demand}</td>
+                          <td className="py-2 px-3">{r.supply}</td>
+                          <td className="py-2 px-3 font-bold">+{r.gap}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
 
-            {/* Modal Footer */}
-            <div className="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-between items-center">
-              <span className="text-xs text-slate-500">Ready for browser print or PDF saving.</span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setIsPrintModalOpen(false)}
-                  className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl"
-                >
-                  Close
-                </button>
-                <button
-                  onClick={() => window.print()}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Print Document</span>
-                </button>
+              <div className="grid grid-cols-2 gap-8 pt-8">
+                <div>
+                  <p className="text-[10px] uppercase text-slate-500 mb-6">Prepared by:</p>
+                  <div className="border-t border-slate-400 pt-1">
+                    <p className="font-bold text-slate-900">{officerName}</p>
+                    <p className="text-[11px] text-slate-600">{officerRoleTitle}</p>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase text-slate-500 mb-6">Approved by:</p>
+                  <div className="border-t border-slate-400 pt-1">
+                    <p className="font-bold text-slate-900">Municipal PESO Manager / Head</p>
+                    <p className="text-[11px] text-slate-600">Municipality of Roxas, Oriental Mindoro</p>
+                  </div>
+                </div>
               </div>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* Official PESO Referral Slip Modal */}
-      <PesoReferralSlipModal
-        isOpen={isReferralModalOpen}
-        onClose={() => {
-          setIsReferralModalOpen(false);
-          setSelectedSlipForModal(null);
-        }}
-        existingSlip={selectedSlipForModal}
-      />
-
+      {/* PII Export Purpose Modal (RA 10173 Audit Guardrail) */}
+      {piiPurposeModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          onClick={() => setPiiPurposeModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 p-5 max-w-md w-full space-y-4 shadow-2xl"
+          >
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Log Purpose for PII Export (RA 10173)
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Exporting individual job seeker records requires a short official purpose note logged to PESO audit records.
+            </p>
+            <input
+              type="text"
+              value={piiPurposeNote}
+              onChange={(e) => setPiiPurposeNote(e.target.value)}
+              placeholder="e.g. Q4 Municipal PESO quarterly accomplishment report"
+              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5FFF]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPiiPurposeModal(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={piiPurposeNote.trim().length < 5}
+                onClick={handleConfirmPiiExport}
+                className="min-h-[40px] px-4 rounded-xl bg-[#0B5FFF] disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+              >
+                Log & Download CSV
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

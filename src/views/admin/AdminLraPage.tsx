@@ -1,19 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { LocalRecruitmentActivity, JobSeekerProfile, JobPost } from '../../types';
-import { 
-  Calendar, 
-  MapPin, 
-  Building2, 
-  Award, 
-  Users, 
-  Plus, 
-  CheckCircle2, 
-  Clock, 
-  FileText, 
-  ShieldCheck, 
-  Flame, 
-  Search, 
+import {
+  Calendar,
+  MapPin,
+  Building2,
+  Award,
+  Users,
+  Plus,
+  CheckCircle2,
+  Clock,
+  FileText,
+  ShieldCheck,
+  Flame,
+  Search,
   X,
   Share2,
   Printer,
@@ -24,25 +24,28 @@ import {
   Check
 } from 'lucide-react';
 import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
+import { LraWizardModal } from '../../components/admin/LraWizardModal';
+import { useAuth } from '../../context/AuthContext';
 
 interface AdminLraPageProps {
   onNavigate: (view: string, params?: any) => void;
 }
 
 export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
-  const { 
-    localRecruitmentActivities, 
-    createLraEvent, 
-    updateLraEvent, 
-    logHotsApplicant, 
+  const {
+    localRecruitmentActivities,
+    createLraEvent,
+    updateLraEvent,
+    logHotsApplicant,
     nominateCandidateToLra,
     removeCandidateFromLra,
     updateLraCandidateStatus,
     jobSeekers,
     jobPosts,
-    showToast 
+    showToast
   } = useApp();
 
+  const { isHeadAdmin } = useAuth();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<LocalRecruitmentActivity | null>(null);
   const [isHotsModalOpen, setIsHotsModalOpen] = useState(false);
@@ -88,7 +91,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
 
   // Demographic toggle helper
   const toggleDemographic = (val: 'College Graduate' | 'High School Graduate' | 'Out-of-School Youth') => {
-    setTargetDemographics(prev => 
+    setTargetDemographics(prev =>
       prev.includes(val) ? prev.filter(d => d !== val) : [...prev, val]
     );
   };
@@ -183,7 +186,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
     const seeker = jobSeekers.find(s => s.id === candidate.seekerId) || null;
     setReferralInitialSeeker(seeker);
 
-    const matchedJob = jobPosts.find(j => 
+    const matchedJob = jobPosts.find(j =>
       j.companyName.toLowerCase().includes(event.companyName.toLowerCase()) ||
       event.companyName.toLowerCase().includes(j.companyName.toLowerCase())
     ) || jobPosts[0] || null;
@@ -213,7 +216,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
-      
+
       {/* Header Bar */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -233,9 +236,9 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
 
         <button
           onClick={() => setIsCreateModalOpen(true)}
-          className="px-4 py-2.5 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="px-4 py-2.5 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF]"
         >
-          <Plus className="w-4 h-4 text-slate-950" />
+          <Plus className="w-4 h-4 text-white" />
           <span>Schedule New LRA Event</span>
         </button>
       </div>
@@ -254,12 +257,12 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-xl bg-blue-50 text-[#0B5FFF] flex items-center justify-center font-bold">
             <Building2 className="w-6 h-6" />
           </div>
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Vacancies</span>
-            <p className="text-2xl font-black text-amber-950 tabular-nums">{totalSlots}</p>
+            <p className="text-2xl font-black text-slate-900 tabular-nums">{totalSlots}</p>
             <span className="text-[11px] text-slate-500">Slots opened for Roxas labor pool</span>
           </div>
         </div>
@@ -285,7 +288,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
             placeholder="Search visiting company, LRA event title, or origin..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white text-slate-900 font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+            className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white text-slate-900 font-medium focus:ring-2 focus:ring-[#0B5FFF]/25 focus:border-[#0B5FFF] focus:outline-none"
           />
         </div>
 
@@ -295,11 +298,10 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
             <button
               key={tab}
               onClick={() => setStatusFilter(tab)}
-              className={`px-3 py-1.5 rounded-xl font-bold uppercase text-[10px] transition-colors cursor-pointer ${
-                statusFilter === tab
-                  ? 'bg-[#0B5FFF] text-[#FFFFFF] shadow-xs font-black'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold uppercase text-[10px] transition-colors cursor-pointer ${statusFilter === tab
+                ? 'bg-[#0B5FFF] text-[#FFFFFF] shadow-xs font-black'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
             >
               {tab}
             </button>
@@ -322,19 +324,18 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
           {filteredActivities.map(event => (
             <div
               key={event.id}
-              className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4 hover:border-amber-400 transition-all"
+              className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4 hover:border-[#0B5FFF]/40 transition-all"
             >
               {/* Event Header */}
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                      event.status === 'ongoing'
-                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 animate-pulse'
-                        : event.status === 'scheduled' || event.status === 'approved'
+                    <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${event.status === 'ongoing'
+                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 animate-pulse'
+                      : event.status === 'scheduled' || event.status === 'approved'
                         ? 'bg-blue-100 text-blue-900 border border-blue-300'
                         : 'bg-slate-100 text-slate-700'
-                    }`}>
+                      }`}>
                       {event.status}
                     </span>
                     <span className="text-xs text-slate-400 font-medium">
@@ -394,9 +395,9 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                 <div className="space-y-1">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Schedule</span>
                   <p className="font-bold text-slate-900 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-amber-600" />
-                    {(event as any).startDate 
-                      ? `${new Date((event as any).startDate).toLocaleDateString()} - ${new Date((event as any).endDate || (event as any).startDate).toLocaleDateString()}` 
+                    <Calendar className="w-3.5 h-3.5 text-[#0B5FFF]" />
+                    {(event as any).startDate
+                      ? `${new Date((event as any).startDate).toLocaleDateString()} - ${new Date((event as any).endDate || (event as any).startDate).toLocaleDateString()}`
                       : (event.eventDate ? new Date(event.eventDate).toLocaleDateString() : 'Date TBA')}
                   </p>
                   <p className="text-[11px] text-slate-500">8:00 AM - 5:00 PM</p>
@@ -405,7 +406,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                 <div className="space-y-1">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Venue</span>
                   <p className="font-bold text-slate-900 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-amber-600" />
+                    <MapPin className="w-3.5 h-3.5 text-[#0B5FFF]" />
                     {(event as any).venue || event.eventVenue || 'Roxas Municipal Gymnasium'}
                   </p>
                 </div>
@@ -414,7 +415,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Target Demographics</span>
                   <div className="flex flex-wrap gap-1">
                     {((event as any).targetApplicantType || event.targetApplicantTypes || []).map((type: string) => (
-                      <span key={type} className="px-1.5 py-0.5 bg-amber-50 text-amber-900 rounded text-[10px] font-bold">
+                      <span key={type} className="px-1.5 py-0.5 bg-blue-50 text-[#1D4ED8] rounded text-[10px] font-bold">
                         {type}
                       </span>
                     ))}
@@ -434,19 +435,16 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">PESO Compliance:</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
-                    (event as any).hasLetterOfIntent || event.letterOfIntentStatus === 'approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${(event as any).hasLetterOfIntent || event.letterOfIntentStatus === 'approved' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+                    }`}>
                     <ShieldCheck className="w-3 h-3 text-emerald-600" /> Letter of Intent
                   </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
-                    (event as any).hasMayorsPermit || event.mayorsApprovalVerified ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${(event as any).hasMayorsPermit || event.mayorsApprovalVerified ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+                    }`}>
                     <ShieldCheck className="w-3 h-3 text-emerald-600" /> Mayor's Special Permit
                   </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
-                    (event as any).hasDoleRegistration ? 'bg-emerald-50 text-emerald-800' : 'bg-emerald-50 text-emerald-800'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${(event as any).hasDoleRegistration ? 'bg-emerald-50 text-emerald-800' : 'bg-emerald-50 text-emerald-800'
+                    }`}>
                     <ShieldCheck className="w-3 h-3 text-emerald-600" /> DOLE / DMW Verified
                   </span>
                 </div>
@@ -545,15 +543,14 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                               {candidate.targetPosition || 'General Vacancy'}
                             </td>
                             <td className="py-2.5 px-3">
-                              <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
-                                candidate.status === 'hired_on_the_spot'
-                                  ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                                  : candidate.status === 'for_interview'
+                              <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${candidate.status === 'hired_on_the_spot'
+                                ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                : candidate.status === 'for_interview'
                                   ? 'bg-blue-100 text-blue-900 border border-blue-300'
                                   : candidate.status === 'screened'
-                                  ? 'bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}>
+                                    ? 'bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}>
                                 {candidate.status.replace(/_/g, ' ')}
                               </span>
                             </td>
@@ -579,7 +576,7 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
                               <button
                                 onClick={() => handleOpenReferralSlipForCandidate(candidate, event)}
                                 title="Issue PESO Referral Slip"
-                                className="px-2 py-1 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded text-[10px] font-bold cursor-pointer"
+                                className="px-2 py-1 bg-blue-50 text-[#1D4ED8] hover:bg-blue-100 border border-blue-200 rounded text-[10px] font-bold cursor-pointer"
                               >
                                 Referral Slip
                               </button>
@@ -609,196 +606,42 @@ export const AdminLraPage: React.FC<AdminLraPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* Schedule LRA Modal */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in duration-200">
-            <div className="bg-slate-900 text-white p-6 flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-black text-white">Schedule Local Recruitment Activity (LRA)</h2>
-                  <p className="text-xs text-slate-400">External Visiting Employer Drive Coordination</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateEvent} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs text-slate-700">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">Event Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Batangas Industrial & Logistics Hiring Drive"
-                    value={eventName}
-                    onChange={e => setEventName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-slate-900 font-medium"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">Visiting Company Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Batangas Port Logistics Corp."
-                    value={companyName}
-                    onChange={e => setCompanyName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-slate-900 font-medium"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">Company Origin / Home Office</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Batangas City / Manila"
-                    value={companyOrigin}
-                    onChange={e => setCompanyOrigin(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">Target Total Slots Available</label>
-                  <input
-                    type="number"
-                    value={vacanciesCount}
-                    onChange={e => setVacanciesCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-900 mb-1">Event Venue in Roxas *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Roxas Municipal Gymnasium or PESO Training Center"
-                  value={venue}
-                  onChange={e => setVenue(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">Start Date</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-900 mb-1">End Date</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={e => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-900 mb-1">Open Positions (Comma-separated)</label>
-                <input
-                  type="text"
-                  value={vacanciesText}
-                  onChange={e => setVacanciesText(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-medium text-slate-900"
-                  placeholder="e.g. Warehouse Packer (30), Forklift Driver (10)"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-900 mb-1">Target Applicant Demographics</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['College Graduate', 'High School Graduate', 'Out-of-School Youth'] as const).map(demo => (
-                    <button
-                      type="button"
-                      key={demo}
-                      onClick={() => toggleDemographic(demo)}
-                      className={`p-2 rounded-xl text-left font-bold text-xs border transition-colors ${
-                        targetDemographics.includes(demo)
-                          ? 'bg-amber-100 border-amber-400 text-amber-950'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {demo}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Compliance checklist */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <span className="font-bold text-slate-900 block">PESO Legality Verification Checks:</span>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={hasLetterOfIntent}
-                    onChange={e => setHasLetterOfIntent(e.target.checked)}
-                    className="rounded text-amber-600"
-                  />
-                  <span>Official Letter of Intent submitted to Municipal Mayor / PESO Manager</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={hasMayorsPermit}
-                    onChange={e => setHasMayorsPermit(e.target.checked)}
-                    className="rounded text-amber-600"
-                  />
-                  <span>Mayor's Special Permit for Local Recruitment Activity issued</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={hasDoleRegistration}
-                    onChange={e => setHasDoleRegistration(e.target.checked)}
-                    className="rounded text-amber-600"
-                  />
-                  <span>DOLE Certificate of Registration / Legal Corporate Standing verified</span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 font-black rounded-xl shadow-md"
-                >
-                  Schedule & Announce LRA
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* 3-Step Schedule LRA Wizard Modal */}
+      <LraWizardModal
+        isOpen={isCreateModalOpen}
+        isHeadAdmin={Boolean(isHeadAdmin)}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSaved={(savedEvent) => {
+          createLraEvent({
+            eventName: savedEvent?.event_name || 'LRA Event',
+            companyName: savedEvent?.company_name || '',
+            companyOrigin: savedEvent?.company_origin || '',
+            venue: savedEvent?.venue_name || '',
+            startDate: savedEvent?.start_date || new Date().toISOString(),
+            endDate: savedEvent?.end_date || savedEvent?.start_date || new Date().toISOString(),
+            targetApplicantType: ['High School Graduate', 'College Graduate'],
+            vacancies: [],
+            totalSlotsAvailable: Number(savedEvent?.total_slots) || 0,
+            coordinatorName: savedEvent?.focal_name || 'PESO Roxas Facilitation Staff',
+            coordinatorContact: savedEvent?.focal_contact || '',
+            hasLetterOfIntent: true,
+            hasMayorsPermit: true,
+            hasDoleRegistration: true,
+            isDmwPoeaLicensed: savedEvent?.entity_type === 'pea',
+            isPubliclyAnnounced: savedEvent?.status === 'published',
+            status: 'scheduled',
+            remarks: savedEvent?.applicant_notes || '',
+          });
+          showToast({
+            title: savedEvent?.status === 'published' ? 'LRA Published' : 'Draft Saved',
+            message:
+              savedEvent?.status === 'published'
+                ? 'Local Recruitment Activity is now verified and published.'
+                : 'LRA draft saved privately for PESO staff.',
+            type: 'success',
+          });
+        }}
+      />
 
       {/* Log HOTS Modal */}
       {isHotsModalOpen && selectedEvent && (

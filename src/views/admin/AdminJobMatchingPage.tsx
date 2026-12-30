@@ -1,591 +1,1055 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { JobSeekerProfile, JobPost, PesoReferralSlip, ApplicationStatus } from '../../types';
+import { useAuth } from '../../context/AuthContext';
+import { JobSeekerProfile, JobPost, PesoReferralSlip } from '../../types';
 import { PesoReferralSlipModal } from '../../components/admin/PesoReferralSlipModal';
-import { EncodeWalkInModal } from '../../components/admin/EncodeWalkInModal';
-import { getOrCalculateMatch, outcomeToReferralTier } from '../../utils/matchResolver';
+import { EmployerLogoFrame } from '../../components/common/EmployerLogoFrame';
+import { getOrCalculateMatch } from '../../utils/matchResolver';
 import { isJobVisibleToSeekers } from '../../utils/routeGuards';
-import { 
-  GitPullRequest, 
-  Sparkles, 
-  FileCheck, 
-  AlertTriangle, 
-  Search, 
-  Filter, 
-  Building2, 
-  GraduationCap, 
-  Wrench, 
-  MapPin, 
-  Award, 
-  CheckCircle2, 
-  Clock, 
-  Printer, 
-  Compass, 
-  Send,
-  Eye
+import { formatReadableDate } from '../../utils/addressUtils';
+import { supabase } from '../../lib/supabase';
+import {
+  CheckCircle2,
+  FileCheck,
+  GitPullRequest,
+  HandHelping,
+  Info,
+  Mail,
+  MapPin,
+  Phone,
+  Printer,
+  Search,
+  Share2,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 
 interface AdminJobMatchingPageProps {
   onNavigate: (view: string, params?: any) => void;
 }
 
+type MatchTierKey = 'all' | 'highly' | 'qualified' | 'moderate' | 'low';
+
+function getTierFromScore(score: number): {
+  key: Exclude<MatchTierKey, 'all'>;
+  label: string;
+  badgeClass: string;
+} {
+  if (score >= 85) {
+    return {
+      key: 'highly',
+      label: 'HIGHLY QUALIFIED',
+      badgeClass:
+        'bg-emerald-50 text-[#059669] border border-emerald-200 dark:bg-emerald-500/15 dark:text-[#34D399] dark:border-emerald-400/30',
+    };
+  }
+  if (score >= 70) {
+    return {
+      key: 'qualified',
+      label: 'QUALIFIED',
+      badgeClass:
+        'bg-blue-50 text-[#1D4ED8] border border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400/30',
+    };
+  }
+  if (score >= 55) {
+    return {
+      key: 'moderate',
+      label: 'MODERATE',
+      badgeClass:
+        'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-white/10 dark:text-slate-200 dark:border-white/15',
+    };
+  }
+  return {
+    key: 'low',
+    label: 'LOW MATCH',
+    badgeClass:
+      'bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/[0.06] dark:text-slate-400 dark:border-white/10',
+  };
+}
+
+function formatBrgyUpper(seeker: JobSeekerProfile): string {
+  const brgy = (seeker.barangay || '').trim().toUpperCase();
+  const muni = (seeker.municipality || 'ROXAS').trim().toUpperCase();
+  if (brgy) return `BRGY. ${brgy.replace(/^BRGY\.?\s*/i, '')}, ${muni}`;
+  return `${muni}, ORIENTAL MINDORO`;
+}
+
 export const AdminJobMatchingPage: React.FC<AdminJobMatchingPageProps> = ({ onNavigate }) => {
-  const { 
-    jobPosts, 
-    jobSeekers, 
-    employers, 
+  const {
+    jobPosts,
+    jobSeekers,
+    employers,
     applications,
     candidateMatches,
     referralSlips,
     updateReferralSlipStatus,
-    upsertCandidateApplicationStatus,
-    showToast 
+    showToast,
   } = useApp();
+  const { isHeadAdmin, user } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'matching' | 'referrals'>('matching');
-  const activeJobs = jobPosts.filter(j => isJobVisibleToSeekers(j, employers));
-  const [selectedJobId, setSelectedJobId] = useState<string>(
-    activeJobs[0]?.id || ''
+  const activeJobs = useMemo(
+    () => jobPosts.filter((j) => isJobVisibleToSeekers(j, employers)),
+    [jobPosts, employers]
   );
-  const [tierFilter, setTierFilter] = useState<'all' | 'highly' | 'qualified' | 'partial'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isEncodeWalkInOpen, setIsEncodeWalkInOpen] = useState(false);
 
-  // Referral Modal State
+  const [selectedJobId, setSelectedJobId] = useState<string>(activeJobs[0]?.id || '');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'online' | 'walk_in'>('all');
+  const [walkInFirst, setWalkInFirst] = useState(true);
+  const [assistedOutreachOnly, setAssistedOutreachOnly] = useState(false);
+  const [notYetReferredOnly, setNotYetReferredOnly] = useState(false);
+  const [tierFilter, setTierFilter] = useState<MatchTierKey>('all');
+
+  // Tab 2 filters
+  const [refSearch, setRefSearch] = useState('');
+  const [refSourceFilter, setRefSourceFilter] = useState<'all' | 'built_in_template' | 'external_lgu_form'>('all');
+  const [refApplicantSourceFilter, setRefApplicantSourceFilter] = useState<'all' | 'walk_in' | 'online'>('all');
+  const [refStatusFilter, setRefStatusFilter] = useState<string>('all');
+
+  // Walk-in drawer outreach log state (internal PESO only)
+  const [outreachChannel, setOutreachChannel] = useState<
+    'in_person' | 'call' | 'sms' | 'barangay_focal' | 'household_contact'
+  >('in_person');
+  const [outreachOutcome, setOutreachOutcome] = useState<
+    'confirmed_interest' | 'no_answer' | 'scheduled_return' | 'declined'
+  >('confirmed_interest');
+  const [outreachNote, setOutreachNote] = useState('');
+  const [outreachLogsByApplicant, setOutreachLogsByApplicant] = useState<
+    Record<string, { id: string; channel: string; outcome: string; note: string; createdAt: string }[]>
+  >({});
+
+  // Drawer & Modal states
+  const [drawerCandidate, setDrawerCandidate] = useState<{
+    seeker: JobSeekerProfile;
+    score: number;
+    skillsScore: number;
+    eduScore: number;
+    expScore: number;
+    existingSlip?: PesoReferralSlip;
+  } | null>(null);
   const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
   const [modalSeeker, setModalSeeker] = useState<JobSeekerProfile | null>(null);
   const [modalJob, setModalJob] = useState<JobPost | null>(null);
   const [viewSlip, setViewSlip] = useState<PesoReferralSlip | null>(null);
 
-  const selectedJob = activeJobs.find(j => j.id === selectedJobId) || activeJobs[0];
+  const selectedJob = useMemo(
+    () => activeJobs.find((j) => j.id === selectedJobId) || activeJobs[0] || null,
+    [activeJobs, selectedJobId]
+  );
+  const selectedEmployer = useMemo(
+    () => employers.find((e) => e.id === selectedJob?.employerId) || null,
+    [employers, selectedJob?.employerId]
+  );
 
-  // Decision Tree Engine per Job Seeker for the selected vacancy (uses unified 5-Node Decision Tree)
+  const hasRequiredSkills = useMemo(() => {
+    if (!selectedJob) return true;
+    const reqSkills = [
+      ...((selectedJob as any).requiredSkills || []),
+      ...((selectedJob as any).skills || []),
+      ...((selectedJob as any).tags || []),
+    ].filter(Boolean);
+    return reqSkills.length > 0;
+  }, [selectedJob]);
+
+  // Scored Candidates (strictly read-only Decision Tree scores)
   const scoredCandidates = useMemo(() => {
     if (!selectedJob) return [];
+    return jobSeekers
+      .map((seeker) => {
+        const existingApp = applications.find(
+          (a) => a.jobId === selectedJob.id && a.jobSeekerId === seeker.id
+        );
+        const matchResult = getOrCalculateMatch(seeker, selectedJob, {
+          cachedMatches: candidateMatches,
+          application: existingApp,
+        });
+        const score = Math.round(matchResult.overallMatch);
+        const tierInfo = getTierFromScore(score);
+        const existingSlip = referralSlips.find(
+          (r) =>
+            r.jobSeekerId === seeker.id &&
+            r.jobPostId === selectedJob.id &&
+            r.status !== 'not_hired' &&
+            (r.status as string) !== 'voided'
+        );
 
-    return jobSeekers.map(seeker => {
-      const existingApp = applications.find(a => a.jobId === selectedJob.id && a.jobSeekerId === seeker.id);
-      const matchResult = getOrCalculateMatch(seeker, selectedJob, {
-        cachedMatches: candidateMatches,
-        application: existingApp,
-      });
-      const score = Math.round(matchResult.overallMatch);
-      const tier = outcomeToReferralTier(matchResult.outcome);
+        return {
+          seeker,
+          score,
+          tierInfo,
+          skillsScore: Math.round(matchResult.skillsMatchScore),
+          eduScore: Math.round(matchResult.educationMatchScore),
+          expScore: Math.round(matchResult.experienceMatchScore),
+          existingApp,
+          existingSlip,
+        };
+      })
+      .sort((a, b) => b.score - a.score);
+  }, [selectedJob, jobSeekers, applications, candidateMatches, referralSlips]);
 
-      const breakdowns: { criterion: string; weight: number; points: number; note: string }[] = [
-        {
-          criterion: 'Skills Overlap',
-          weight: 100,
-          points: Math.round(matchResult.skillsMatchScore),
-          note: `${Math.round(matchResult.skillsMatchScore)}% category match`,
-        },
-        {
-          criterion: 'Educational Attainment',
-          weight: 100,
-          points: Math.round(matchResult.educationMatchScore),
-          note: `${Math.round(matchResult.educationMatchScore)}% category match`,
-        },
-        {
-          criterion: 'Degree Alignment',
-          weight: 100,
-          points: Math.round(matchResult.degreeAlignmentScore),
-          note: `${Math.round(matchResult.degreeAlignmentScore)}% category match`,
-        },
-        {
-          criterion: 'Work Experience',
-          weight: 100,
-          points: Math.round(matchResult.experienceMatchScore),
-          note: `${Math.round(matchResult.experienceMatchScore)}% category match`,
-        },
-        {
-          criterion: 'Certifications & TESDA',
-          weight: 100,
-          points: Math.round(matchResult.certificationsMatchScore),
-          note: `${Math.round(matchResult.certificationsMatchScore)}% category match`,
-        },
-      ];
+  // Live tier counts
+  const tierCounts = useMemo(() => {
+    let highly = 0;
+    let qualified = 0;
+    let moderate = 0;
+    let low = 0;
+    scoredCandidates.forEach((c) => {
+      if (c.score >= 85) highly++;
+      if (c.score >= 70) qualified++;
+      else if (c.score >= 55) moderate++;
+      else low++;
+    });
+    return { all: scoredCandidates.length, highly, qualified, moderate, low };
+  }, [scoredCandidates]);
 
-      return {
-        seeker,
-        score,
-        tier,
-        breakdowns,
-        existingApp,
-        hasIssuedReferral: referralSlips.some(
-          r => r.jobSeekerId === seeker.id && r.jobPostId === selectedJob.id && r.status !== 'not_hired' && (r.status as string) !== 'declined'
-        )
-      };
-    }).sort((a, b) => b.score - a.score);
-  }, [selectedJob, jobSeekers, referralSlips, applications, candidateMatches]);
-
-  // Filtered by tier and search
   const filteredCandidates = useMemo(() => {
-    const q = searchQuery.toLowerCase();
-    return scoredCandidates.filter(item => {
-      const name = `${item.seeker.firstName} ${item.seeker.lastName}`.toLowerCase();
-      const skills = [
+    const q = searchQuery.trim().toLowerCase();
+    const list = scoredCandidates.filter((item) => {
+      if (sourceFilter === 'online' && item.seeker.isWalkIn) return false;
+      if (sourceFilter === 'walk_in' && !item.seeker.isWalkIn) return false;
+      if (assistedOutreachOnly) {
+        const needsAssist =
+          Boolean((item.seeker as any).needsAssistedOutreach) ||
+          (Boolean(item.seeker.isWalkIn) && !item.seeker.contactNumber);
+        if (!needsAssist) return false;
+      }
+      if (notYetReferredOnly && item.existingSlip) return false;
+
+      if (tierFilter === 'highly' && item.score < 85) return false;
+      if (tierFilter === 'qualified' && item.score < 70) return false;
+      if (tierFilter === 'moderate' && (item.score < 55 || item.score >= 70)) return false;
+      if (tierFilter === 'low' && item.score >= 55) return false;
+
+      if (!q) return true;
+      const fullName = `${item.seeker.firstName} ${item.seeker.lastName}`.toLowerCase();
+      const skillsText = [
         ...(item.seeker.practicalSkills || []),
         ...(item.seeker.technicalSkills || []),
         ...(item.seeker.tradeSkills || []),
         ...(item.seeker.tradeCertifications || []),
-      ].join(' ').toLowerCase();
-      const matchesSearch = name.includes(q) || skills.includes(q);
-      
-      let matchesTier = true;
-      if (tierFilter === 'highly') matchesTier = item.tier === 'Highly Qualified';
-      if (tierFilter === 'qualified') matchesTier = item.tier === 'Qualified' || item.tier === 'Highly Qualified';
-      if (tierFilter === 'partial') matchesTier = item.tier === 'Moderately Qualified';
-
-      return matchesSearch && matchesTier;
+      ]
+        .join(' ')
+        .toLowerCase();
+      return fullName.includes(q) || skillsText.includes(q);
     });
-  }, [scoredCandidates, searchQuery, tierFilter]);
 
-  // Talent Shortage Alert evaluation
-  const highlyQualifiedCount = scoredCandidates.filter(c => c.tier === 'Highly Qualified').length;
-  const qualifiedCount = scoredCandidates.filter(c => c.tier === 'Qualified').length;
-  const totalQualified = highlyQualifiedCount + qualifiedCount;
-  const vacancyOpenings = selectedJob?.vacanciesCount || 1;
-  const isTalentShortage = totalQualified < vacancyOpenings;
+    // Fairness rule: Walk-In First sorts WALK-IN ahead of ONLINE, highest Decision Tree match score first within each group (scores NEVER altered)
+    if (walkInFirst) {
+      return [...list].sort((a, b) => {
+        const aWalk = a.seeker.isWalkIn ? 1 : 0;
+        const bWalk = b.seeker.isWalkIn ? 1 : 0;
+        if (aWalk !== bWalk) return bWalk - aWalk;
+        return b.score - a.score;
+      });
+    }
+    return list;
+  }, [scoredCandidates, searchQuery, sourceFilter, assistedOutreachOnly, notYetReferredOnly, tierFilter, walkInFirst]);
 
-  const handleOpenReferralForSeeker = (seeker: JobSeekerProfile) => {
-    setModalSeeker(seeker);
-    setModalJob(selectedJob || null);
-    setViewSlip(null);
-    setIsReferralModalOpen(true);
+  const openSlots = selectedJob?.vacanciesCount || 1;
+  const isShortage = Boolean(selectedJob && tierCounts.qualified < openSlots);
+
+  // Filtered Issued Referral Slips (Tab 2)
+  const filteredReferrals = useMemo(() => {
+    const q = refSearch.trim().toLowerCase();
+    return referralSlips.filter((slip) => {
+      const slipSource = (slip as any).slipSource || 'built_in_template';
+      if (refSourceFilter !== 'all' && slipSource !== refSourceFilter) return false;
+      const seekerObj = jobSeekers.find((s) => s.id === slip.jobSeekerId);
+      const isWalkInSlip = Boolean(seekerObj?.isWalkIn);
+      if (refApplicantSourceFilter === 'walk_in' && !isWalkInSlip) return false;
+      if (refApplicantSourceFilter === 'online' && isWalkInSlip) return false;
+      if (refStatusFilter !== 'all' && slip.status !== refStatusFilter) return false;
+      if (!q) return true;
+      return (
+        (slip.referralNumber || '').toLowerCase().includes(q) ||
+        (slip.jobSeekerName || '').toLowerCase().includes(q) ||
+        (slip.employerName || '').toLowerCase().includes(q) ||
+        (slip.jobTitle || '').toLowerCase().includes(q)
+      );
+    });
+  }, [referralSlips, jobSeekers, refSearch, refSourceFilter, refApplicantSourceFilter, refStatusFilter]);
+
+  const handleLogOutreach = async () => {
+    if (!drawerCandidate) return;
+    const applicantId = drawerCandidate.seeker.id;
+    const entry = {
+      id: `outreach-${Date.now()}`,
+      channel: outreachChannel,
+      outcome: outreachOutcome,
+      note: outreachNote.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    setOutreachLogsByApplicant((prev) => ({
+      ...prev,
+      [applicantId]: [entry, ...(prev[applicantId] || [])],
+    }));
+    setOutreachNote('');
+    if (user?.id) {
+      await supabase
+        .from('walkin_outreach_logs')
+        .insert({
+          applicant_id: applicantId,
+          vacancy_id: selectedJob?.id || null,
+          channel: outreachChannel,
+          outcome: outreachOutcome,
+          note: entry.note || null,
+          logged_by: user.id,
+        })
+        .then(() => {}, () => {});
+    }
+    showToast({
+      title: 'Outreach Logged',
+      message: 'Walk-in outreach attempt recorded in PESO internal log.',
+      type: 'success',
+    });
   };
 
-  const handleViewReferralSlip = (slip: PesoReferralSlip) => {
-    setViewSlip(slip);
-    setIsReferralModalOpen(true);
+  const handleShareVacancyBulletin = () => {
+    if (!selectedJob) return;
+    const text = [
+      `PESO ROXAS VACANCY BULLETIN`,
+      `Position: ${selectedJob.title.toUpperCase()}`,
+      `Employer: ${(selectedEmployer?.companyName || selectedJob.companyName).toUpperCase()}`,
+      `Open Slots: ${openSlots}`,
+      `Education: ${selectedJob.requiredEducation || 'Open to qualified applicants'}`,
+      `Apply free via E-Hanap or visit Municipal PESO Roxas (RA 8759 — Zero Placement Fee).`,
+    ].join('\n');
+    navigator.clipboard?.writeText(text);
+    showToast({
+      title: 'Vacancy Bulletin Copied',
+      message: 'Clean bulletin text copied to clipboard for Facebook or PESO board posting.',
+      type: 'success',
+    });
+  };
+
+  const handleFlagTesdaTraining = () => {
+    if (!selectedJob) return;
+    showToast({
+      title: 'Flagged for TESDA Training',
+      message: `Skill-gap demand noted for ${selectedJob.title.toUpperCase()} (${openSlots} open slots).`,
+      type: 'success',
+    });
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8 font-sans">
-      
-      {/* Header Bar */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5">
+      {/* 1. Compact Header Row */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded uppercase">
-              PESO-LGU Matchmaking
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              Job Matching & Referral Slips
+            </h1>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-2.5 py-0.5 rounded-full">
+              Automated scores • Read-only
             </span>
-            <span className="text-xs text-slate-500 font-semibold">Decision Tree Engine & Referral Slips</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Automated Job Matching & Endorsement Slips
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Evaluate workforce skills, education, and eligibility against municipal vacancies to issue official PESO Referral Slips.
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Review automated Decision Tree matches, prioritize walk-in outreach, and track PESO referrals.
           </p>
         </div>
 
-        {/* Tab Controls */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl text-xs font-bold">
+        {/* Right-Aligned 2-Tab Switcher */}
+        <div className="bg-slate-200/70 dark:bg-white/[0.06] p-1 rounded-xl inline-flex items-center gap-1 self-start md:self-auto">
           <button
+            type="button"
             onClick={() => setActiveTab('matching')}
-            className={`px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer ${
-              activeTab === 'matching' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`min-h-[40px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'matching'
+                ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <GitPullRequest className="w-4 h-4" />
-            <span>Decision Tree Matching</span>
+            <GitPullRequest className="w-3.5 h-3.5" />
+            <span>Decision Tree Matches</span>
           </button>
-
           <button
+            type="button"
             onClick={() => setActiveTab('referrals')}
-            className={`px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer ${
-              activeTab === 'referrals' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`min-h-[40px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === 'referrals'
+                ? 'bg-white dark:bg-[#2563EB] text-[#0B5FFF] dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <FileCheck className="w-4 h-4" />
-            <span>Issued Referral Slips (<span className="tabular-nums">{referralSlips.length}</span>)</span>
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Issued Referral Slips ({referralSlips.length})</span>
           </button>
         </div>
       </div>
 
-      {activeTab === 'matching' ? (
-        activeJobs.length === 0 ? (
-          <div className="bg-white p-12 text-center rounded-3xl border border-slate-200 space-y-3">
-            <GitPullRequest className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="text-base font-bold text-slate-800">No Job Vacancies Available to Match</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              There are currently no active job vacancies in the system. Once local employers register and post job openings, you can evaluate applicant suitability and issue official Referral Slips here.
-            </p>
-          </div>
-        ) : (
-        <div className="space-y-6">
-          
-          {/* Vacancy Selector & Criteria Ribbon */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="w-full sm:w-80">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Select Target Vacancy to Match
-                </label>
+      {/* 2. Unified Single-Workspace Container */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xs divide-y divide-slate-200 dark:divide-white/10 overflow-hidden">
+        {activeTab === 'matching' ? (
+          <>
+            {/* Vacancy Selector Bar + 2-Line Summary Strip */}
+            <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <select
-                  value={selectedJobId}
-                  onChange={e => setSelectedJobId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                  value={selectedJob?.id || ''}
+                  onChange={(e) => setSelectedJobId(e.target.value)}
+                  aria-label="Select active vacancy"
+                  className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm font-semibold text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none"
                 >
-                  {activeJobs.map(job => (
-                    <option key={job.id} value={job.id}>
-                      {job.title} — {job.companyName} ({job.vacanciesCount || 1} open)
+                  {activeJobs.length === 0 && <option value="">No active vacancies available</option>}
+                  {activeJobs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.title.toUpperCase()} — {j.companyName.toUpperCase()} ({j.vacanciesCount || 1} slots)
                     </option>
                   ))}
                 </select>
+
+                {selectedJob && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('admin_jobs', { jobId: selectedJob.id })}
+                    className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 shrink-0 cursor-pointer"
+                  >
+                    View Vacancy
+                  </button>
+                )}
               </div>
 
               {selectedJob && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                    <span className="text-[10px] text-slate-400 block uppercase">Employer</span>
-                    <strong className="text-slate-900">{selectedJob.companyName}</strong>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <EmployerLogoFrame
+                      logoUrl={selectedEmployer?.pfp || (selectedEmployer as any)?.logoUrl}
+                      companyName={selectedEmployer?.companyName || selectedJob.companyName}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white uppercase truncate">
+                        {selectedEmployer?.companyName || selectedJob.companyName}
+                      </p>
+                      <p className="text-slate-500 dark:text-slate-400">
+                        Required Education: {selectedJob.requiredEducation || 'Any / Open'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                    <span className="text-[10px] text-slate-400 block uppercase">Required Education</span>
-                    <strong className="text-slate-900">{selectedJob.minEducationalAttainment || 'High School / Any'}</strong>
-                  </div>
-                  <div className="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                    <span className="text-[10px] text-slate-400 block uppercase">Slots Available</span>
-                    <strong className="text-amber-900">{selectedJob.vacanciesCount || 1} Openings</strong>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs">
+                    <div>
+                      <span className="text-slate-400 uppercase text-[10px] font-bold block">Open Slots</span>
+                      <span className="font-bold text-slate-900 dark:text-white tabular-nums">{openSlots}</span>
+                    </div>
+                    <div title="Candidates scoring 70% or higher on the Decision Tree">
+                      <span className="text-slate-400 uppercase text-[10px] font-bold flex items-center gap-1">
+                        Qualified (≥70%) <Info className="w-3 h-3" />
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums ${
+                          tierCounts.qualified >= openSlots
+                            ? 'text-[#059669] dark:text-[#34D399]'
+                            : 'text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {tierCounts.qualified}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Talent Shortage Alert Banner */}
-            {isTalentShortage && selectedJob && (
-              <div className="p-4 bg-amber-50 rounded-xl border border-amber-300 flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-                <div className="space-y-1 text-xs text-amber-950">
-                  <div className="flex items-center gap-2">
-                    <strong className="font-bold text-amber-900 uppercase tracking-wide text-[11px]">
-                      PESO Talent Shortage Alert Triggered
-                    </strong>
-                    <span className="px-2 py-0.5 bg-amber-200/80 rounded text-[10px] font-bold text-amber-950">
-                      Demand: {vacancyOpenings} slots vs Qualified Talent: {totalQualified}
-                    </span>
-                  </div>
-                  <p className="leading-relaxed">
-                    The requested vacancies for <strong>{selectedJob.title}</strong> at {selectedJob.companyName} exceed the currently verified qualified candidates in the Roxas local registry.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1 font-semibold text-[11px]">
-                    <button
-                      onClick={() => onNavigate('admin-lra')}
-                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors"
-                    >
-                      Schedule Local Recruitment Activity (LRA)
-                    </button>
-                    <button
-                      onClick={() => showToast({ title: 'TESDA Referral Triggered', message: 'Notification queued to TESDA Oriental Mindoro for upskilling batch in ' + (selectedJob.requiredSkills?.[0] || 'Technical Skills'), type: 'info' })}
-                      className="px-2.5 py-1 bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 rounded-lg transition-colors"
-                    >
-                      Endorse to TESDA Skills Training
-                    </button>
-                  </div>
+            {/* Slim Shortage Notice (No LRA button for local shortages) */}
+            {isShortage && (
+              <div className="px-4 sm:px-5 py-3 bg-slate-50 dark:bg-white/[0.03] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <p className="text-slate-700 dark:text-slate-200 font-medium">
+                  <strong>{tierCounts.qualified}</strong> candidates currently score ≥70% for{' '}
+                  <strong>{openSlots}</strong> open slots.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShareVacancyBulletin}
+                    className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share Vacancy Bulletin</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFlagTesdaTraining}
+                    className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-[#0B5FFF] dark:text-blue-400 hover:bg-blue-50/50 font-semibold cursor-pointer"
+                  >
+                    Flag for TESDA Training
+                  </button>
                 </div>
               </div>
             )}
-          </div>
 
-          {/* Filtering & Search Controls */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <div className="relative flex-1 w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                placeholder="Search candidates by name, trade skills, or TESDA certifications..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-slate-900"
-              />
-            </div>
+            {/* Organized Filter Toolbar */}
+            <div className="p-4 sm:p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search name, skill, or certificate..."
+                    className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] focus:ring-2 focus:ring-[#0B5FFF]/20 outline-none"
+                  />
+                </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <span className="text-slate-400 font-bold uppercase text-[10px]">Tier:</span>
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                {[
-                  { id: 'all', label: 'All Tiers' },
-                  { id: 'highly', label: '≥ 85% Highly Qualified' },
-                  { id: 'qualified', label: '≥ 70% Qualified' },
-                  { id: 'partial', label: '55-69% Moderate' }
-                ].map(tier => (
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value as any)}
+                  aria-label="Filter by source"
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-800 dark:text-slate-200 focus:border-[#0B5FFF] outline-none"
+                >
+                  <option value="all">All Sources</option>
+                  <option value="online">Online</option>
+                  <option value="walk_in">Walk-In</option>
+                </select>
+
+                <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={walkInFirst}
+                    onChange={(e) => setWalkInFirst(e.target.checked)}
+                    className="w-4 h-4 accent-[#0B5FFF]"
+                  />
+                  <span>Walk-In First</span>
+                </label>
+
+                <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={assistedOutreachOnly}
+                    onChange={(e) => setAssistedOutreachOnly(e.target.checked)}
+                    className="w-4 h-4 accent-[#0B5FFF]"
+                  />
+                  <span>Needs Assisted Outreach</span>
+                </label>
+
+                <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={notYetReferredOnly}
+                    onChange={(e) => setNotYetReferredOnly(e.target.checked)}
+                    className="w-4 h-4 accent-[#0B5FFF]"
+                  />
+                  <span>Not Yet Referred</span>
+                </label>
+              </div>
+
+              {walkInFirst && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Walk-in candidates shown first for assisted outreach • Match scores unchanged
+                </p>
+              )}
+
+              {/* Match Tier Pills with Live Counts */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: 'all', label: `All (${tierCounts.all})` },
+                    { id: 'highly', label: `Highly Qualified ≥85% (${tierCounts.highly})` },
+                    { id: 'qualified', label: `Qualified ≥70% (${tierCounts.qualified})` },
+                    { id: 'moderate', label: `Moderate 55–69% (${tierCounts.moderate})` },
+                    { id: 'low', label: `Low <55% (${tierCounts.low})` },
+                  ] as const
+                ).map((pill) => (
                   <button
-                    key={tier.id}
-                    onClick={() => setTierFilter(tier.id as any)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
-                      tierFilter === tier.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setTierFilter(pill.id)}
+                    className={`min-h-[34px] px-3 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      tierFilter === pill.id
+                        ? 'bg-blue-50 border-[#0B5FFF] text-[#0B5FFF] dark:bg-blue-500/15 dark:border-blue-400 dark:text-blue-300'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
                     }`}
                   >
-                    {tier.label}
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
+              {!hasRequiredSkills && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    This vacancy has 0 required skills encoded, so Skills Overlap currently scores 0%.
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {/* Compact Ranked Candidate Table (Desktop) / Stacked Rows (Mobile) */}
+            <div className="overflow-x-auto">
+              {filteredCandidates.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No candidates match the current filters.
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead className="hidden md:table-header-group bg-slate-50 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
+                    <tr>
+                      <th className="py-3 px-4">Candidate</th>
+                      <th className="py-3 px-3">Source</th>
+                      <th className="py-3 px-3">Match</th>
+                      <th className="py-3 px-3">Breakdown</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                    {filteredCandidates.map((item) => {
+                      const fullNameUpper = `${item.seeker.firstName} ${item.seeker.lastName}`
+                        .trim()
+                        .toUpperCase();
+                      const statusLabel = item.existingSlip
+                        ? 'Referred'
+                        : item.existingApp
+                          ? 'Applied'
+                          : 'Available';
+
+                      return (
+                        <tr
+                          key={item.seeker.id}
+                          onClick={() =>
+                            setDrawerCandidate({
+                              seeker: item.seeker,
+                              score: item.score,
+                              skillsScore: item.skillsScore,
+                              eduScore: item.eduScore,
+                              expScore: item.expScore,
+                              existingSlip: item.existingSlip,
+                            })
+                          }
+                          className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer flex flex-col md:table-row p-4 md:p-0 gap-2 md:gap-0"
+                        >
+                          <td className="md:py-3.5 md:px-4">
+                            <p className="font-bold text-slate-900 dark:text-white text-sm md:text-xs">
+                              {fullNameUpper}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {item.seeker.educationCategory || item.seeker.educationalAttainment || 'No Education'} •{' '}
+                              {formatBrgyUpper(item.seeker)}
+                            </p>
+                          </td>
+
+                          <td className="md:py-3.5 md:px-3">
+                            <div className="inline-flex items-center gap-1.5">
+                              <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">
+                                {item.seeker.isWalkIn ? 'WALK-IN' : 'ONLINE'}
+                              </span>
+                              {(Boolean((item.seeker as any).needsAssistedOutreach) ||
+                                (Boolean(item.seeker.isWalkIn) && !item.seeker.contactNumber)) && (
+                                <span
+                                  title="Assisted outreach needed (no daily mobile access)"
+                                  className="inline-flex items-center text-slate-400 dark:text-slate-400"
+                                >
+                                  <HandHelping className="w-3.5 h-3.5" />
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="md:py-3.5 md:px-3">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+                                {item.score}%
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.tierInfo.badgeClass}`}
+                              >
+                                {item.tierInfo.label}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="md:py-3.5 md:px-3 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                            Skills: {item.skillsScore}% · Educ: {item.eduScore}% · Exp: {item.expScore}%
+                          </td>
+
+                          <td className="md:py-3.5 md:px-3">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                                statusLabel === 'Referred'
+                                  ? 'text-[#059669] dark:text-[#34D399]'
+                                  : statusLabel === 'Applied'
+                                    ? 'text-[#0B5FFF] dark:text-blue-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {statusLabel === 'Referred' && <CheckCircle2 className="w-3.5 h-3.5" />}
+                              <span>{statusLabel}</span>
+                            </span>
+                          </td>
+
+                          <td
+                            className="md:py-3.5 md:px-4 md:text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {item.existingSlip ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewSlip(item.existingSlip || null);
+                                  setModalSeeker(item.seeker);
+                                  setModalJob(selectedJob);
+                                  setIsReferralModalOpen(true);
+                                }}
+                                className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-white hover:bg-slate-50 cursor-pointer"
+                              >
+                                View Slip
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewSlip(null);
+                                  setModalSeeker(item.seeker);
+                                  setModalJob(selectedJob);
+                                  setIsReferralModalOpen(true);
+                                }}
+                                className="min-h-[38px] px-4 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] dark:bg-[#2563EB] text-white text-xs font-bold cursor-pointer"
+                              >
+                                Refer
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        ) : (
+          /* Tab 2 — Issued Referral Slips */
+          <>
+            <div className="p-4 sm:p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={refSearch}
+                    onChange={(e) => setRefSearch(e.target.value)}
+                    placeholder="Search ref no., applicant, or employer..."
+                    className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-900 dark:text-white focus:border-[#0B5FFF] outline-none"
+                  />
+                </div>
+                <select
+                  value={refSourceFilter}
+                  onChange={(e) => setRefSourceFilter(e.target.value as any)}
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-800 dark:text-slate-200 outline-none"
+                >
+                  <option value="all">All Slip Formats</option>
+                  <option value="built_in_template">E-Hanap Slip</option>
+                  <option value="external_lgu_form">LGU Form</option>
+                </select>
+                <select
+                  value={refApplicantSourceFilter}
+                  onChange={(e) => setRefApplicantSourceFilter(e.target.value as any)}
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-base sm:text-sm text-slate-800 dark:text-slate-200 outline-none"
+                >
+                  <option value="all">All Applicants</option>
+                  <option value="walk_in">Walk-In</option>
+                  <option value="online">Online</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'issued', label: 'Issued' },
+                  { id: 'for_interview', label: 'For Interview' },
+                  { id: 'hired', label: 'Hired' },
+                  { id: 'not_hired', label: 'Not Selected' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setRefStatusFilter(s.id)}
+                    className={`min-h-[34px] px-3 rounded-full text-xs font-semibold border cursor-pointer ${
+                      refStatusFilter === s.id
+                        ? 'bg-blue-50 border-[#0B5FFF] text-[#0B5FFF] dark:bg-blue-500/15 dark:border-blue-400 dark:text-blue-300'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {s.label}
                   </button>
                 ))}
               </div>
             </div>
-          </div>
 
-          {/* Decision Tree Candidates Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredCandidates.map(({ seeker, score, tier, breakdowns, existingApp, hasIssuedReferral }) => (
-              <div
-                key={seeker.id}
-                className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 hover:border-amber-400 transition-all relative overflow-hidden"
+            <div className="overflow-x-auto">
+              {filteredReferrals.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No referral slips match your filters.
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead className="hidden md:table-header-group bg-slate-50 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
+                    <tr>
+                      <th className="py-3 px-4">Referral No.</th>
+                      <th className="py-3 px-3">Applicant</th>
+                      <th className="py-3 px-3">Position & Employer</th>
+                      <th className="py-3 px-3">Issued / Valid Until</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/10">
+                    {filteredReferrals.map((slip) => {
+                      const emp = employers.find((e) => e.id === slip.employerId);
+                      return (
+                        <tr
+                          key={slip.id}
+                          className="flex flex-col md:table-row p-4 md:p-0 gap-2 md:gap-0 hover:bg-slate-50/70 dark:hover:bg-white/[0.02]"
+                        >
+                          <td className="md:py-3.5 md:px-4 font-mono font-bold text-slate-900 dark:text-white">
+                            {slip.referralNumber}
+                          </td>
+                          <td className="md:py-3.5 md:px-3 font-bold text-slate-900 dark:text-white uppercase">
+                            {slip.jobSeekerName}
+                          </td>
+                          <td className="md:py-3.5 md:px-3">
+                            <div className="flex items-center gap-2">
+                              <EmployerLogoFrame
+                                logoUrl={emp?.pfp || (emp as any)?.logoUrl}
+                                companyName={slip.employerName}
+                                size="sm"
+                              />
+                              <div>
+                                <p className="font-semibold text-slate-900 dark:text-white uppercase">
+                                  {slip.jobTitle}
+                                </p>
+                                <p className="text-[11px] text-slate-500 uppercase">{slip.employerName}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="md:py-3.5 md:px-3 text-slate-600 dark:text-slate-300">
+                            {formatReadableDate(slip.dateIssued)} → {formatReadableDate(slip.validUntil)}
+                          </td>
+                          <td className="md:py-3.5 md:px-3">
+                            <select
+                              value={slip.status}
+                              onChange={(e) => updateReferralSlipStatus(slip.id, e.target.value as any)}
+                              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                            >
+                              <option value="issued">Issued</option>
+                              <option value="for_interview">For Interview</option>
+                              <option value="hired">Hired</option>
+                              <option value="not_hired">Not Selected</option>
+                            </select>
+                          </td>
+                          <td className="md:py-3.5 md:px-4 md:text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewSlip(slip);
+                                  setIsReferralModalOpen(true);
+                                }}
+                                className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-white inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>View / Print</span>
+                              </button>
+                              {isHeadAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateReferralSlipStatus(slip.id, 'not_hired' as any)}
+                                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                                >
+                                  Void
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Click-to-Open Candidate Profile Drawer (Contains Private Contact Info) */}
+      {drawerCandidate && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 flex justify-end"
+          onClick={() => setDrawerCandidate(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-white/10 flex flex-col"
+          >
+            <div className="p-5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase">
+                  {drawerCandidate.seeker.firstName} {drawerCandidate.seeker.lastName}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {drawerCandidate.seeker.isWalkIn ? 'Walk-In Applicant' : 'Online Job Seeker'} • Read-Only
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerCandidate(null)}
+                className="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
               >
-                {/* Score Indicator Badge */}
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                        tier === 'Highly Qualified' 
-                          ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                          : tier === 'Qualified'
-                          ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                          : 'bg-blue-50 dark:bg-blue-950/50 text-[#0B5FFF] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                      }`}>
-                        {tier}
-                      </span>
-                      {seeker.isWalkIn && (
-                        <span className="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[9px] font-bold">
-                          Walk-In Bio-Data
-                        </span>
-                      )}
-                      {existingApp && (
-                        <span className="px-1.5 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded text-[9px] font-bold uppercase">
-                          Status: {existingApp.currentStatus.replace(/_/g, ' ')}
-                        </span>
-                      )}
-                      {hasIssuedReferral && (
-                        <span className="px-1.5 py-0.5 bg-purple-50 text-purple-800 border border-purple-200 rounded text-[9px] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-purple-600" />
-                          Slip Issued
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-bold text-slate-900 text-base">
-                      {seeker.firstName} {seeker.lastName}
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      {seeker.educationCategory || seeker.educationalAttainment} • Brgy. {seeker.barangay || 'Bagumbayan'}, Roxas
-                    </p>
-                    <p className="text-[11px] text-slate-600 font-medium">
-                      📞 <span className="font-mono font-bold">{seeker.contactNumber}</span> • ✉️ {seeker.email}
-                    </p>
-                  </div>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-                  {/* Circular / Big Match Score */}
-                  <div className="text-right">
-                    <div className={`text-2xl font-black tabular-nums ${
-                      score >= 85 ? 'text-emerald-700' : score >= 70 ? 'text-blue-700' : 'text-amber-700'
-                    }`}>
-                      {score}%
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Match Score</span>
-                  </div>
-                </div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 space-y-1.5">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Decision Tree Score: {drawerCandidate.score}%
+                </p>
+                <p className="text-slate-600 dark:text-slate-300">
+                  Skills: {drawerCandidate.skillsScore}% · Education: {drawerCandidate.eduScore}% · Experience:{' '}
+                  {drawerCandidate.expScore}%
+                </p>
+              </div>
 
-                {/* Skills & Certs Chips */}
-                <div className="space-y-1.5 text-xs">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Verified Capabilities & Certifications
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {(seeker.tradeCertifications || []).map(cert => (
-                      <span key={cert} className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded text-[10px] font-bold flex items-center gap-1">
-                        <Award className="w-3 h-3 text-blue-600" />
-                        {cert}
-                      </span>
-                    ))}
-                    {(seeker.practicalSkills || seeker.tradeSkills || (seeker.technicalSkills || []).slice(0, 4)).map(skill => (
-                      <span key={skill} className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-medium">
-                        {skill}
+              <div className="space-y-2">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Contact Details (PESO Internal)
+                </h4>
+                <p className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <Phone className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{drawerCandidate.seeker.contactNumber || 'No phone provided'}</span>
+                </p>
+                <p className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <Mail className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{drawerCandidate.seeker.email || 'No email provided'}</span>
+                </p>
+                <p className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{formatBrgyUpper(drawerCandidate.seeker)}</span>
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Education & Skills
+                </h4>
+                <p className="font-semibold text-slate-800 dark:text-slate-200">
+                  {drawerCandidate.seeker.educationalAttainment || drawerCandidate.seeker.educationCategory || '—'}
+                </p>
+                {((drawerCandidate.seeker.practicalSkills || []).length > 0 ||
+                  (drawerCandidate.seeker.technicalSkills || []).length > 0) && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {[
+                      ...(drawerCandidate.seeker.practicalSkills || []),
+                      ...(drawerCandidate.seeker.technicalSkills || []),
+                    ].map((sk) => (
+                      <span
+                        key={sk}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px]"
+                      >
+                        {sk}
                       </span>
                     ))}
                   </div>
-                </div>
+                )}
+              </div>
 
-                {/* Decision Tree Category-Level Breakdown Matrix */}
-                <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80 space-y-1.5 text-[11px]">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                    Category-Level Match Percentages
-                  </span>
-                  <div className="space-y-1">
-                    {breakdowns.map((b, i) => (
-                      <div key={i} className="flex items-center justify-between text-slate-700">
-                        <span className="truncate pr-2">{b.criterion}:</span>
-                        <div className="flex items-center gap-2 shrink-0 font-mono">
-                          <span className="font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 tabular-nums">
-                            {b.points}%
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Walk-In Outreach Confirmation & Application Status Controls */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                  <div className="flex items-center gap-1.5">
+              {/* Walk-In Quick Outreach Log (Internal PESO Only — Never Printed) */}
+              {drawerCandidate.seeker.isWalkIn && (
+                <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2.5">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Walk-In Outreach Log (Internal PESO Only)
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2">
                     <select
-                      value={existingApp?.currentStatus || ''}
-                      onChange={(e) => {
-                        const nextStatus = e.target.value as ApplicationStatus;
-                        if (!nextStatus || !selectedJob) return;
-                        upsertCandidateApplicationStatus(
-                          selectedJob.id,
-                          seeker.id,
-                          nextStatus,
-                          `Updated by LGU/PESO Admin during candidate outreach.`
-                        );
-                        showToast({
-                          title: 'Applicant Status Updated',
-                          message: `${seeker.firstName} ${seeker.lastName} status set to ${nextStatus.replace(/_/g, ' ')}.`,
-                          type: 'success',
-                        });
-                      }}
-                      className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 cursor-pointer"
+                      value={outreachChannel}
+                      onChange={(e) => setOutreachChannel(e.target.value as any)}
+                      className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200"
                     >
-                      <option value="">{existingApp ? 'Update Status...' : 'Outreach: Set Status...'}</option>
-                      <option value="submitted">Pending / Submitted</option>
-                      <option value="under_review">Confirmed to Proceed (Under Review)</option>
-                      <option value="shortlisted">Shortlisted</option>
-                      <option value="interview_scheduled">Interview Scheduled</option>
-                      <option value="hired">Hired</option>
-                      <option value="rejected">Rejected</option>
-                      <option value="withdrawn">Declined by Walk-In Applicant</option>
+                      <option value="in_person">In-Person</option>
+                      <option value="call">Call</option>
+                      <option value="sms">SMS</option>
+                      <option value="barangay_focal">Barangay / Focal Person</option>
+                      <option value="household_contact">Household Contact</option>
+                    </select>
+                    <select
+                      value={outreachOutcome}
+                      onChange={(e) => setOutreachOutcome(e.target.value as any)}
+                      className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="confirmed_interest">Confirmed Interest</option>
+                      <option value="no_answer">No Answer</option>
+                      <option value="scheduled_return">Scheduled Return</option>
+                      <option value="declined">Declined</option>
                     </select>
                   </div>
-
-                  <button
-                    onClick={() => handleOpenReferralForSeeker(seeker)}
-                    className="px-3.5 py-2 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
-                  >
-                    <FileCheck className="w-4 h-4 text-slate-950" />
-                    <span>Issue Referral Slip</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {filteredCandidates.length === 0 && (
-            <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 space-y-3">
-              <Sparkles className="w-8 h-8 text-slate-400 mx-auto" />
-              <h3 className="font-bold text-slate-900">No matching candidates in this tier</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Try broadening your tier filter or encoding additional walk-in applicants with required skills.
-              </p>
-            </div>
-          )}
-
-        </div>
-        )
-      ) : (
-        /* Referral Slips Management Tab */
-        <div className="space-y-6">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
-            <h2 className="font-bold text-slate-900 text-sm">
-              Official PESO Endorsements Log ({referralSlips.length} Total Issued)
-            </h2>
-            <button
-              onClick={() => {
-                setModalSeeker(null);
-                setModalJob(null);
-                setViewSlip(null);
-                setIsReferralModalOpen(true);
-              }}
-              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
-            >
-              <FileCheck className="w-4 h-4" />
-              <span>Issue New Referral Slip</span>
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {referralSlips.map(slip => (
-              <div
-                key={slip.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-xs bg-amber-100 text-amber-950 px-2 py-0.5 rounded border border-amber-300">
-                      {slip.referralNumber}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      slip.status === 'hired' || slip.status === 'hired_on_the_spot'
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : slip.status === 'interviewed'
-                        ? 'bg-blue-100 text-blue-900'
-                        : 'bg-amber-50 text-amber-800'
-                    }`}>
-                      Status: {slip.status.replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      Issued: {new Date(slip.dateIssued).toLocaleDateString()}
-                    </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={outreachNote}
+                      onChange={(e) => setOutreachNote(e.target.value)}
+                      placeholder="Short outreach note (internal only)"
+                      className="flex-1 min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5FFF]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleLogOutreach}
+                      className="min-h-[38px] px-3 rounded-lg bg-[#0B5FFF] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      Log
+                    </button>
                   </div>
-
-                  <h3 className="font-black text-slate-900 text-sm">
-                    {slip.jobSeekerName} → <span className="text-amber-900">{slip.jobTitle}</span> at {slip.employerName}
-                  </h3>
-
-                  <p className="text-slate-500 text-[11px]">
-                    Decision Tree: {slip.matchingTier} ({slip.matchingScore}%) • Scheduled: {new Date(slip.interviewDate).toLocaleString()}
-                  </p>
+                  {(outreachLogsByApplicant[drawerCandidate.seeker.id] || []).length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {(outreachLogsByApplicant[drawerCandidate.seeker.id] || []).map((log) => (
+                        <div
+                          key={log.id}
+                          className="p-2 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-[11px]"
+                        >
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 uppercase">
+                            {log.channel.replace('_', ' ')} · {log.outcome.replace('_', ' ')}
+                          </span>
+                          {log.note && <p className="text-slate-600 dark:text-slate-400 mt-0.5">{log.note}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
+              )}
+            </div>
 
-                {/* Status Update Actions */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => handleViewReferralSlip(slip)}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-bold text-xs flex items-center gap-1"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>View / Print</span>
-                  </button>
-
-                  <select
-                    value={slip.status}
-                    onChange={e => updateReferralSlipStatus(slip.id, e.target.value as any, 'Status updated by PESO officer.')}
-                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500"
-                  >
-                    <option value="issued">Issued / Pending Appearance</option>
-                    <option value="presented_to_employer">Presented to Employer</option>
-                    <option value="interviewed">Interviewed</option>
-                    <option value="hired">Hired (Regular/Probationary)</option>
-                    <option value="hired_on_the_spot">Hired-on-the-Spot (HOTS)</option>
-                    <option value="declined">Declined / Not Hired</option>
-                  </select>
-                </div>
-              </div>
-            ))}
-
-            {referralSlips.length === 0 && (
-              <div className="bg-white p-12 text-center rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-500">No referral slips issued yet.</p>
-              </div>
-            )}
+            <div className="p-4 border-t border-slate-200 dark:border-white/10 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = drawerCandidate;
+                  setDrawerCandidate(null);
+                  setModalSeeker(target.seeker);
+                  setModalJob(selectedJob);
+                  setViewSlip(target.existingSlip || null);
+                  setIsReferralModalOpen(true);
+                }}
+                className="min-h-[42px] px-5 rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer"
+              >
+                {drawerCandidate.existingSlip ? 'View Referral Slip' : 'Issue Referral Slip'}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Referral Slip Generator Modal */}
-      {isReferralModalOpen && (
-        <PesoReferralSlipModal
-          isOpen={isReferralModalOpen}
-          onClose={() => setIsReferralModalOpen(false)}
-          initialSeeker={modalSeeker}
-          initialJobPost={modalJob}
-          existingSlip={viewSlip}
-        />
-      )}
-
-      {/* Walk-In Applicant Bio-Data Upload Modal */}
-      <EncodeWalkInModal
-        isOpen={isEncodeWalkInOpen}
-        onClose={() => setIsEncodeWalkInOpen(false)}
+      {/* Official PESO Referral Slip Modal */}
+      <PesoReferralSlipModal
+        isOpen={isReferralModalOpen}
+        onClose={() => setIsReferralModalOpen(false)}
+        initialSeeker={modalSeeker}
+        initialJobPost={modalJob}
+        existingSlip={viewSlip}
       />
-
     </div>
   );
 };

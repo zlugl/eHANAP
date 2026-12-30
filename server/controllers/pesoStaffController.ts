@@ -1424,3 +1424,111 @@ export async function handleUpdateSeekerByHeadAdmin(req: Request, res: Response)
     return res.status(500).json({ success: false, error: err?.message || 'Unexpected error updating seeker.' });
   }
 }
+
+export async function handleCreateManualReferralNote(req: Request, res: Response) {
+  try {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return res.status(500).json({ success: false, error: 'Server Supabase credentials not configured.' });
+    }
+    const caller = await resolveCaller(req, admin, { requireHead: true });
+    if (caller.ok === false) {
+      return res.status(caller.status).json({ success: false, error: caller.error, code: caller.code });
+    }
+
+    const vacancyId = String(req.body?.vacancyId || '').trim();
+    const applicantId = String(req.body?.applicantId || '').trim();
+    const reasonNote = String(req.body?.reasonNote || '').trim();
+
+    if (!vacancyId || !applicantId || reasonNote.length < 5) {
+      return res.status(400).json({
+        success: false,
+        error: 'vacancyId, applicantId, and a reasonNote (min 5 characters) are required.',
+      });
+    }
+
+    const { data, error } = await admin
+      .from('manual_referral_notes')
+      .insert({
+        vacancy_id: vacancyId,
+        applicant_id: applicantId,
+        created_by: caller.userId,
+        reason_note: reasonNote,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+
+    await writeAuditLog(admin, {
+      actor_id: caller.userId,
+      actor_name: caller.fullName,
+      actor_role: caller.role,
+      action: 'MANUAL_REFERRAL_NOTE',
+      target_type: 'manual_referral',
+      target_id: data.id,
+      details: `Added manual referral note for applicant ${applicantId} on vacancy ${vacancyId}. Reason: ${reasonNote}`,
+    });
+
+    return res.status(201).json({ success: true, note: data });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to save manual referral note.' });
+  }
+}
+
+export async function handleLogPesoExport(req: Request, res: Response) {
+  try {
+    const admin = getSupabaseAdminClient();
+    if (!admin) {
+      return res.status(500).json({ success: false, error: 'Server Supabase credentials not configured.' });
+    }
+    const caller = await resolveCaller(req, admin, { requireHead: true });
+    if (caller.ok === false) {
+      return res.status(caller.status).json({ success: false, error: caller.error, code: caller.code });
+    }
+
+    const reportType = String(req.body?.reportType || 'peso_summary').trim();
+    const format = req.body?.format === 'pdf' ? 'pdf' : 'utf8_csv';
+    const includesPii = Boolean(req.body?.includesPii);
+    const purposeNote = String(req.body?.purposeNote || '').trim();
+
+    if (includesPii && purposeNote.length < 5) {
+      return res.status(400).json({
+        success: false,
+        error: 'A purposeNote (min 5 characters) is required when exporting personally identifiable data (RA 10173).',
+      });
+    }
+
+    const { data, error } = await admin
+      .from('export_logs')
+      .insert({
+        actor_user_id: caller.userId,
+        report_type: reportType,
+        format,
+        includes_pii: includesPii,
+        purpose_note: purposeNote || null,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+
+    await writeAuditLog(admin, {
+      actor_id: caller.userId,
+      actor_name: caller.fullName,
+      actor_role: caller.role,
+      action: 'REPORT_EXPORTED',
+      target_type: 'export',
+      target_id: data.id,
+      details: `Exported ${reportType} (${format}, includes_pii=${includesPii})${purposeNote ? ` — Purpose: ${purposeNote}` : ''}.`,
+    });
+
+    return res.status(201).json({ success: true, exportLog: data });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to log report export.' });
+  }
+}

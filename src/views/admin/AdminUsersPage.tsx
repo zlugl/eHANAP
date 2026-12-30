@@ -152,44 +152,21 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <span className="text-xs text-slate-500 font-semibold">Demographics & Workforce Management</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Job Seekers Registry & Business Establishments
+            Job Seekers & Walk-Ins Registry
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Maintain local employment registry: College graduates, High school graduates, Out-of-School Youth (OSY), and Walk-In applicants.
+            Directory of local talent: College Graduates, High School Graduates, Out-of-School Youth (OSY), and Walk-In applicants.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsEncodeModalOpen(true)}
-            className="px-4 py-2 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            className="min-h-[44px] px-4 py-2 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF]"
           >
-            <UserPlus className="w-4 h-4 text-slate-950" />
+            <UserPlus className="w-4 h-4 text-white" />
             <span>+ Encode Walk-In Bio-Data</span>
           </button>
-
-          {/* Tab Switcher */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-            <button
-              onClick={() => setActiveTab('seekers')}
-              className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                activeTab === 'seekers' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <UserCheck className="w-4 h-4" />
-              <span>Job Seekers (<span className="tabular-nums">{jobSeekers.length}</span>)</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('employers')}
-              className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                activeTab === 'employers' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Building2 className="w-4 h-4" />
-              <span>Employers (<span className="tabular-nums">{employers.length}</span>)</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -209,8 +186,8 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Out-of-School Youth</span>
-          <p className="text-xl font-black text-amber-700 mt-0.5 tabular-nums">{osyCount}</p>
-          <span className="text-[10px] text-amber-800 font-semibold">Priority TVET/LRA target</span>
+          <p className="text-xl font-black text-[#0B5FFF] mt-0.5 tabular-nums">{osyCount}</p>
+          <span className="text-[10px] text-[#1D4ED8] font-semibold">Priority TVET/LRA target</span>
         </div>
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
@@ -227,10 +204,10 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             <input
               type="text"
-              placeholder={activeTab === 'seekers' ? 'Search seeker by name, TESDA certification, or trade capability...' : 'Search employer by company name, industry...'}
+              placeholder="Search seeker by name, TESDA certification, or trade capability..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-slate-900"
+              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#0B5FFF] text-slate-900"
             />
           </div>
 
@@ -238,7 +215,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <select
               value={selectedMunicipality}
               onChange={e => setSelectedMunicipality(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 text-slate-800 font-medium"
+              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0B5FFF] text-slate-800 font-medium"
             >
               <option value="">All Roxas Barangays</option>
               {ORIENTAL_MINDORO_MUNICIPALITIES.map(m => (
@@ -294,7 +271,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <button
               onClick={() => setEmployerTypeFilter('all')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                employerTypeFilter === 'all' ? 'bg-amber-100 text-amber-950' : 'bg-slate-50 text-slate-600'
+                employerTypeFilter === 'all' ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-slate-50 text-slate-600'
               }`}
             >
               All Establishments ({employers.length})
@@ -302,7 +279,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <button
               onClick={() => setEmployerTypeFilter('established_local')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                employerTypeFilter === 'established_local' ? 'bg-amber-100 text-amber-950' : 'bg-slate-50 text-slate-600'
+                employerTypeFilter === 'established_local' ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-slate-50 text-slate-600'
               }`}
             >
               Established Local (Puregold, Jollibee, ORMECO, Dealers)
@@ -310,7 +287,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
             <button
               onClick={() => setEmployerTypeFilter('new_external')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                employerTypeFilter === 'new_external' ? 'bg-amber-100 text-amber-950' : 'bg-slate-50 text-slate-600'
+                employerTypeFilter === 'new_external' ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-slate-50 text-slate-600'
               }`}
             >
               New & External Employers
@@ -336,8 +313,29 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
               const hiredApp = seekerApps.find(a => a.currentStatus === 'hired');
               const isHots = seeker.employmentStatus === 'hired' && seeker.walkInAssessmentNotes?.includes('HOTS');
 
+              const seekerName = `${seeker.firstName} ${seeker.lastName}`.trim();
+
               return (
-                <div key={seeker.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5 flex flex-col justify-between hover:border-amber-400 transition-all">
+                <div
+                  key={seeker.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View and manage ${seekerName}`}
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) {
+                      return;
+                    }
+                    setSelectedSeeker(seeker);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedSeeker(seeker);
+                    }
+                  }}
+                  className="group bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xs space-y-3.5 flex flex-col justify-between cursor-pointer transition-all hover:border-[#0B5FFF]/50 hover:shadow-md dark:hover:border-blue-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5FFF] focus-visible:ring-offset-2"
+                >
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       {seeker.profilePicture ? (
@@ -351,7 +349,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <h3 className="text-sm font-bold text-slate-900 truncate">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#0B5FFF] dark:group-hover:text-blue-400 transition-colors truncate">
                             {seeker.firstName} {seeker.lastName}
                           </h3>
                           {isHots ? (
@@ -372,7 +370,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                         {/* Origin & Registration Badges */}
                         <div className="flex flex-wrap items-center gap-1 mt-1">
                           <span className={`text-[9px] font-black px-1.5 py-0.2 rounded uppercase ${
-                            seeker.isWalkIn ? 'bg-amber-100 text-amber-900' : 'bg-blue-50 text-blue-800'
+                            seeker.isWalkIn ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-blue-50 text-blue-800'
                           }`}>
                             {seeker.isWalkIn ? 'Walk-In Bio-Data' : 'Online'}
                           </span>
@@ -442,33 +440,32 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                   </div>
 
                   {/* Quick PESO Officer Actions */}
-                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                  <div className="pt-2 border-t border-slate-100 dark:border-white/10 grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setSelectedSeeker(seeker)}
-                      className="w-full min-h-[40px] px-3 py-1.5 bg-[#0B5FFF] hover:bg-[#1D4ED8] text-[#FFFFFF] rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAssessingSeeker(seeker);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="min-h-[44px] px-2 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-100 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>{isHeadAdmin ? 'View & Manage' : 'View Profile'}</span>
+                      <Compass className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
+                      <span>View Job Matches</span>
                     </button>
 
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => setAssessingSeeker(seeker)}
-                        className="min-h-[38px] px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Compass className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
-                        <span>View Job Matches</span>
-                      </button>
-
-                      <button
-                        onClick={() => setReferralSeeker(seeker)}
-                        className="min-h-[38px] px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-[#FFFFFF] rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
-                      >
-                        <FileCheck className="w-3 h-3" />
-                        <span>Issue Referral Slip</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setReferralSeeker(seeker);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="min-h-[44px] px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-[#FFFFFF] rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
+                    >
+                      <FileCheck className="w-3 h-3" />
+                      <span>Issue Referral Slip</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -492,7 +489,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
               const isEstablished = emp.establishmentType === 'local_established';
 
               return (
-                <div key={emp.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3 flex flex-col justify-between hover:border-amber-400 transition-all">
+                <div key={emp.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3 flex flex-col justify-between hover:border-[#0B5FFF]/40 transition-all">
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       {emp.logoUrl ? (
@@ -515,7 +512,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
                               Verified
                             </span>
                           ) : (
-                            <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded border border-amber-300 uppercase flex items-center gap-0.5">
+                            <span className="text-[9px] font-black bg-blue-50 text-[#1D4ED8] px-1.5 py-0.5 rounded border border-blue-200 uppercase flex items-center gap-0.5">
                               <ShieldAlert className="w-3 h-3 text-[#0B5FFF] dark:text-blue-400" />
                               Pending
                             </span>
@@ -524,7 +521,7 @@ export const AdminUsersPage: React.FC<AdminUsersPageProps> = ({ onNavigate }) =>
 
                         <div className="flex items-center gap-1.5 mt-1">
                           <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded uppercase ${
-                            isEstablished ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'
+                            isEstablished ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-slate-100 text-slate-700'
                           }`}>
                             {isEstablished ? 'Established Local' : 'External / New'}
                           </span>

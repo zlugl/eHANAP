@@ -82,9 +82,6 @@ const PesoSetPasswordPage = React.lazy(() =>
 const AdminManageStaffPage = React.lazy(() =>
   import('./views/admin/AdminManageStaffPage').then((m) => ({ default: m.AdminManageStaffPage }))
 );
-const AdminMatchingDiagnosticsPage = React.lazy(() =>
-  import('./views/admin/AdminMatchingDiagnosticsPage').then((m) => ({ default: m.AdminMatchingDiagnosticsPage }))
-);
 const PesoSettingsPage = React.lazy(() =>
   import('./views/admin/PesoSettingsPage').then((m) => ({ default: m.PesoSettingsPage }))
 );
@@ -123,7 +120,6 @@ const KNOWN_VIEWS = new Set([
   'admin-job-matching',
   'admin-lra',
   'admin-manage-staff',
-  'admin-matching-diagnostics',
   'admin-settings',
   'peso-portal-login',
   'peso-portal-set-password',
@@ -976,10 +972,6 @@ function AppContent() {
                         <AdminManageStaffPage />
                       )}
 
-                      {currentView === 'admin-matching-diagnostics' && (
-                        <AdminMatchingDiagnosticsPage />
-                      )}
-
                       {currentView === 'admin-settings' && (
                         currentUser?.role === 'admin' ? (
                           <PesoSettingsPage onNavigate={handleNavigate} />
@@ -1144,8 +1136,13 @@ function AppContent() {
             {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
             <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
 
-            {/* Footer (hidden on standalone /peso-portal auth screens and Seeker setup wizard) */}
-            {!isStandalonePesoAuth && !isSeekerSetupWizard && <Footer onNavigate={handleNavigate} />}
+            {/* Footer (hidden on all /peso-portal views and Seeker setup wizard) */}
+            {!isStandalonePesoAuth &&
+              !isSeekerSetupWizard &&
+              currentUser?.role !== 'admin' &&
+              !(typeof window !== 'undefined' && window.location.pathname.startsWith('/peso-portal')) && (
+                <Footer onNavigate={handleNavigate} />
+              )}
           </div>
         </div>
 

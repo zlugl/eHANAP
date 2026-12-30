@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useViewportMode } from '../../hooks/useViewportMode';
 import {
@@ -19,6 +19,7 @@ import {
 import { fetchEmployerVerificationLogs } from '../../services/employerVerificationLogService';
 import { supabase } from '../../lib/supabase';
 import { DeleteEmployerModal } from '../../components/admin/DeleteEmployerModal';
+import { EmployerLogoFrame } from '../../components/common/EmployerLogoFrame';
 import {
   Building2,
   ShieldCheck,
@@ -82,9 +83,12 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
   }, []);
 
   const [filter, setFilter] = useState<QueueFilter>('all');
+  const [classificationFilter, setClassificationFilter] = useState<'all' | 'local_established' | 'external_new'>('all');
+  const [barangayFilter, setBarangayFilter] = useState<string>('');
   const [selectedEmployerId, setSelectedEmployerId] = useState<string | null>(
     initialEmployerId || null
   );
+  const rightPanelRef = useRef<HTMLDivElement>(null);
   const [verificationNotes, setVerificationNotes] = useState('');
   const [employerTypeInput, setEmployerTypeInput] = useState<EmployerType>('private');
   const [expiryDateInput, setExpiryDateInput] = useState<string>(() =>
@@ -141,6 +145,16 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
 
   const filteredList = useMemo(() => {
     return evaluatedEmployers.filter(({ emp, state }) => {
+      if (classificationFilter === 'local_established' && emp.establishmentType !== 'local_established') {
+        return false;
+      }
+      if (classificationFilter === 'external_new' && emp.establishmentType === 'local_established') {
+        return false;
+      }
+      if (barangayFilter) {
+        const addr = `${emp.address || ''} ${emp.municipality || ''}`.toLowerCase();
+        if (!addr.includes(barangayFilter.toLowerCase())) return false;
+      }
       if (filter === 'all') return true;
       if (filter === 'pending_initial') {
         return (
@@ -160,7 +174,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
       if (filter === 'government_exempt') return state.isGovernmentExempt;
       return true;
     });
-  }, [evaluatedEmployers, filter]);
+  }, [evaluatedEmployers, filter, classificationFilter, barangayFilter]);
 
   const selectedItem =
     evaluatedEmployers.find((item) => item.emp.id === selectedEmployerId) ||
@@ -173,6 +187,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
   // Sync admin review controls whenever selected employer changes
   useEffect(() => {
     if (!selectedEmployer) return;
+    rightPanelRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     setEmployerTypeInput(selectedEmployer.employerType === 'government' ? 'government' : 'private');
     setExpiryDateInput(
       selectedEmployer.verificationExpiresAt
@@ -251,12 +266,12 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 font-body">
+    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] py-5 sm:py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4 font-body">
       {/* Header */}
-      <div className="bg-[var(--color-paper-2)] p-5 sm:p-6 rounded-2xl border border-[var(--color-rule)] shadow-xs space-y-4">
+      <div className="bg-[var(--color-paper-2)] p-4 sm:p-5 rounded-2xl border border-[var(--color-rule)] shadow-xs space-y-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--color-ink)]">
-            PESO Employer Verification &amp; 1-Year Smart Renewal Console
+            PESO Employer Verification &amp; <span className="whitespace-nowrap">1&#8209;Year</span> Smart Renewal Console
           </h1>
           <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-1">
             Review initial accreditations, fast-track annual permit renewals, government exemptions, and verification audit logs.
@@ -278,7 +293,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
                   active
                     ? 'bg-[var(--color-primary)] text-[var(--color-primary-ink)] border-[var(--color-primary)]'
                     : 'bg-[var(--color-paper)] text-[var(--color-ink)] border-[var(--color-rule)] hover:bg-[var(--color-paper-3)]'
@@ -290,12 +305,59 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
             );
           })}
         </div>
+
+        {/* Compact Classification & Barangay Filter Row */}
+        <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-[var(--color-rule)] text-xs">
+          <select
+            value={classificationFilter}
+            onChange={(e) => setClassificationFilter(e.target.value as any)}
+            aria-label="Filter by employer classification"
+            className="min-h-[40px] px-3 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] font-semibold outline-none focus:border-[#0B5FFF]"
+          >
+            <option value="all">All Classifications</option>
+            <option value="local_established">Established Local</option>
+            <option value="external_new">External / New</option>
+          </select>
+
+          <select
+            value={barangayFilter}
+            onChange={(e) => setBarangayFilter(e.target.value)}
+            aria-label="Filter by Roxas barangay"
+            className="min-h-[40px] px-3 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] font-semibold outline-none focus:border-[#0B5FFF]"
+          >
+            <option value="">All Roxas Barangays</option>
+            {[
+              'Bagumbayan', 'Cantil', 'Dangay', 'Happy Valley', 'Libertad', 'Libtong',
+              'Mabuhay', 'Maraska', 'Odiong', 'Paclasan', 'San Aquilino', 'San Isidro',
+              'San Jose', 'San Mariano', 'San Miguel', 'San Rafael', 'San Vicente',
+              'Sta. Cruz', 'Victoria', 'Little Tanauan',
+            ].map((b) => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {/* Main Split Layout (Desktop) / Stacked (Mobile) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Queue List (A-Z Alphabetical with Circular Letter Badges) */}
-        <div className="lg:col-span-4 space-y-4">
+      {/* Right-Driven Equal-Height Split Layout (Desktop) / Stacked (Mobile) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(360px,400px)_1fr] xl:grid-cols-[410px_1fr] gap-5 lg:items-stretch">
+        {/* Left Queue List (Matches Right Column Height Exactly via lg:absolute lg:inset-0) */}
+        <div className="relative min-w-0 lg:min-h-0">
+          <div className="lg:absolute lg:inset-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900 overflow-hidden shadow-xs">
+            {/* Compact Panel Header */}
+            <div className="shrink-0 px-4 py-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-white/[0.02]">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-900 dark:text-white">Employers</span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  {filteredList.length} shown
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                A–Z
+              </span>
+            </div>
+
+            {/* Scrollable List Area */}
+            <div className="flex-1 min-h-0 max-h-[420px] lg:max-h-none overflow-y-auto overscroll-contain p-3 space-y-3 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] dark:[scrollbar-color:#334155_transparent]">
           {filteredList.length === 0 ? (
             <div className="p-6 bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] text-center text-xs text-[var(--color-muted)]">
               No employers match this filter.
@@ -338,14 +400,22 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                               : 'bg-[var(--color-paper-2)] border-[var(--color-rule)] hover:border-[var(--color-ink)]/40'
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="font-bold text-sm text-[var(--color-ink)] truncate">
-                                {emp.companyName}
-                              </p>
-                              <p className="text-[11px] text-[var(--color-muted)] truncate">
-                                {emp.email}
-                              </p>
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <EmployerLogoFrame
+                                key={`${emp.id}-${emp.logoUrl || ''}`}
+                                logoUrl={emp.logoUrl}
+                                companyName={emp.companyName}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold text-sm text-[var(--color-ink)] line-clamp-2 leading-snug">
+                                  {emp.companyName}
+                                </p>
+                                <p className="text-[11px] text-[var(--color-muted)] truncate">
+                                  {emp.email}
+                                </p>
+                              </div>
                             </div>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
@@ -357,7 +427,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                                   ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
                                   : state.effectiveStatus === 'rejected'
                                   ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                                  : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                                  : 'bg-blue-50 dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
                               }`}
                             >
                               {state.effectiveStatus.replace(/_/g, ' ').toUpperCase()}
@@ -378,7 +448,7 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                                     : state.daysRemaining <= 7
                                     ? 'text-rose-600 dark:text-rose-400'
                                     : state.daysRemaining <= 30
-                                    ? 'text-amber-700 dark:text-amber-400'
+                                    ? 'text-[#1D4ED8] dark:text-blue-400'
                                     : 'text-[var(--color-muted)]'
                                 }`}
                               >
@@ -401,10 +471,15 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
               ));
             })()
           )}
+            </div>
+          </div>
         </div>
 
-        {/* Right Review Panel */}
-        <div className="lg:col-span-8 space-y-5">
+        {/* Right Review Panel (Natural Full Height — No Inner Scrollbar) */}
+        <div
+          ref={rightPanelRef}
+          className="flex flex-col gap-4 min-w-0"
+        >
           {!selectedEmployer || !selectedState ? (
             <div className="p-8 bg-[var(--color-paper-2)] rounded-2xl border border-[var(--color-rule)] text-center text-sm text-[var(--color-muted)]">
               Select an employer from the queue to inspect documents and manage verification validity.
@@ -414,16 +489,25 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
               {/* Employer Overview Card */}
               <div className="bg-[var(--color-paper-2)] p-5 sm:p-6 rounded-2xl border border-[var(--color-rule)] space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[var(--color-rule)]">
-                  <div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--color-ink)]">
-                      {selectedEmployer.companyName}
-                    </h2>
-                    <p className="text-xs text-[var(--color-muted)] mt-0.5">
-                      {selectedEmployer.representativeName || 'Representative not set'} ·{' '}
-                      {selectedEmployer.email} · {selectedEmployer.municipality || 'Roxas'}
-                    </p>
+                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                    <EmployerLogoFrame
+                      key={`${selectedEmployer.id}-${selectedEmployer.logoUrl || ''}`}
+                      logoUrl={selectedEmployer.logoUrl}
+                      companyName={selectedEmployer.companyName}
+                      size="lg"
+                      enableLightbox
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--color-ink)] truncate">
+                        {selectedEmployer.companyName}
+                      </h2>
+                      <p className="text-xs text-[var(--color-muted)] mt-0.5 break-words">
+                        {selectedEmployer.representativeName || 'Representative not set'} ·{' '}
+                        {selectedEmployer.email} · {selectedEmployer.municipality || 'Roxas'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-xs sm:text-right space-y-0.5">
+                  <div className="text-xs sm:text-right space-y-0.5 shrink-0">
                     <p className="font-semibold text-[var(--color-ink)]">
                       Verified: {formatShortDate(selectedState.verifiedAt)}
                     </p>
@@ -432,6 +516,34 @@ export const AdminVerificationsPage: React.FC<AdminVerificationsPageProps> = ({
                         ? 'Annual Renewal: Exempt (Government)'
                         : `Expires: ${formatShortDate(selectedState.expiresAt)}`}
                     </p>
+                  </div>
+                </div>
+
+                {/* Migrated Employer Metadata Strip (Classification, Branch In-Charge, Permit No., Active Vacancies) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-[var(--color-paper)] border border-[var(--color-rule)] text-xs">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Classification</span>
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1D4ED8] dark:bg-blue-500/15 dark:text-blue-300">
+                      {selectedEmployer.establishmentType === 'local_established' ? 'Established Local' : 'External / New'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Branch In-Charge</span>
+                    <span className="font-semibold text-[var(--color-ink)]">
+                      {selectedEmployer.authorizedBranchManager || selectedEmployer.representativeName || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Permit No.</span>
+                    <span className="font-mono font-semibold text-[var(--color-ink)]">
+                      {selectedEmployer.businessPermitNo || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Active Vacancies</span>
+                    <span className="font-bold text-[#0B5FFF] dark:text-blue-400 tabular-nums">
+                      {jobPosts.filter((j) => j.employerId === selectedEmployer.id && j.status === 'active').length}
+                    </span>
                   </div>
                 </div>
 

@@ -1,6 +1,16 @@
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { handleHealthCheck, handleResumeParsing, handleAtsResumeCheck, handleEnhanceResumeBullets } from './controllers/resumeController.js';
+import { handleCheckLraConflict, handleCreateLraEvent, handleUpdateLraEvent, handleCancelLraEvent } from './controllers/lraController.js';
+import {
+  handleGetReferralSettings,
+  handleCheckDuplicateReferral,
+  handleCreateReferralSlip,
+  handleLogReferralPrint,
+  handleVoidReferralSlip,
+  handleUpdateReturnSlip,
+  handleVerifyPublicReferral,
+} from './controllers/referralController.js';
 import {
   handleGetCurrentPesoStaff,
   handleListPesoStaff,
@@ -12,6 +22,8 @@ import {
   handleDeleteEmployerByHeadAdmin,
   handleDeleteSeekerByHeadAdmin,
   handleUpdateSeekerByHeadAdmin,
+  handleCreateManualReferralNote,
+  handleLogPesoExport,
 } from './controllers/pesoStaffController.js';
 
 export interface AppOptions {
@@ -258,6 +270,20 @@ export function createApp(options?: AppOptions): express.Express {
   // Unlisted Municipal PESO Staff Provisioning, Activation & Settings Routes
   app.get('/api/peso/staff/me', handleGetCurrentPesoStaff);
   app.post('/api/peso/staff/me/activate', rateLimitMiddleware, handleActivatePesoStaff);
+  app.post('/api/peso/staff/complete-first-login', rateLimitMiddleware, handleActivatePesoStaff);
+  app.post('/api/peso/referrals/manual-note', rateLimitMiddleware, handleCreateManualReferralNote);
+  app.post('/api/peso/exports', rateLimitMiddleware, handleLogPesoExport);
+  app.get('/api/peso/lra/check-conflict', handleCheckLraConflict);
+  app.post('/api/peso/lra', rateLimitMiddleware, handleCreateLraEvent);
+  app.patch('/api/peso/lra/:id', rateLimitMiddleware, handleUpdateLraEvent);
+  app.post('/api/peso/lra/:id/cancel', rateLimitMiddleware, handleCancelLraEvent);
+  app.get('/api/peso/referrals/settings', handleGetReferralSettings);
+  app.get('/api/peso/referrals/check-duplicate', handleCheckDuplicateReferral);
+  app.post('/api/peso/referrals', rateLimitMiddleware, handleCreateReferralSlip);
+  app.post('/api/peso/referrals/:id/log-print', rateLimitMiddleware, handleLogReferralPrint);
+  app.post('/api/peso/referrals/:id/void', rateLimitMiddleware, handleVoidReferralSlip);
+  app.patch('/api/peso/referrals/:id/return-slip', rateLimitMiddleware, handleUpdateReturnSlip);
+  app.get('/api/public/referrals/verify/:token', handleVerifyPublicReferral);
   app.patch('/api/peso/staff/me/preferences', rateLimitMiddleware, handleUpdatePesoPreferences);
   app.post('/api/peso/staff/me/change-password', rateLimitMiddleware, handleChangePesoPassword);
   app.get('/api/peso/staff', handleListPesoStaff);

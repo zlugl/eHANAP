@@ -37,7 +37,7 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
   const getRoleDot = (role: string) => {
     switch (role) {
       case 'admin':
-        return { dot: 'bg-amber-500', text: 'text-amber-800', label: 'PESO Admin' };
+        return { dot: 'bg-[#0B5FFF]', text: 'text-[#1D4ED8]', label: 'PESO Admin' };
       case 'employer':
         return { dot: 'bg-blue-500', text: 'text-blue-800', label: 'Employer' };
       case 'job_seeker':
@@ -58,9 +58,9 @@ export const AdminAuditLogsPage: React.FC<{ onNavigate: (view: string) => void }
     }
     if (action.includes('CHANGED') || action.includes('UPDATED') || action.includes('REVIEW')) {
       return {
-        dot: 'bg-amber-500',
-        text: 'text-amber-800',
-        bg: 'bg-amber-50/70 border-amber-200/60',
+        dot: 'bg-[#0B5FFF]',
+        text: 'text-[#1D4ED8]',
+        bg: 'bg-blue-50/70 border-blue-200/60',
       };
     }
     if (action.includes('SUBMITTED') || action.includes('ISSUED') || action.includes('SCHEDULED')) {

@@ -85,7 +85,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
             onClick={() => onNavigate('admin-dashboard')}
             className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
-            ← Back to Admin Center
+            
           </button>
         </div>
       </div>
@@ -100,7 +100,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
             placeholder="Search position or employer..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-slate-900"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#0B5FFF] text-slate-900"
           />
         </div>
 
@@ -109,7 +109,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
           <select
             value={selectedMunicipality}
             onChange={e => setSelectedMunicipality(e.target.value)}
-            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 text-slate-800 font-medium"
+            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0B5FFF] text-slate-800 font-medium"
           >
             <option value="">All Roxas Barangays</option>
             {ORIENTAL_MINDORO_MUNICIPALITIES.map(m => (
@@ -123,7 +123,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
           <select
             value={selectedCategory}
             onChange={e => setSelectedCategory(e.target.value)}
-            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 text-slate-800 font-medium"
+            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0B5FFF] text-slate-800 font-medium"
           >
             <option value="">All Job Categories</option>
             {JOB_CATEGORIES.map(c => (
@@ -156,7 +156,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
             <span>Showing <strong className="text-slate-900">{filteredJobs.length}</strong> Vacancies</span>
-            <span>Oriental Mindoro PESO Registry</span>
+            <span>Roxas PESO Registry</span>
           </div>
 
           {filteredJobs.length === 0 ? (
@@ -247,7 +247,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
 
                 <span className={`px-2.5 py-1 rounded-lg text-xs font-black uppercase ${
                   selectedJob.status === 'active' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
-                  selectedJob.status === 'for_compliance' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
+                  selectedJob.status === 'for_compliance' ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200' :
                   selectedJob.status === 'pending_approval' ? 'bg-blue-100 text-blue-800 border border-blue-300' :
                   selectedJob.status === 'rejected' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
                   'bg-slate-200 text-slate-700'
@@ -258,9 +258,9 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
 
               {/* Remarks alert if present */}
               {selectedJob.complianceRemarks && (
-                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-1">
-                  <p className="font-bold text-amber-900">PESO Review Remarks:</p>
-                  <p className="text-amber-800">{selectedJob.complianceRemarks}</p>
+                <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 text-xs space-y-1">
+                  <p className="font-bold text-slate-900">PESO Review Remarks:</p>
+                  <p className="text-[#1D4ED8]">{selectedJob.complianceRemarks}</p>
                 </div>
               )}
 
@@ -327,7 +327,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                   value={reviewRemarks}
                   onChange={e => setReviewRemarks(e.target.value)}
                   placeholder="Optional review notes or compliance instructions for employer..."
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#0B5FFF]"
                 />
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -345,7 +345,7 @@ export const AdminJobsPage: React.FC<AdminJobsPageProps> = ({ onNavigate }) => {
                       }
                       handleReviewAction('for_compliance');
                     }}
-                    className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-amber-500"
+                    className="px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 font-bold rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0B5FFF]"
                   >
                     Return for Compliance
                   </button>

@@ -363,7 +363,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             <ShieldAlert
               className={`w-4 h-4 shrink-0 ${
                 employerVerificationStats.pendingCount > 0
-                  ? 'text-amber-600 dark:text-amber-400'
+                  ? 'text-[#0B5FFF] dark:text-blue-400'
                   : 'text-[#059669] dark:text-[#34D399]'
               }`}
               aria-hidden="true"
@@ -374,7 +374,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </p>
           <p className="text-[11px] text-[var(--color-muted)] truncate">
             {employerVerificationStats.expiringSoonCount > 0 ? (
-              <span className="text-amber-700 dark:text-amber-400 font-medium">
+              <span className="text-[#1D4ED8] dark:text-blue-400 font-medium">
                 {employerVerificationStats.expiringSoonCount} expiring within 30d
               </span>
             ) : employerVerificationStats.pendingCount > 0 ? (
@@ -504,7 +504,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             {formatEmployerLocation(emp.barangay, emp.municipality)}
                           </p>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 shrink-0">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1D4ED8] dark:bg-blue-500/15 dark:text-blue-300 shrink-0">
                           {state.effectiveStatus === 'renewal_pending' ? 'RENEWAL PENDING' : 'PENDING'}
                         </span>
                       </div>
@@ -760,7 +760,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     (log.actorName || '').trim() &&
                     (log.actorName || '').trim().toLowerCase() !== 'peso admin'
                       ? log.actorName.trim()
-                      : (log as any).targetName || log.actorName || 'System User';
+                      : (log as any).targetName || log.actorName || 'PESO Officer';
                   const detailText = (log.details || log.action || 'Updated municipal record')
                     .replace(/PESO Oriental Mindoro/gi, 'Municipal PESO of Roxas')
                     .trim();

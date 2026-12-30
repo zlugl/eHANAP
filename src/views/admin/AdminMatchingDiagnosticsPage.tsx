@@ -276,7 +276,7 @@ export const AdminMatchingDiagnosticsPage: React.FC = () => {
                   {result.meetsMinimum ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   ) : (
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#0B5FFF]" />
                   )}
                   {result.matchScore}%
                 </span>

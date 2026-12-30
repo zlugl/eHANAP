@@ -304,7 +304,7 @@ export const SeekerDetailDrawer: React.FC<SeekerDetailDrawerProps> = ({
 
         {/* Action Strip */}
         <div className="px-5 py-3 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center gap-2">
-          {isHeadAdmin && (
+          {isHeadAdmin && seeker.isWalkIn && (
             <button
               type="button"
               onClick={() => {
@@ -318,8 +318,13 @@ export const SeekerDetailDrawer: React.FC<SeekerDetailDrawerProps> = ({
               }`}
             >
               <Pencil className="w-3.5 h-3.5" />
-              {isEditing ? 'Cancel Editing' : 'Edit Details'}
+              {isEditing ? 'Cancel Editing' : 'Edit Walk-In Details'}
             </button>
+          )}
+          {!seeker.isWalkIn && (
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-2">
+              Online seeker profile (read-only per RA 10173 ownership)
+            </span>
           )}
           <button
             type="button"
