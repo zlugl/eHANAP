@@ -69,7 +69,6 @@ import { MobileTopHeader } from './components/layout/MobileTopHeader';
 import { MobileRoleQuickNav } from './components/navbar/MobileRoleQuickNav';
 import { ViewportModeProvider, useViewportMode } from './hooks/useViewportMode';
 import { SeekerBookmarksModal } from './components/SeekerBookmarksModal';
-import { PrivacyNoticeBanner } from './components/PrivacyNoticeBanner';
 import { GoogleRolePromptModal } from './components/GoogleRolePromptModal';
 import { LoginSuccessToast } from './components/LoginSuccessToast';
 
@@ -1147,9 +1146,6 @@ function AppContent() {
 
             {/* Toast Notification Container */}
             <JobMatchToastContainer onNavigate={handleNavigate} />
-
-            {/* Dismissible RA 10173 Data Privacy & Local Storage Notice */}
-            <PrivacyNoticeBanner onOpenPrivacyPolicy={() => handleNavigate('privacy-policy')} />
 
             {/* Footer (hidden on all /peso-portal views and Seeker setup wizard) */}
             {!isStandalonePesoAuth &&
