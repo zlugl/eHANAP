@@ -643,3 +643,9 @@ select:-webkit-autofill {
 .ats-resume-sheet div {
   font-family: 'Inter', Helvetica, Arial, sans-serif !important;
 }
+
+/* Suppress native Microsoft Edge password reveal/clear icons so only eHANAP's single custom toggle renders */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
