@@ -317,7 +317,7 @@ export const JobOfferView: React.FC<JobOfferViewProps> = ({
                     PESO Verified Employer
                   </span>
                   {(fullJobPost?.isUrgent || job.isUrgent) && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-orange-500/30 text-orange-100 border border-orange-300/40 px-2 py-0.5 rounded-full">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-500/30 text-blue-100 border border-blue-300/40 px-2 py-0.5 rounded-full">
                       URGENT HIRING
                     </span>
                   )}

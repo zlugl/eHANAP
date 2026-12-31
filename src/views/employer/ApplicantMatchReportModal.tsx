@@ -114,9 +114,9 @@ export const ApplicantMatchReportModal: React.FC<ApplicantMatchReportModalProps>
     }
     if (score >= 50) {
       return {
-        bar: 'bg-amber-500',
-        text: 'text-amber-700',
-        badge: 'bg-amber-50 text-amber-800 border-amber-200',
+        bar: 'bg-blue-500',
+        text: 'text-blue-700',
+        badge: 'bg-blue-50 text-blue-800 border-blue-200',
         tier: 'Moderate (50-79%)',
       };
     }
@@ -195,7 +195,7 @@ export const ApplicantMatchReportModal: React.FC<ApplicantMatchReportModalProps>
                       : outcome === 'QUALIFIED'
                       ? 'bg-blue-100 text-blue-900 border-blue-300'
                       : outcome === 'MODERATELY_QUALIFIED' || outcome === 'MODERATELY QUALIFIED'
-                      ? 'bg-amber-100 text-amber-900 border-amber-300'
+                      ? 'bg-blue-100 text-blue-900 border-blue-300'
                       : 'bg-rose-100 text-rose-900 border-rose-300'
                   }`}>
                     {outcome.replace(/_/g, ' ')}
@@ -332,17 +332,17 @@ export const ApplicantMatchReportModal: React.FC<ApplicantMatchReportModalProps>
           {/* Qualification Gaps Callout */}
           {matchResult.missingQualifications && matchResult.missingQualifications.length > 0 && (
             <div className="space-y-2">
-              <h5 className="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <h5 className="text-xs font-black text-blue-900 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-blue-600" />
                 Qualification Gaps & Growth Areas ({matchResult.missingQualifications.length})
               </h5>
               <div className="space-y-1.5">
                 {matchResult.missingQualifications.map((gap, idx) => (
-                  <div key={`gap-${idx}`} className="p-3 rounded-xl border border-amber-200/90 bg-amber-50/50 text-xs flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div key={`gap-${idx}`} className="p-3 rounded-xl border border-blue-200/90 bg-blue-50/50 text-xs flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-bold text-amber-950">{gap}</p>
-                      <p className="text-[11px] text-amber-800 mt-0.5">Applicant qualification variance noted by automated decision tree assessment.</p>
+                      <p className="font-bold text-slate-900">{gap}</p>
+                      <p className="text-[11px] text-blue-800 mt-0.5">Applicant qualification variance noted by automated decision tree assessment.</p>
                     </div>
                   </div>
                 ))}

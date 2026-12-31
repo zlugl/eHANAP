@@ -31,7 +31,7 @@ export const ResumesSection: React.FC<ResumesSectionProps> = ({
             onClick={onOpenResumeBuilder}
             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-300" />
             <span>Build Resume</span>
           </button>
           <button

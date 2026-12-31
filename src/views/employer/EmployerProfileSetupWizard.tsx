@@ -749,13 +749,13 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
             </div>
 
             {/* Prominent PESO Verification Policy Warning & Optional Skip Explanation */}
-            <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex items-start gap-3.5 text-xs text-amber-950 shadow-xs">
-              <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-4 bg-blue-50 border-2 border-blue-300 rounded-2xl flex items-start gap-3.5 text-xs text-slate-900 shadow-xs">
+              <ShieldAlert className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold text-amber-900 text-sm">
+                <p className="font-bold text-blue-900 text-sm">
                   Verification Required Before Posting Job Vacancies
                 </p>
-                <p className="text-amber-800 leading-relaxed">
+                <p className="text-blue-800 leading-relaxed">
                   <strong>PESO-LGU Oriental Mindoro</strong> reviews your uploaded business documents before unlocking job vacancy posting. If you do not have your files ready right now, you may click <strong>&ldquo;Skip for now / Continue later&rdquo;</strong> to access your Employer Dashboard with an <strong>Incomplete</strong> status and upload your documents later in the <strong>Profile</strong> tab.
                 </p>
               </div>
@@ -1036,12 +1036,12 @@ export const EmployerProfileSetupWizard: React.FC<EmployerProfileSetupWizardProp
               </p>
             </div>
 
-            <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-left text-xs text-amber-900 space-y-1.5">
-              <p className="font-bold flex items-center gap-1.5 text-amber-950">
-                <Info className="w-4 h-4 text-amber-600" />
+            <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl text-left text-xs text-blue-900 space-y-1.5">
+              <p className="font-bold flex items-center gap-1.5 text-slate-900">
+                <Info className="w-4 h-4 text-blue-600" />
                 Ano ang susunod na hakbang?
               </p>
-              <ul className="list-disc list-inside space-y-1 text-amber-800 text-[11px]">
+              <ul className="list-disc list-inside space-y-1 text-blue-800 text-[11px]">
                 <li>Aabisuhan kayo sa eHANAP notifications kapag na-verify na ang inyong account.</li>
                 <li>Kapag verified na, magkakaroon na kayo ng buong access para makapag-post ng job vacancies.</li>
                 <li>Maaari na ninyong i-explore ang inyong employer dashboard.</li>

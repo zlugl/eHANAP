@@ -414,7 +414,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                               : inv.status === 'cancelled' || inv.status === 'declined'
                               ? 'bg-rose-100 text-rose-800 border border-rose-200 line-through dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700'
                               : inv.status === 'rescheduled' || inv.status === 'reschedule_requested'
-                              ? 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                              ? 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-slate-900/60 dark:text-blue-200 dark:border-blue-700'
                               : 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
                           }`}
                         >
@@ -437,7 +437,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] text-[var(--color-muted)] pt-2 border-t border-[var(--color-rule)]">
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Scheduled</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Confirmed / Accepted</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Rescheduled</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Rescheduled</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Cancelled</span>
           </div>
 
@@ -530,7 +530,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                           : inv.status === 'cancelled' || inv.status === 'declined'
                           ? 'bg-rose-50 text-rose-800 border-rose-300'
                           : inv.status === 'rescheduled' || inv.status === 'reschedule_requested'
-                          ? 'bg-amber-50 text-amber-800 border-amber-300'
+                          ? 'bg-blue-50 text-blue-800 border-blue-300'
                           : 'bg-indigo-50 text-indigo-800 border-indigo-300'
                       }`}>
                         {inv.status.replace(/_/g, ' ')}
@@ -581,7 +581,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
 
                       {prepNotes && (
                         <div className="pt-1.5 border-t border-slate-200/60 flex items-start gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
                           <div>
                             <span className="text-[10px] text-slate-400 font-bold uppercase block">
                               Preparation Notes &amp; Instructions
@@ -698,7 +698,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveRescheduleInterviewId(activeRescheduleInterviewId === inv.id ? null : inv.id)}
-                          className="py-1.5 px-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg transition-colors flex items-center gap-1"
+                          className="py-1.5 px-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg transition-colors flex items-center gap-1"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Request Reschedule</span>
@@ -708,8 +708,8 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
 
                     {/* Seeker Reschedule Drawer */}
                     {userRole === 'job_seeker' && activeRescheduleInterviewId === inv.id && (
-                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-xs">
-                        <p className="font-bold text-amber-900">Propose New Date &amp; Reason (ALL CAPS)</p>
+                      <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2 text-xs">
+                        <p className="font-bold text-blue-900">Propose New Date &amp; Reason (ALL CAPS)</p>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="text-[10px] font-bold text-slate-700 block">Preferred Date</label>
@@ -741,7 +741,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSeekerReschedule(inv.id)}
-                          className="w-full py-1.5 bg-amber-700 text-white font-bold rounded-lg"
+                          className="w-full py-1.5 bg-blue-700 text-white font-bold rounded-lg"
                         >
                           Send Reschedule Request
                         </button>

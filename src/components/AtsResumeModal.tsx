@@ -54,7 +54,7 @@ function getScoreBadgeClasses(score: number): string {
     return 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800';
   }
   if (score >= 55) {
-    return 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800';
+    return 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-slate-900/60 border-blue-200 dark:border-blue-800';
   }
   return 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800';
 }
@@ -75,7 +75,7 @@ function getGradeBadgeClasses(grade: string): string {
     case 'B':
       return 'bg-blue-600 text-white';
     case 'C':
-      return 'bg-amber-600 text-white';
+      return 'bg-blue-600 text-white';
     default:
       return 'bg-rose-600 text-white';
   }
@@ -670,7 +670,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
           )}
 
           {infoNotice && (
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-slate-900/40 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{infoNotice}</span>
             </div>
@@ -842,7 +842,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
               {/* 3. Missing Keywords & Actionable Fixes */}
               <section className="p-4 rounded-2xl bg-[#F7F7F8] dark:bg-[#20232A] border border-[#EAEAEA] dark:border-[#2A2D36] space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#111111] dark:text-[#F3F4F6] flex items-center gap-1.5">
-                  <Target className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                   <span>Missing Keywords &amp; Actionable Fixes</span>
                 </h3>
 
@@ -855,7 +855,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
                       {activeResult.missingKeywords.map((kw, idx) => (
                         <span
                           key={idx}
-                          className="px-2.5 py-1 rounded-full bg-amber-100/80 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-800 text-[11px] font-semibold"
+                          className="px-2.5 py-1 rounded-full bg-blue-100/80 dark:bg-slate-900/60 text-blue-900 dark:text-blue-200 border border-blue-300/80 dark:border-blue-800 text-[11px] font-semibold"
                         >
                           + {kw}
                         </span>
@@ -871,7 +871,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
                         key={idx}
                         className="p-3 rounded-xl bg-[#FFFFFF] dark:bg-[#17191E] border border-[#EAEAEA] dark:border-[#2A2D36] flex items-start gap-2.5 text-xs text-[#374151] dark:text-[#D1D5DB]"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+                        <Sparkles className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>{rec}</span>
                       </div>
                     ))}
@@ -910,7 +910,7 @@ export const AtsResumeModal: React.FC<AtsResumeModalProps> = ({
                               sec.score >= 80
                                 ? 'bg-emerald-500'
                                 : sec.score >= 60
-                                ? 'bg-amber-500'
+                                ? 'bg-blue-500'
                                 : 'bg-rose-500'
                             }`}
                             style={{ width: `${Math.min(100, Math.max(0, sec.score))}%` }}

@@ -556,16 +556,16 @@ html[data-theme="dark"] .text-emerald-700 {
   color: #6EE7B7 !important;
 }
 
-html[data-theme="dark"] .bg-amber-50 {
+html[data-theme="dark"] .bg-blue-50 {
   background-color: rgba(245, 158, 11, 0.14) !important;
 }
 
-html[data-theme="dark"] .border-amber-200 {
+html[data-theme="dark"] .border-blue-200 {
   border-color: rgba(251, 191, 36, 0.32) !important;
 }
 
-html[data-theme="dark"] .text-amber-800,
-html[data-theme="dark"] .text-amber-700 {
+html[data-theme="dark"] .text-blue-800,
+html[data-theme="dark"] .text-blue-700 {
   color: #FCD34D !important;
 }
 

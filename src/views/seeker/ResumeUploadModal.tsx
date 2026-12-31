@@ -896,19 +896,19 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({ isOpen, on
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-amber-500" /> 6. Certifications & Licensures ({certifications.length})
+                      <Award className="w-3.5 h-3.5 text-blue-500" /> 6. Certifications & Licensures ({certifications.length})
                     </span>
                     <span className="text-[10px] text-slate-400">TESDA NC II, PRC, etc.</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 p-2 bg-white border border-slate-200 rounded-lg min-h-10 items-center">
                     {certifications.map(c => (
-                      <span key={c} className="px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-lg text-xs font-medium flex items-center gap-1">
+                      <span key={c} className="px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-lg text-xs font-medium flex items-center gap-1">
                         {c}
                         <button 
                           type="button" 
                           onClick={() => handleRemoveCert(c)} 
-                          className="text-amber-700 hover:text-rose-600 cursor-pointer"
+                          className="text-blue-700 hover:text-rose-600 cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                         </button>

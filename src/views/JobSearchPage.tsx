@@ -39,7 +39,7 @@ const LOGO_THEMES = [
   { bg: 'bg-slate-900 text-white', letter: 'S' },
   { bg: 'bg-slate-800 text-white', letter: 'C' },
   { bg: 'bg-emerald-800 text-white', letter: 'M' },
-  { bg: 'bg-amber-800 text-white', letter: 'F' },
+  { bg: 'bg-blue-800 text-white', letter: 'F' },
   { bg: 'bg-rose-900 text-white', letter: 'H' },
   { bg: 'bg-blue-900 text-white', letter: 'T' },
   { bg: 'bg-indigo-950 text-white', letter: 'P' },

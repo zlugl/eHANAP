@@ -25,7 +25,7 @@ export const CertificationsSection: React.FC<CertificationsSectionProps> = ({
         <button
           type="button"
           onClick={onOpenAddCert}
-          className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add Certificate</span>
@@ -61,7 +61,7 @@ export const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                         date: cert.dateObtained || cert.date
                       })
                     }
-                    className="mt-1.5 text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="mt-1.5 text-[10px] font-bold text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Eye className="w-3 h-3" /> View Certificate Proof
                   </button>
@@ -71,7 +71,7 @@ export const CertificationsSection: React.FC<CertificationsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenEditCert(cert)}
-                  className="p-1.5 text-slate-500 hover:text-amber-600 rounded-lg hover:bg-white cursor-pointer"
+                  className="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg hover:bg-white cursor-pointer"
                   title="Edit"
                 >
                   <Edit2 className="w-4 h-4" />

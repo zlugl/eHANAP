@@ -160,16 +160,16 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
 
       {/* Actionable Verification Status Banners on Employer Dashboard */}
       {!canPostJobs && (currentEmployerProfile.status === 'incomplete' || !hasUploadedDocs) && (
-        <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-amber-950 shadow-2xs">
+        <div className="p-4 bg-blue-50 border-2 border-blue-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-900 shadow-2xs">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 bg-amber-500 text-white rounded-xl shrink-0">
+            <div className="p-2.5 bg-blue-500 text-white rounded-xl shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-black text-amber-950 text-sm">
+              <p className="font-black text-slate-900 text-sm">
                 Incomplete Profile / Missing Verification Documents — Job Posting Locked
               </p>
-              <p className="text-amber-900 mt-0.5 font-medium leading-relaxed">
+              <p className="text-blue-900 mt-0.5 font-medium leading-relaxed">
                 Complete your company profile and upload your business documents in the Profile tab to apply for PESO/LGU verification before posting jobs.
               </p>
             </div>
@@ -177,7 +177,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           <button
             type="button"
             onClick={() => onNavigate('employer-profile')}
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shrink-0 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shrink-0 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
           >
             <span>Open Profile Tab</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -333,10 +333,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-600 mb-1">Scheduled Interviews</p>
-            <Calendar className="w-4 h-4 text-amber-600" />
+            <Calendar className="w-4 h-4 text-blue-600" />
           </div>
-          <p className="text-2xl font-black text-amber-600 mt-1 tabular-nums">{upcomingInterviews.length}</p>
-          <p className="text-[11px] text-amber-700 font-bold mt-1">Active coordination calls</p>
+          <p className="text-2xl font-black text-blue-600 mt-1 tabular-nums">{upcomingInterviews.length}</p>
+          <p className="text-[11px] text-blue-700 font-bold mt-1">Active coordination calls</p>
         </div>
       </div>
 
@@ -383,10 +383,10 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
             role="button"
             tabIndex={0}
             onClick={() => onNavigate('employer-applicants', { status: 'reviewed' })}
-            className="p-3 bg-slate-50 hover:bg-amber-50 rounded-2xl border border-slate-200 cursor-pointer transition-colors hover:border-amber-300 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:scale-95"
+            className="p-3 bg-slate-50 hover:bg-blue-50 rounded-2xl border border-slate-200 cursor-pointer transition-colors hover:border-blue-300 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] active:scale-95"
           >
-            <span className="text-xs font-semibold text-amber-800 block">Reviewed</span>
-            <span className="text-xl font-black text-amber-700 tabular-nums">{reviewedCount}</span>
+            <span className="text-xs font-semibold text-blue-800 block">Reviewed</span>
+            <span className="text-xl font-black text-blue-700 tabular-nums">{reviewedCount}</span>
             <span className="text-[10px] text-slate-500 block truncate">ATS / Screening</span>
           </div>
 
@@ -481,9 +481,9 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
                       <div className="flex items-center gap-3">
                         {/* Rank Badge */}
                         <div className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 tabular-nums ${
-                          rank === 1 ? 'bg-amber-400 text-amber-950 ring-2 ring-amber-200 font-black' :
+                          rank === 1 ? 'bg-blue-400 text-slate-900 ring-2 ring-blue-200 font-black' :
                           rank === 2 ? 'bg-slate-200 text-slate-900 font-bold' :
-                          rank === 3 ? 'bg-amber-700 text-white font-bold' :
+                          rank === 3 ? 'bg-blue-700 text-white font-bold' :
                           'bg-slate-100 text-slate-700 font-semibold'
                         }`}>
                           #{rank}
@@ -720,7 +720,7 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-amber-600" />
+                <Calendar className="w-4 h-4 text-blue-600" />
                 Upcoming Interviews ({upcomingInterviews.length})
               </h2>
 
@@ -740,16 +740,16 @@ export const EmployerDashboard: React.FC<EmployerDashboardProps> = ({ onNavigate
             ) : (
               <div className="space-y-2.5">
                 {upcomingInterviews.slice(0, 3).map(interview => (
-                  <div key={interview.id} className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 text-xs space-y-1">
+                  <div key={interview.id} className="p-3 bg-blue-50/60 rounded-xl border border-blue-200/80 text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <p className="font-bold text-slate-900 uppercase">{interview.applicantName}</p>
-                      <span className="text-xs font-semibold bg-amber-200 text-amber-900 px-2 py-0.5 rounded uppercase">
+                      <span className="text-xs font-semibold bg-blue-200 text-blue-900 px-2 py-0.5 rounded uppercase">
                         {(interview.interviewType || interview.format || 'video').replace(/_/g, ' ')}
                       </span>
                     </div>
                     <p className="text-slate-600 text-[11px]">Position: {interview.jobTitle}</p>
                     <p className="text-slate-500 font-medium text-[11px] flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-amber-600" />
+                      <Clock className="w-3 h-3 text-blue-600" />
                       {interview.date || (interview as any).scheduledDate} at {interview.time || (interview as any).scheduledTime}
                     </p>
                   </div>

@@ -321,7 +321,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                     <span
                       className={`w-3.5 h-3.5 rounded-full border-2 bg-[#FFFFFF] flex items-center justify-center ${
                         stage.tone === 'amber'
-                          ? 'border-amber-500'
+                          ? 'border-blue-500'
                           : stage.tone === 'green'
                           ? 'border-emerald-600'
                           : 'border-[#111111]'
@@ -330,7 +330,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
                           stage.tone === 'amber'
-                            ? 'bg-amber-500'
+                            ? 'bg-blue-500'
                             : stage.tone === 'green'
                             ? 'bg-emerald-600'
                             : 'bg-[#111111]'
@@ -380,7 +380,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : stage.metaPill === 'Reschedule Requested' ||
                               stage.metaPill === 'Awaiting Confirmation'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
                             : 'bg-[#F7F7F8] text-[#6B7280] border-[#EAEAEA]'
                         }`}
                       >
@@ -400,7 +400,7 @@ export const ApplicationStatusTracker: React.FC<ApplicationStatusTrackerProps> =
                   )}
 
                   {stage.note && stage.state !== 'upcoming' && (
-                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[12px] px-3 py-2 mt-2">
+                    <p className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-[12px] px-3 py-2 mt-2">
                       {stage.note}
                     </p>
                   )}

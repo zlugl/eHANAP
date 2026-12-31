@@ -275,7 +275,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
               onClick={() => setStatusFilter('archived')}
               className={`px-3 py-1.5 rounded-xl font-bold transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
                 statusFilter === 'archived'
-                  ? 'bg-amber-600 text-white shadow-2xs'
+                  ? 'bg-blue-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -287,7 +287,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
               onClick={() => setStatusFilter('pending_approval')}
               className={`px-3 py-1.5 rounded-xl font-bold transition-colors shrink-0 cursor-pointer active:scale-95 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
                 statusFilter === 'pending_approval'
-                  ? 'bg-amber-600 text-white shadow-2xs'
+                  ? 'bg-blue-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -346,7 +346,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                         job.status === 'active' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
                         job.status === 'closed' ? 'bg-slate-100 text-slate-700 border border-slate-200' :
-                        job.status === 'archived' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                        job.status === 'archived' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
                         'bg-blue-100 text-blue-800 border border-blue-200'
                       }`}>
                         {job.status.replace(/_/g, ' ')}
@@ -374,7 +374,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
                       className={`text-xs font-bold px-2.5 py-1 rounded-xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
                         job.status === 'active' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' :
                         job.status === 'closed' ? 'bg-slate-100 border-slate-300 text-slate-700' :
-                        'bg-amber-50 border-amber-300 text-amber-800'
+                        'bg-blue-50 border-blue-300 text-blue-800'
                       }`}
                     >
                       <option value="active">Active (Open)</option>
@@ -422,7 +422,7 @@ export const EmployerJobsPage: React.FC<EmployerJobsPageProps> = ({ onNavigate, 
                       {job.acceptedEducationLevels.map((lvl, lIdx) => (
                         <span
                           key={lIdx}
-                          className="font-semibold bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md text-amber-900"
+                          className="font-semibold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-blue-900"
                         >
                           {lvl}
                         </span>

@@ -72,7 +72,7 @@ export const SeekerMatchReadinessModal: React.FC<SeekerMatchReadinessModalProps>
                   {item.isComplete ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   ) : (
-                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Missing</span>
+                    <span className="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">Missing</span>
                   )}
                 </div>
               ))}

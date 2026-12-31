@@ -174,7 +174,7 @@ export const JobMatchToastContainer: React.FC<JobMatchToastContainerProps> = ({ 
   const iconWrapperClass = isSuccess
     ? 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400'
     : isErrorOrAlert
-    ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400'
+    ? 'bg-blue-50 dark:bg-slate-900/70 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400'
     : isInterview
     ? 'bg-sky-50 dark:bg-sky-950/70 border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400'
     : 'bg-[#F7F7F8] dark:bg-[#20232A] border-[#EAEAEA] dark:border-[#2A2D36] text-[#111111] dark:text-[#F3F4F6]';

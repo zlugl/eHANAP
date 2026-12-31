@@ -141,7 +141,7 @@ export const EmployerSalaryChart: React.FC<EmployerSalaryChartProps> = ({ myJobs
             </div>
             <div className="flex justify-between items-center text-slate-300">
               <span>Maximum Salary:</span>
-              <span className="font-mono font-bold text-amber-400">₱{data.max.toLocaleString()}</span>
+              <span className="font-mono font-bold text-blue-400">₱{data.max.toLocaleString()}</span>
             </div>
             <div className="flex justify-between items-center text-slate-400 pt-1 border-t border-slate-800">
               <span>Oriental Mindoro Benchmark:</span>
@@ -219,8 +219,8 @@ export const EmployerSalaryChart: React.FC<EmployerSalaryChartProps> = ({ myJobs
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-amber-50 to-slate-50 p-4 rounded-2xl border border-amber-100 space-y-1">
-          <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block">Monthly Payroll Allocation</span>
+        <div className="bg-gradient-to-br from-blue-50 to-slate-50 p-4 rounded-2xl border border-blue-100 space-y-1">
+          <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider block">Monthly Payroll Allocation</span>
           <p className="text-xl font-black text-slate-900 font-mono">
             ₱{totalEstimatedPayroll.toLocaleString()}
           </p>
@@ -255,7 +255,7 @@ export const EmployerSalaryChart: React.FC<EmployerSalaryChartProps> = ({ myJobs
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-xs bg-indigo-500 inline-block"></span> Average Offer</span>
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-xs bg-emerald-400 inline-block"></span> Max Cap</span>
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-xs bg-slate-400 inline-block"></span> Min Starting</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-amber-500 inline-block"></span> Provincial Benchmark</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-blue-500 inline-block"></span> Provincial Benchmark</span>
             </span>
           </div>
 

@@ -293,14 +293,14 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
         ...(extracted.softSkills || []),
       ];
       if (rawSkills.length > 0) {
-        const distributed = distributeExtractedSkills(rawSkills);
+        const distributed = distributeExtractedSkills(extracted);
         setExtractedSkills({
-          trade: distributed.trade || [],
-          admin: distributed.admin || [],
-          service: distributed.service || [],
-          sales: distributed.sales || [],
-          it: distributed.it || [],
-          soft: distributed.soft || [],
+          trade: distributed.tradeSkills || [],
+          admin: distributed.adminSkills || [],
+          service: distributed.serviceSkills || [],
+          sales: distributed.salesSkills || [],
+          it: distributed.itSkills || [],
+          soft: distributed.softSkills || [],
         });
       }
 
@@ -411,7 +411,7 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
       const targetId = currentSeekerProfile?.id || currentUser?.id;
       if (targetId) {
         await updateJobSeekerProfile(targetId, payload);
-        markProfileCompletedInStorage(targetId, 'job_seeker', currentUser?.email);
+        markProfileCompletedInStorage([targetId, currentUser?.id, currentUser?.email], 'job_seeker');
       }
 
       if (currentUser?.id) {
@@ -1026,7 +1026,7 @@ export const SeekerProfileSetupWizard: React.FC<SeekerProfileSetupWizardProps> =
                   <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] dark:[scrollbar-color:#334155_transparent]">
                     {[...filteredJobTitles]
                       .sort((a, b) => {
-                        const courseLower = (course || '').toLowerCase();
+                        const courseLower = (primaryDegree || '').toLowerCase();
                         if (!courseLower) return 0;
                         const tokens = courseLower
                           .split(/[\s,/()-]+/)

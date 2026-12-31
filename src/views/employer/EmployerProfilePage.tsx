@@ -498,7 +498,7 @@ export const EmployerProfilePage: React.FC<EmployerProfilePageProps> = ({ onNavi
       <span>Verification Action Required</span>
     </span>
   ) : isIncomplete ? (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold">
       <span>Missing Verification Docs</span>
     </span>
   ) : isPendingVerification ? (

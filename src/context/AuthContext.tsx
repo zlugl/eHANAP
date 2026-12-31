@@ -28,7 +28,9 @@ import { useToast } from './ToastContext';
 
 export interface AuthContextType {
   currentUser: User | null;
+  user: User | null;
   currentRole: UserRole | null;
+  isHeadAdmin: boolean;
   isAuthenticated: boolean;
   hasAdminAccount: boolean;
   users: User[];
@@ -84,6 +86,7 @@ export interface AuthContextType {
     user?: User;
     seekerProfile?: JobSeekerProfile;
     employerProfile?: EmployerProfile;
+    needsEmailConfirmation?: boolean;
     error?: string;
   };
   sendOtp: (identifier: string, channel?: 'email' | 'mobile' | string) => { success: boolean; code?: string; error?: string };
@@ -1227,12 +1230,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const currentRole = useMemo(() => currentUser?.role || null, [currentUser]);
   const isAuthenticated = useMemo(() => Boolean(currentUser), [currentUser]);
+  const isHeadAdmin = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'admin') return false;
+    return (
+      currentUser.pesoRole === 'peso_head_admin' ||
+      Boolean((currentUser as any).isHeadAdmin) ||
+      (currentUser.email || '').trim().toLowerCase() === 'peso.roxasormin@gmail.com'
+    );
+  }, [currentUser]);
 
   return (
     <AuthContext.Provider
       value={{
         currentUser,
+        user: currentUser,
         currentRole,
+        isHeadAdmin,
         isAuthenticated,
         hasAdminAccount,
         users,

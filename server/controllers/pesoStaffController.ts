@@ -1405,13 +1405,13 @@ export async function handleUpdateSeekerByHeadAdmin(req: Request, res: Response)
     }
 
     const targetLabel = `${updatedRow?.first_name || existing.first_name || ''} ${updatedRow?.last_name || existing.last_name || ''}`.trim();
-    await writeAuditLog(admin, {
-      actor_id: caller.userId,
-      actor_name: caller.fullName,
-      actor_role: caller.role,
+    await appendAuditLog(admin, {
+      actorId: caller.userId,
+      actorName: caller.fullName,
+      actorRole: caller.role,
       action: 'SEEKER_UPDATED',
-      target_type: existing.is_walk_in ? 'walk_in_seeker' : 'job_seeker',
-      target_id: existing.id,
+      targetType: existing.is_walk_in ? 'walk_in_seeker' : 'job_seeker',
+      targetId: existing.id,
       details: `Updated ${targetLabel} (${existing.id}). Changed fields: ${changedFields.join(', ')}.`,
     });
 
@@ -1462,13 +1462,13 @@ export async function handleCreateManualReferralNote(req: Request, res: Response
       return res.status(500).json({ success: false, error: error.message });
     }
 
-    await writeAuditLog(admin, {
-      actor_id: caller.userId,
-      actor_name: caller.fullName,
-      actor_role: caller.role,
+    await appendAuditLog(admin, {
+      actorId: caller.userId,
+      actorName: caller.fullName,
+      actorRole: caller.role,
       action: 'MANUAL_REFERRAL_NOTE',
-      target_type: 'manual_referral',
-      target_id: data.id,
+      targetType: 'manual_referral',
+      targetId: data.id,
       details: `Added manual referral note for applicant ${applicantId} on vacancy ${vacancyId}. Reason: ${reasonNote}`,
     });
 
@@ -1517,13 +1517,13 @@ export async function handleLogPesoExport(req: Request, res: Response) {
       return res.status(500).json({ success: false, error: error.message });
     }
 
-    await writeAuditLog(admin, {
-      actor_id: caller.userId,
-      actor_name: caller.fullName,
-      actor_role: caller.role,
+    await appendAuditLog(admin, {
+      actorId: caller.userId,
+      actorName: caller.fullName,
+      actorRole: caller.role,
       action: 'REPORT_EXPORTED',
-      target_type: 'export',
-      target_id: data.id,
+      targetType: 'export',
+      targetId: data.id,
       details: `Exported ${reportType} (${format}, includes_pii=${includesPii})${purposeNote ? ` — Purpose: ${purposeNote}` : ''}.`,
     });
 

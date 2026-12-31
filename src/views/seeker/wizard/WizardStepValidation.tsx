@@ -124,7 +124,7 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
                   ? 'bg-[var(--color-paper-warm)] text-[var(--color-ink-muted)]'
                   : item.valid
                     ? 'bg-emerald-50 text-emerald-800'
-                    : 'bg-amber-50 text-amber-800'
+                    : 'bg-blue-50 text-blue-800'
               }`}>
                 {item.valid ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />}
               </div>
@@ -136,7 +136,7 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
             <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 border ${
               item.id === 'skills'
                 ? (totalEnteredSkills > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-[var(--color-paper-warm)] text-[var(--color-ink-muted)] border-[var(--color-rule)]')
-                : item.valid ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'
+                : item.valid ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-blue-800 border-blue-200'
             }`}>
               {item.id === 'skills'
                 ? (totalEnteredSkills > 0 ? 'Recorded' : 'Optional (Skipped)')
@@ -155,9 +155,9 @@ export const WizardStepValidation: React.FC<WizardStepValidationProps> = ({
           </div>
         </div>
       ) : (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
-          <div className="text-xs text-amber-800">
+        <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-blue-600 shrink-0" aria-hidden="true" />
+          <div className="text-xs text-blue-800">
             <span className="font-bold">Missing required information:</span> Please go back to previous steps (Step 2, 3, or 4) to fill in missing fields before proceeding.
           </div>
         </div>

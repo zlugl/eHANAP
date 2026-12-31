@@ -1272,13 +1272,13 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-[3px] motion-safe:animate-in motion-safe:fade-in duration-200 font-sans">
         <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden p-6 sm:p-8 text-center space-y-5">
-          <div className="w-16 h-16 rounded-3xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto ring-8 ring-amber-50">
+          <div className="w-16 h-16 rounded-3xl bg-blue-100 text-blue-700 flex items-center justify-center mx-auto ring-8 ring-blue-50">
             <AlertCircle className="w-8 h-8" />
           </div>
           <div>
             <h2 className="text-xl font-black text-slate-900">Cannot Post Job Vacancies Yet</h2>
             <div className="mt-2">
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-200">
                 PESO Verification Required
               </span>
             </div>
@@ -1286,7 +1286,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
               Bago makapag-post ng trabaho sa eHANAP portal, kailangan munang ma-verify ang inyong establisyimento ng{' '}
               <strong>PESO Oriental Mindoro</strong>. Ang kasalukuyang accreditation status ng{' '}
               <strong>{currentEmployerProfile.companyName}</strong> ay:{' '}
-              <span className="font-bold text-amber-700 capitalize">
+              <span className="font-bold text-blue-700 capitalize">
                 {currentEmployerProfile.status.replace(/_/g, ' ')}
               </span>
               .
@@ -2228,7 +2228,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         Job Sub-Category
                       </label>
                       {!category && (
-                        <span className="text-[11px] font-medium text-amber-600">
+                        <span className="text-[11px] font-medium text-blue-600">
                           Select a Job Category first
                         </span>
                       )}
@@ -2651,7 +2651,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       AI Decision Tree Qualification Logic Parameters
                     </h2>
                   </div>
-                  <span className="text-[11px] font-medium text-amber-800 bg-amber-100/80 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-medium text-blue-800 bg-blue-100/80 border border-blue-200 px-2.5 py-0.5 rounded-full">
                     Used for Candidate Ranking
                   </span>
                 </div>
@@ -2679,8 +2679,8 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             isSelected
                               ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs'
                               : eduError
-                              ? 'bg-white text-slate-700 border-red-300 hover:border-orange-400'
-                              : 'bg-white text-slate-700 border-amber-200 hover:border-orange-400 hover:bg-orange-50/50'
+                              ? 'bg-white text-slate-700 border-red-300 hover:border-blue-400'
+                              : 'bg-white text-slate-700 border-blue-200 hover:border-blue-400 hover:bg-blue-50/50'
                           }`}
                         >
                           {isSelected ? (
@@ -2703,7 +2703,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
                 {/* 5B. ACCEPTED / PREFERRED COURSES & SPECIALIZATIONS (MULTI-SELECT COMBOBOX) */}
                 {hasDegreeLevelSelected && (
-                  <div className="p-3.5 rounded-xl bg-white/90 border border-amber-200/90 space-y-3 animate-fade-slide">
+                  <div className="p-3.5 rounded-xl bg-white/90 border border-blue-200/90 space-y-3 animate-fade-slide">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <label htmlFor="courseSearchInput" className="block text-xs font-bold text-slate-800">
@@ -2715,7 +2715,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       </div>
 
                       {/* Any Course / Open to All Graduates Toggle */}
-                      <label className="inline-flex items-center gap-2 cursor-pointer select-none bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-200">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none bg-blue-50/80 px-2.5 py-1 rounded-lg border border-blue-200">
                         <input
                           type="checkbox"
                           checked={anyCourseAllowed}
@@ -2723,9 +2723,9 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             setAnyCourseAllowed(e.target.checked);
                             if (e.target.checked) setPreferredCourses([]);
                           }}
-                          className="w-3.5 h-3.5 rounded border-amber-300 text-orange-600 focus:ring-orange-500 accent-[#EA580C]"
+                          className="w-3.5 h-3.5 rounded border-blue-300 text-blue-600 focus:ring-blue-500 accent-[#EA580C]"
                         />
-                        <span className="text-[11px] font-semibold text-amber-900">
+                        <span className="text-[11px] font-semibold text-blue-900">
                           Any Course / Open to All Graduates
                         </span>
                       </label>
@@ -2754,7 +2754,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                   }
                                 }}
                                 placeholder="Search or type courses (e.g. BS Computer Science, BS Hospitality Management)..."
-                                className="w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm rounded-xl border border-amber-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500 transition"
+                                className="w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm rounded-xl border border-blue-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition"
                               />
                               <button
                                 type="button"
@@ -2781,7 +2781,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                   <button
                                     type="button"
                                     onClick={() => handleAddPreferredCourse(opt)}
-                                    className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-orange-50 hover:text-orange-900 transition flex items-center justify-between cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-900 transition flex items-center justify-between cursor-pointer"
                                   >
                                     <span>{opt}</span>
                                     <span className="text-[10px] font-semibold text-blue-600">+ Select</span>
@@ -2844,7 +2844,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                   key={c}
                                   type="button"
                                   onClick={() => handleAddPreferredCourse(c)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50/70 text-slate-700 border border-dashed border-amber-300 hover:border-blue-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-50/70 text-slate-700 border border-dashed border-blue-300 hover:border-blue-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
                                 >
                                   <span>+</span>
                                   <span>{c}</span>
@@ -2860,7 +2860,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
                 {/* 5C. MULTI-SELECT TESDA / VOCATIONAL QUALIFICATIONS (Shown when Vocational / TESDA is selected) */}
                 {hasTesdaLevelSelected && (
-                  <div className="p-3.5 rounded-xl bg-white/90 border border-amber-200/90 space-y-2.5 animate-fade-slide">
+                  <div className="p-3.5 rounded-xl bg-white/90 border border-blue-200/90 space-y-2.5 animate-fade-slide">
                     <div>
                       <label htmlFor="tesdaSearchInput" className="block text-xs font-bold text-slate-800">
                         Accepted TESDA / Vocational Qualifications (NC Level)
@@ -2890,7 +2890,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                               }
                             }}
                             placeholder="Search or type TESDA NC II / III qualification..."
-                            className="w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm rounded-xl border border-amber-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500 transition"
+                            className="w-full pl-3.5 pr-9 py-2 text-xs sm:text-sm rounded-xl border border-blue-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition"
                           />
                           <button
                             type="button"
@@ -2904,7 +2904,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         <button
                           type="button"
                           onClick={() => handleAddTesdaQualification(tesdaSearchInput)}
-                          className="px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer"
+                          className="px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-blue-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer"
                         >
                           + Add NC
                         </button>
@@ -2917,10 +2917,10 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                               <button
                                 type="button"
                                 onClick={() => handleAddTesdaQualification(opt)}
-                                className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-orange-50 hover:text-orange-900 transition flex items-center justify-between cursor-pointer"
+                                className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-900 transition flex items-center justify-between cursor-pointer"
                               >
                                 <span>{opt}</span>
-                                <span className="text-[10px] font-semibold text-orange-600">+ Select</span>
+                                <span className="text-[10px] font-semibold text-blue-600">+ Select</span>
                               </button>
                             </li>
                           ))}
@@ -2947,14 +2947,14 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       {preferredTesdaQualifications.map(tesda => (
                         <span
                           key={tesda}
-                          className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-blue-100 text-blue-900 border border-blue-300 text-xs font-semibold"
                         >
                           <span>{tesda}</span>
                           <button
                             type="button"
                             aria-label={`Remove ${tesda}`}
                             onClick={() => handleRemoveTesdaQualification(tesda)}
-                            className="p-0.5 text-amber-700 hover:text-amber-950 rounded-full hover:bg-amber-200 transition cursor-pointer"
+                            className="p-0.5 text-blue-700 hover:text-slate-900 rounded-full hover:bg-blue-200 transition cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -2974,7 +2974,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       id="careerLevel"
                       value={careerLevel}
                       onChange={e => setCareerLevel(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-amber-200/90 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500 transition"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-blue-200/90 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition"
                     >
                       <option value="Entry-Level">Entry-Level</option>
                       <option value="Junior">Junior</option>
@@ -2996,12 +2996,12 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       disabled={openToFreshGraduates}
                       value={openToFreshGraduates ? 0 : minExpYears}
                       onChange={e => setMinExpYears(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-amber-200/90 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500 disabled:bg-amber-50/60 disabled:text-slate-500 transition"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-blue-200/90 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 disabled:bg-blue-50/60 disabled:text-slate-500 transition"
                     />
                   </div>
 
                   <div className="pb-0.5">
-                    <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-amber-200/90 cursor-pointer select-none">
+                    <label className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-blue-200/90 cursor-pointer select-none">
                       <span className="text-xs font-semibold text-slate-700">Open to Fresh Grads</span>
                       <span className="relative inline-flex items-center shrink-0">
                         <input
@@ -3010,7 +3010,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                           onChange={e => handleFreshGradToggle(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-orange-400/40 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]"></div>
+                        <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-400/40 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]"></div>
                       </span>
                     </label>
                   </div>
@@ -3040,7 +3040,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                             active
                               ? 'bg-[#1E40AF] text-white border-[#1E40AF] shadow-xs'
-                              : 'bg-white text-slate-700 border-amber-200 hover:border-blue-400 hover:bg-blue-50/50'
+                              : 'bg-white text-slate-700 border-blue-200 hover:border-blue-400 hover:bg-blue-50/50'
                           }`}
                         >
                           {active ? (
@@ -3056,7 +3056,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                 </div>
 
                 {/* 5F. KEY RELEVANT SKILLS (Empty by Default + Category-Aware Suggestions Only) */}
-                <div className="space-y-2.5 pt-2 border-t border-amber-200/70">
+                <div className="space-y-2.5 pt-2 border-t border-blue-200/70">
                   <div>
                     <label htmlFor="skillSearchInput" className="block text-xs font-bold text-slate-800">
                       Key Relevant Skills{' '}
@@ -3064,7 +3064,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     </label>
                     <p className="text-[11px] text-slate-600 mt-0.5">
                       Click any selected skill below to toggle between{' '}
-                      <strong className="text-orange-700">Must-Have (Required)</strong> and{' '}
+                      <strong className="text-blue-700">Must-Have (Required)</strong> and{' '}
                       <strong className="text-blue-700">Preferred</strong>.
                     </p>
                   </div>
@@ -3091,7 +3091,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                           }
                         }}
                         placeholder="Type a skill manually and press Enter (e.g. React, Cash Handling, SQL)..."
-                        className="flex-1 px-3.5 py-2 text-sm rounded-xl border border-amber-200/90 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25 focus:border-orange-500 transition"
+                        className="flex-1 px-3.5 py-2 text-sm rounded-xl border border-blue-200/90 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition"
                       />
                       <button
                         type="button"
@@ -3109,7 +3109,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <button
                               type="button"
                               onClick={() => handleAddSkill(s, false)}
-                              className="w-full px-3.5 py-2 text-left text-xs sm:text-sm text-slate-700 hover:bg-orange-50 transition cursor-pointer"
+                              className="w-full px-3.5 py-2 text-left text-xs sm:text-sm text-slate-700 hover:bg-blue-50 transition cursor-pointer"
                             >
                               {s}
                             </button>
@@ -3137,7 +3137,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       Selected Skills ({activeSkills.length})
                     </span>
-                    <div className="flex flex-wrap gap-2 min-h-[36px] p-2.5 rounded-xl bg-white/80 border border-amber-200/80">
+                    <div className="flex flex-wrap gap-2 min-h-[36px] p-2.5 rounded-xl bg-white/80 border border-blue-200/80">
                       {activeSkills.length === 0 ? (
                         <span className="text-xs italic text-slate-400 py-0.5">
                           No skills selected yet — click a suggested skill chip below or type a custom skill above.
@@ -3147,15 +3147,15 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                           skill.required ? (
                             <div
                               key={skill.name}
-                              className="inline-flex items-center rounded-full bg-[#EA580C] text-white text-xs font-semibold shadow-xs overflow-hidden border border-orange-600"
+                              className="inline-flex items-center rounded-full bg-[#EA580C] text-white text-xs font-semibold shadow-xs overflow-hidden border border-blue-600"
                             >
                               <button
                                 type="button"
                                 title="Click to switch to Preferred"
                                 onClick={() => handleToggleSkillPriority(idx)}
-                                className="pl-2.5 pr-1.5 py-1 flex items-center gap-1.5 hover:bg-orange-700 transition cursor-pointer"
+                                className="pl-2.5 pr-1.5 py-1 flex items-center gap-1.5 hover:bg-blue-700 transition cursor-pointer"
                               >
-                                <Star className="w-3 h-3 text-amber-200 fill-current" />
+                                <Star className="w-3 h-3 text-blue-200 fill-current" />
                                 <span>{skill.name}</span>
                                 <span className="text-[9px] uppercase tracking-wider bg-white/20 px-1.5 py-0.5 rounded-full">
                                   Must-Have
@@ -3165,7 +3165,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 type="button"
                                 aria-label={`Remove ${skill.name}`}
                                 onClick={() => handleRemoveSkill(idx)}
-                                className="pr-2 pl-1 py-1 hover:bg-orange-800/80 transition cursor-pointer"
+                                className="pr-2 pl-1 py-1 hover:bg-blue-800/80 transition cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -3209,7 +3209,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         : 'Suggested Skills:'}
                     </span>
                     {!category ? (
-                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-dashed border-amber-300 text-xs text-slate-500 italic">
+                      <div className="p-2.5 rounded-xl bg-blue-50/70 border border-dashed border-blue-300 text-xs text-slate-500 italic">
                         Choose a Job Category to see suggested skills, or type a skill manually.
                       </div>
                     ) : remainingSuggestedSkills.length === 0 ? (
@@ -3223,7 +3223,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             key={skill}
                             type="button"
                             onClick={() => handleAddSkill(skill, false)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/90 text-slate-700 border border-dashed border-amber-300 hover:border-orange-500 hover:text-orange-700 hover:bg-orange-50 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/90 text-slate-700 border border-dashed border-blue-300 hover:border-blue-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
                           >
                             <span>+</span>
                             <span>{skill}</span>
@@ -3235,7 +3235,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                 </div>
 
                 {/* Match Engine Weight Distribution (100% Total) */}
-                <div className="space-y-3.5 pt-3 border-t border-amber-200/70">
+                <div className="space-y-3.5 pt-3 border-t border-blue-200/70">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -3265,7 +3265,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
                               isMatch
                                 ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs'
-                                : 'bg-white text-slate-700 border-amber-200 hover:border-orange-400 hover:text-orange-700'
+                                : 'bg-white text-slate-700 border-blue-200 hover:border-blue-400 hover:text-blue-700'
                             }`}
                           >
                             {preset.label}
@@ -3300,7 +3300,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                   </div>
 
                   {/* Four Linked Orange Sliders */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-white/85 rounded-xl p-3.5 border border-amber-200/70">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-white/85 rounded-xl p-3.5 border border-blue-200/70">
                     {/* Slider 1: Education */}
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
@@ -3560,7 +3560,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                           ? `${Number(vacanciesInput)} Vacanc${Number(vacanciesInput) === 1 ? 'y' : 'ies'}`
                           : 'Vacancies not set yet'}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 text-amber-800 text-xs font-medium">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 text-blue-800 text-xs font-medium">
                         📅 {deadline ? `Apply by ${formatDateReadable(deadline)}` : 'Deadline not set yet'}
                       </span>
                     </div>
@@ -3646,7 +3646,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                               {preferredTesdaQualifications.map(t => (
                                 <span
                                   key={t}
-                                  className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]"
+                                  className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-semibold text-[11px]"
                                 >
                                   {t}
                                 </span>
@@ -3697,7 +3697,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                       <div className="space-y-2">
                         {reqSkillsForPreview.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-orange-700 mr-1">Must-Have:</span>
+                            <span className="text-[11px] font-bold text-blue-700 mr-1">Must-Have:</span>
                             {reqSkillsForPreview.map(s => (
                               <span
                                 key={s.name}
@@ -3750,7 +3750,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                         <span className="text-xs font-bold text-[#1E40AF]">
                           ✨ AI Decision Tree Ranking Weights
                         </span>
-                        <span className="text-[11px] font-semibold text-amber-800">
+                        <span className="text-[11px] font-semibold text-blue-800">
                           {totalWeights}% Match Score Basis
                         </span>
                       </div>

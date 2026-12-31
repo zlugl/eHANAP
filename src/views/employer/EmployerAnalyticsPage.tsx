@@ -176,10 +176,10 @@ export const EmployerAnalyticsPage: React.FC<EmployerAnalyticsPageProps> = ({ on
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
           <p className="text-xs font-semibold text-slate-500">Interview Rate</p>
           <div className="flex items-baseline justify-between mt-1">
-            <span className="text-2xl font-black text-amber-600 tabular-nums">{interviewCount}</span>
-            <span className="text-xs font-black text-amber-600 tabular-nums">{interviewRate}%</span>
+            <span className="text-2xl font-black text-blue-600 tabular-nums">{interviewCount}</span>
+            <span className="text-xs font-black text-blue-600 tabular-nums">{interviewRate}%</span>
           </div>
-          <p className="text-[11px] text-amber-700 font-medium mt-1">Shortlisted to interview</p>
+          <p className="text-[11px] text-blue-700 font-medium mt-1">Shortlisted to interview</p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
@@ -316,7 +316,7 @@ export const EmployerAnalyticsPage: React.FC<EmployerAnalyticsPageProps> = ({ on
                     <p className="font-bold text-slate-900">Candidate Interview Acceptance</p>
                     <p className="text-[11px] text-slate-500">Confirmed attendance rate</p>
                   </div>
-                  <span className="font-black text-amber-600 text-sm">88.5%</span>
+                  <span className="font-black text-blue-600 text-sm">88.5%</span>
                 </div>
 
                 <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 text-indigo-950 flex items-center justify-between">

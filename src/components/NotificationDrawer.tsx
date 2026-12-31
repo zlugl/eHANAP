@@ -220,7 +220,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                     selectedNotif.type === 'success' || /success|hired|confirmed/i.test(selectedNotif.title)
                       ? 'bg-emerald-600 shadow-emerald-500/20'
                       : selectedNotif.type === 'warning' || (selectedNotif.type as string) === 'alert' || /warning|alert/i.test(selectedNotif.title)
-                      ? 'bg-amber-600 shadow-amber-500/20'
+                      ? 'bg-blue-600 shadow-amber-500/20'
                       : selectedNotif.type === 'action' || /interview|schedule/i.test(selectedNotif.title)
                       ? 'bg-blue-600 shadow-blue-500/20'
                       : 'bg-[#2331ea] shadow-blue-600/20'
@@ -373,7 +373,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                   onClick={() => setActiveTab('system_alerts')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     activeTab === 'system_alerts'
-                      ? 'bg-amber-600 text-white shadow-xs'
+                      ? 'bg-blue-600 text-white shadow-xs'
                       : 'bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
@@ -441,7 +441,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                             isSuccess
                               ? 'bg-emerald-100 text-emerald-700'
                               : isAlert
-                              ? 'bg-amber-100 text-amber-700'
+                              ? 'bg-blue-100 text-blue-700'
                               : isAction
                               ? 'bg-blue-100 text-blue-700'
                               : 'bg-indigo-100 text-indigo-700'
@@ -467,7 +467,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ isOpen, 
                                   ? 'bg-blue-100 text-blue-800'
                                   : getNotificationCategory(n) === 'peso_broadcasts'
                                   ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
+                                  : 'bg-blue-100 text-blue-800'
                               }`}>
                                 {getNotificationCategory(n) === 'status_updates' ? 'Status' : getNotificationCategory(n) === 'peso_broadcasts' ? 'PESO Broadcast' : 'System Alert'}
                               </span>

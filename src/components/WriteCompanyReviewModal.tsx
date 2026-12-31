@@ -129,7 +129,7 @@ export const WriteCompanyReviewModal: React.FC<WriteCompanyReviewModalProps> = (
                   <Star
                     className={`w-8 h-8 ${
                       (hoverRating || rating) >= star
-                        ? 'text-amber-400 fill-amber-400'
+                        ? 'text-blue-400 fill-blue-400'
                         : 'text-slate-200'
                     }`}
                   />

@@ -21,8 +21,19 @@ export default defineConfig(() => {
               return 'vendor-react';
             }
             if (id.includes('node_modules')) {
+              if (
+                id.includes('@react-pdf') ||
+                id.includes('fontkit') ||
+                id.includes('pdfkit') ||
+                id.includes('yoga-layout')
+              ) {
+                return 'vendor-react-pdf';
+              }
               if (id.includes('jspdf') || id.includes('html2canvas')) {
                 return 'vendor-pdf';
+              }
+              if (id.includes('pdfjs-dist')) {
+                return 'vendor-pdfjs';
               }
               if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
                 return 'vendor-charts';
@@ -36,7 +47,9 @@ export default defineConfig(() => {
               if (id.includes('lucide-react')) {
                 return 'vendor-icons';
               }
-              if (id.includes('react') || id.includes('react-dom') || id.includes('scheduler')) {
+              if (
+                /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)
+              ) {
                 return 'vendor-react';
               }
             }

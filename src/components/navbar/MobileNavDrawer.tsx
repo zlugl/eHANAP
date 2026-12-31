@@ -535,11 +535,11 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Sparkles className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+                          <Sparkles className="w-4 h-4 shrink-0 text-blue-500" aria-hidden="true" />
                           <span className="truncate">Scouted / Invitations</span>
                         </span>
                         {pendingScoutCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-full bg-blue-500 text-slate-950 font-black text-[10px] shrink-0">
                             {pendingScoutCount}
                           </span>
                         )}

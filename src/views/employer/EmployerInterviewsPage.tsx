@@ -161,10 +161,10 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
           <p className="text-xs font-semibold text-slate-500">Rescheduled</p>
           <div className="flex items-baseline justify-between mt-1">
-            <span className="text-2xl font-black text-amber-600 tabular-nums">{rescheduledInterviews.length}</span>
-            <AlertCircle className="w-4 h-4 text-amber-500" />
+            <span className="text-2xl font-black text-blue-600 tabular-nums">{rescheduledInterviews.length}</span>
+            <AlertCircle className="w-4 h-4 text-blue-500" />
           </div>
-          <p className="text-[11px] text-amber-600 font-medium mt-1">Updated schedule</p>
+          <p className="text-[11px] text-blue-600 font-medium mt-1">Updated schedule</p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
@@ -270,7 +270,7 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
                           : inv.status === 'scheduled'
                           ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
                           : inv.status === 'rescheduled' || inv.status === 'reschedule_requested'
-                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          ? 'bg-blue-50 text-blue-800 border-blue-200'
                           : 'bg-rose-50 text-rose-800 border-rose-200'
                       }`}>
                         {inv.status.replace(/_/g, ' ')}
@@ -321,7 +321,7 @@ export const EmployerInterviewsPage: React.FC<EmployerInterviewsPageProps> = ({ 
 
                       {notesVal && (
                         <div className="text-[11px] text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200/70 flex items-start gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
                           <div className="uppercase">
                             <strong>Preparation Notes:</strong> {notesVal}
                           </div>

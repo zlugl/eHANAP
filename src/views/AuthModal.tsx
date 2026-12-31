@@ -26,6 +26,7 @@ import {
   Shield,
   Briefcase,
   GraduationCap,
+  Mail,
 } from 'lucide-react';
 
 interface AuthModalProps {
@@ -667,8 +668,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full p-3.5 bg-[var(--color-paper)] hover:bg-[var(--color-paper-warm)] rounded-xl border border-[var(--color-rule)] hover:border-[var(--color-accent)] transition-colors flex items-center justify-between group cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--color-paper-warm)] text-amber-600 flex items-center justify-center font-bold shrink-0">
-                      <ShieldCheck className="w-5 h-5 text-amber-600" aria-hidden="true" />
+                    <div className="w-10 h-10 rounded-xl bg-[var(--color-paper-warm)] text-blue-600 flex items-center justify-center font-bold shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-blue-600" aria-hidden="true" />
                     </div>
                     <div>
                       <h3 className="text-xs font-bold text-[var(--color-ink)] group-hover:text-[var(--color-accent)] transition-colors">
@@ -950,7 +951,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <Building2 className="w-4 h-4 text-[var(--color-accent-text)] shrink-0 mt-0.5" aria-hidden="true" />
                   )}
                   {role === 'admin' && (
-                    <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                    <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" aria-hidden="true" />
                   )}
                   <div className="leading-snug flex-1 min-w-0">
                     <p className="font-semibold text-xs">

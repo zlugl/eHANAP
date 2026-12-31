@@ -298,8 +298,8 @@ export function getToneBadgeClasses(tone: SemanticTone): {
       };
     case 'amber':
       return {
-        pill: 'bg-amber-50 text-amber-800 border-amber-200',
-        dot: 'bg-amber-500',
+        pill: 'bg-blue-50 text-blue-800 border-blue-200',
+        dot: 'bg-blue-500',
       };
     case 'red':
       return {

@@ -21,8 +21,8 @@ const SKILL_CATEGORIES: SkillCategoryConfig[] = [
     examples: 'Automotive, Electrical, Welding (SMAW), RAC, Carpentry',
     emptyLabel: 'No trade skills added (Optional — leave blank if not applicable).',
     placeholder: 'Add trade skill (e.g. Electrical Wiring, SMAW Welding)',
-    chipClass: 'bg-amber-50 text-amber-800 border border-amber-200',
-    removeBtnClass: 'text-amber-600 hover:text-amber-800',
+    chipClass: 'bg-blue-50 text-blue-800 border border-blue-200',
+    removeBtnClass: 'text-blue-600 hover:text-blue-800',
   },
   {
     key: 'admin',

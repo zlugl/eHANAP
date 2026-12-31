@@ -209,13 +209,13 @@ export const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({
                 isConfirmed
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : isRescheduleRequested
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  ? 'bg-blue-50 text-blue-800 border-blue-200'
                   : 'bg-[#F7F7F8] text-[#111111] border-[#EAEAEA]'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isConfirmed ? 'bg-emerald-500' : isRescheduleRequested ? 'bg-amber-500' : 'bg-[#111111]'
+                  isConfirmed ? 'bg-emerald-500' : isRescheduleRequested ? 'bg-blue-500' : 'bg-[#111111]'
                 }`}
               />
               <span>
@@ -320,7 +320,7 @@ export const InterviewDetailsModal: React.FC<InterviewDetailsModalProps> = ({
             {notes || 'Please arrive or join 10 minutes before the scheduled time and keep a copy of your resume ready.'}
           </p>
           {isRescheduleRequested && details?.rescheduleNote && (
-            <div className="mt-2 p-3 rounded-[12px] bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            <div className="mt-2 p-3 rounded-[12px] bg-blue-50 border border-blue-200 text-xs text-blue-900">
               <span className="font-semibold">Reschedule Note:</span> {details.rescheduleNote}
             </div>
           )}

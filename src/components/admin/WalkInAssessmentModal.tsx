@@ -92,14 +92,14 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto animate-in fade-in duration-200 flex flex-col max-h-[94dvh] sm:max-h-[90dvh]">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 text-white p-4 sm:p-6 flex items-center justify-between border-b border-amber-900/40 shrink-0">
+        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-4 sm:p-6 flex items-center justify-between border-b border-blue-900/40 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
               <Compass className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded uppercase tracking-wider">
+                <span className="text-[10px] font-bold bg-blue-400/20 text-blue-300 px-2 py-0.5 rounded uppercase tracking-wider">
                   PESO-LGU Profiling
                 </span>
                 <span className="text-xs text-slate-400 font-medium hidden sm:inline">Walk-In & Relocation Assessment</span>
@@ -132,7 +132,7 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Registration Type</span>
               <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold mt-0.5 ${
-                seeker.isWalkIn ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'
+                seeker.isWalkIn ? 'bg-blue-100 text-blue-900' : 'bg-blue-100 text-blue-900'
               }`}>
                 {seeker.isWalkIn ? 'Walk-In Bio-Data' : 'Online Registered'}
               </span>
@@ -147,7 +147,7 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-bold text-slate-900 flex items-center gap-1.5">
-                <Wrench className="w-4 h-4 text-amber-600" />
+                <Wrench className="w-4 h-4 text-blue-600" />
                 <span>Verified Practical Skills & Trade Capabilities</span>
               </label>
               <span className="text-[10px] text-slate-400">{selectedSkills.length} selected</span>
@@ -161,12 +161,12 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
                   onClick={() => toggleSkill(sk)}
                   className={`text-left p-2 rounded-lg text-[11px] font-medium transition-colors flex items-center justify-between gap-1 border ${
                     selectedSkills.includes(sk)
-                      ? 'bg-amber-100/80 border-amber-300 text-amber-900 font-bold'
+                      ? 'bg-blue-100/80 border-blue-300 text-blue-900 font-bold'
                       : 'bg-white border-slate-200 hover:bg-slate-100 text-slate-700'
                   }`}
                 >
                   <span className="truncate">{sk}</span>
-                  {selectedSkills.includes(sk) && <CheckCircle2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />}
+                  {selectedSkills.includes(sk) && <CheckCircle2 className="w-3.5 h-3.5 text-blue-700 shrink-0" />}
                 </button>
               ))}
             </div>
@@ -193,7 +193,7 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-bold text-slate-900 flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-amber-600" />
+                <Award className="w-4 h-4 text-blue-600" />
                 <span>TESDA Certifications Presented (NC II / NC III)</span>
               </label>
               <span className="text-[10px] text-slate-400">{selectedCerts.length} accredited</span>
@@ -238,7 +238,7 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
           {/* Relocation Profiling */}
           <div className="space-y-3">
             <label className="font-bold text-slate-900 flex items-center gap-1.5">
-              <Compass className="w-4 h-4 text-amber-600" />
+              <Compass className="w-4 h-4 text-blue-600" />
               <span>Relocation Profiling & Deployment Willingness</span>
             </label>
 
@@ -271,14 +271,14 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
               ))}
             </div>
 
-            <label className="flex items-start gap-2 p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 cursor-pointer">
+            <label className="flex items-start gap-2 p-3 bg-blue-50/60 rounded-xl border border-blue-200/80 cursor-pointer">
               <input
                 type="checkbox"
                 checked={willingToRelocate}
                 onChange={e => setWillingToRelocate(e.target.checked)}
-                className="mt-0.5 rounded text-amber-600 focus:ring-amber-500"
+                className="mt-0.5 rounded text-blue-600 focus:ring-blue-500"
               />
-              <span className="text-xs text-amber-950 font-medium leading-tight">
+              <span className="text-xs text-slate-900 font-medium leading-tight">
                 <strong>Interested in Local Recruitment Activities (LRA):</strong> Include applicant in special endorsements for external companies visiting Roxas.
               </span>
             </label>
@@ -293,7 +293,7 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
               rows={2}
               value={assessmentNotes}
               onChange={e => setAssessmentNotes(e.target.value)}
-              className="w-full p-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 text-xs font-medium text-slate-900"
+              className="w-full p-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-xs font-medium text-slate-900"
               placeholder="Officer findings regarding applicant readiness, demeanor, availability..."
             />
           </div>
@@ -310,9 +310,9 @@ export const WalkInAssessmentModal: React.FC<WalkInAssessmentModalProps> = ({
 
             <button
               type="submit"
-              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
+              className="px-6 py-2.5 bg-blue-500 hover:bg-blue-400 text-slate-900 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5"
             >
-              <CheckCircle2 className="w-4 h-4 text-amber-950" />
+              <CheckCircle2 className="w-4 h-4 text-slate-900" />
               <span>Save Assessment Profile</span>
             </button>
           </div>

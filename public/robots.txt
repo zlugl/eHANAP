@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /peso-portal
+Disallow: /employer
+Disallow: /seeker
 
 Sitemap: https://ehanap-gamma.vercel.app/sitemap.xml

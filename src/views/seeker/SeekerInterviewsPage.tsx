@@ -144,7 +144,7 @@ export const SeekerInterviewsPage: React.FC<SeekerInterviewsPageProps> = ({ onNa
                         : inv.status === 'declined' || inv.status === 'cancelled'
                         ? 'bg-rose-50 border-rose-200 text-rose-800'
                         : inv.status === 'reschedule_requested' || inv.status === 'rescheduled'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        ? 'bg-blue-50 border-blue-200 text-blue-800'
                         : 'bg-indigo-50 border-indigo-200 text-indigo-800'
                     }`}>
                       {(inv.status || 'scheduled').replace(/_/g, ' ')}
@@ -201,7 +201,7 @@ export const SeekerInterviewsPage: React.FC<SeekerInterviewsPageProps> = ({ onNa
 
                 {prepNotes && (
                   <div className="p-3 bg-[var(--color-paper-warm)] rounded-xl text-xs text-[var(--color-ink)] border border-[var(--color-rule)] flex items-start gap-2">
-                    <FileText className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <FileText className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                     <div className="uppercase whitespace-pre-line">
                       <strong className="text-[var(--color-ink)] block mb-0.5">Preparation Notes &amp; Instructions:</strong>
                       {prepNotes}

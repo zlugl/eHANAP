@@ -348,7 +348,7 @@ export const EmployerStatusUpdateModal: React.FC<EmployerStatusUpdateModalProps>
                           option.accent === 'green'
                             ? 'bg-emerald-500'
                             : option.accent === 'amber'
-                            ? 'bg-amber-500'
+                            ? 'bg-blue-500'
                             : option.accent === 'red'
                             ? 'bg-rose-500'
                             : 'bg-[#111111]'

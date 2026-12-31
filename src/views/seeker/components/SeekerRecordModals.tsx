@@ -455,7 +455,7 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
               value={name}
               onChange={e => setName(e.target.value.toUpperCase())}
               placeholder="E.G. TESDA NC II SHIELDED METAL ARC WELDING, PRC CIVIL ENGINEERING LICENSE"
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
           </div>
 
@@ -486,7 +486,7 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
           <div>
             <label className="block font-bold text-slate-700 mb-1">Certificate Photo / Scan Proof</label>
             {!imageUrl ? (
-              <label className="border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-amber-400 hover:bg-amber-50/30 transition-colors text-center">
+              <label className="border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition-colors text-center">
                 <Award className="w-8 h-8 text-slate-400 mb-1" />
                 <span className="font-bold text-slate-700 text-xs">Click to Upload Certificate Image</span>
                 <span className="text-[11px] text-slate-400 mt-0.5">PNG, JPG, or PDF proof document</span>
@@ -498,11 +498,11 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 />
               </label>
             ) : (
-              <div className="border border-amber-200 bg-amber-50/60 rounded-2xl p-3 flex items-center gap-3">
+              <div className="border border-blue-200 bg-blue-50/60 rounded-2xl p-3 flex items-center gap-3">
                 <img
                   src={imageUrl}
                   alt="Certificate Proof"
-                  className="w-16 h-16 object-cover rounded-xl border border-amber-300 shrink-0"
+                  className="w-16 h-16 object-cover rounded-xl border border-blue-300 shrink-0"
                 loading="lazy" decoding="async"/>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate">{imageFileName || 'Certificate Attached'}</p>
@@ -531,7 +531,7 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl shadow-xs cursor-pointer"
+              className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-xl shadow-xs cursor-pointer"
             >
               Save Certificate
             </button>

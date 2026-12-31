@@ -477,7 +477,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 Public employment service matching engine connecting Roxas job seekers with PESO-accredited local employers across all 20 barangays.
               </p>
 
-              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => onNavigate('jobs')}
@@ -488,35 +488,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onOpenAuth
                 <button
                   type="button"
                   onClick={() => onOpenAuth('register', 'employer')}
-                  className="btn btn--quiet !text-[#FFFFFF] !border-[#FFFFFF]/25 hover:!bg-[#FFFFFF]/10 w-full sm:w-auto"
+                  className="min-h-[44px] inline-flex items-center justify-center sm:justify-start gap-1.5 px-2 text-sm font-medium text-[#E2E8F0] hover:text-[#FFFFFF] underline underline-offset-4 transition-colors cursor-pointer"
                 >
-                  I'm Hiring
+                  <span>Hiring in Roxas? Post a vacancy</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
 
-              {/* Quick Auth Links */}
-              <div className="flex flex-wrap items-center gap-x-2.5 text-xs sm:text-sm text-[#CBD5E1]">
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('login')}
-                  className="min-h-[44px] inline-flex items-center underline underline-offset-4 hover:text-[#FFFFFF] transition-colors cursor-pointer"
-                >
-                  Log In
-                </button>
-                <span className="text-[#FFFFFF]/40" aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('register')}
-                  className="min-h-[44px] inline-flex items-center underline underline-offset-4 hover:text-[#FFFFFF] transition-colors cursor-pointer"
-                >
-                  Create Account
-                </button>
-              </div>
-
-              {/* Keyword + Roxas Barangay Search Bar */}
+              {/* Compact Quick Search Strip */}
               <form
                 onSubmit={handleHeroSearch}
-                className="p-2 bg-[var(--color-paper-2)] border border-[var(--color-rule)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] space-y-2 sm:space-y-0 sm:flex sm:items-center sm:gap-2"
+                className="mt-4 p-2 bg-[var(--color-paper-2)] border border-[var(--color-rule)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] space-y-2 sm:space-y-0 sm:flex sm:items-center sm:gap-2"
                 aria-label="Search local job vacancies"
               >
                 <div className="relative flex-1 min-w-0">

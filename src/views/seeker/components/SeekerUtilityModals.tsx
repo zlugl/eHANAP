@@ -101,7 +101,7 @@ export const SeekerHelpModal: React.FC<SeekerHelpModalProps> = ({ isOpen, onClos
       <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
         <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <HelpCircle className="w-5 h-5 text-amber-400" />
+            <HelpCircle className="w-5 h-5 text-blue-400" />
             <h3 className="text-sm font-bold text-white">eHANAP PESO Help Center</h3>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">

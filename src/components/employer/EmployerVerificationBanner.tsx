@@ -149,18 +149,18 @@ export const EmployerVerificationBanner: React.FC<EmployerVerificationBannerProp
     return (
       <div
         role="status"
-        className="p-4 sm:p-5 rounded-2xl border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        className="p-4 sm:p-5 rounded-2xl border border-blue-300 dark:border-blue-700/80 bg-blue-50 dark:bg-slate-900/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
       >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
             <Clock className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="space-y-0.5">
-            <p className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-blue-100">
               Your annual business verification expires in {verification.daysRemaining} days
               {verification.expiresAt ? ` (${formatShortDate(verification.expiresAt)})` : ''}.
             </p>
-            <p className="text-xs text-amber-900/90 dark:text-amber-200 leading-relaxed">
+            <p className="text-xs text-blue-900/90 dark:text-blue-200 leading-relaxed">
               Upload updated Mayor&apos;s Permit and Sanitary Clearance for fast-track renewal. Your DTI/SEC and Letter of Intent remain on file.
             </p>
           </div>

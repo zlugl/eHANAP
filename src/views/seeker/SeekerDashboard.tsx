@@ -667,7 +667,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
 
             {myScoutInvitations.length === 0 ? (
               <div className="bg-[var(--color-paper)] rounded-2xl p-8 text-center border border-[var(--color-rule)] space-y-3">
-                <Sparkles className="w-8 h-8 text-amber-500 mx-auto" />
+                <Sparkles className="w-8 h-8 text-blue-500 mx-auto" />
                 <div>
                   <p className="text-xs font-bold text-[var(--color-ink)]">No Employer Scout Invitations Yet</p>
                   <p className="text-[11px] text-[var(--color-ink-muted)] mt-1">
@@ -698,8 +698,8 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">
-                              <Sparkles className="w-3 h-3 text-amber-600" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-[10px] font-bold">
+                              <Sparkles className="w-3 h-3 text-blue-600" />
                               <span>Scouted by Employer • {Math.round(inv.matchScore || 85)}% Match</span>
                             </span>
                             <span
@@ -971,7 +971,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                             </span>
                           )}
                           {job.isUrgent && !existingSuggestedApp && (
-                            <span className="text-[10px] font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded-md border border-orange-200">
+                            <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200">
                               ⚡ Urgent
                             </span>
                           )}
@@ -1269,7 +1269,7 @@ export const SeekerDashboard: React.FC<SeekerDashboardProps> = ({ onNavigate, on
                         Eligibility: {match.certsScore}%
                       </span>
                       {job.isUrgent && (
-                        <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-bold border border-orange-200">
+                        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold border border-blue-200">
                           ⚡ Urgent Hiring
                         </span>
                       )}

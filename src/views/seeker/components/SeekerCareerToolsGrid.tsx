@@ -48,9 +48,9 @@ export const SeekerCareerToolsGrid: React.FC<SeekerCareerToolsGridProps> = ({
         <button
           type="button"
           onClick={onOpenResumeBuilder}
-          className="flex items-center gap-3 p-3 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-amber-200/80 text-left transition-colors cursor-pointer group hover:shadow-2xs active:scale-95 disabled:opacity-50"
+          className="flex items-center gap-3 p-3 rounded-xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/80 text-left transition-colors cursor-pointer group hover:shadow-2xs active:scale-95 disabled:opacity-50"
         >
-          <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-blue-500 text-white flex items-center justify-center shrink-0">
             <Sparkles className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">
