@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Thesis manuscript and documentation drafts
+*THS2-G1-eHANAP*
+.superpowers/
+
+# Local-only account provisioning scripts containing credentials
+server/scripts/registerAccounts.ts
