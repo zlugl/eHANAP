@@ -937,11 +937,17 @@ export async function signUpWithSupabase(
   }
 
   try {
+    const emailRedirectTo =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : undefined;
+
     const { data, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
       options: {
         data: metadata || {},
+        ...(emailRedirectTo ? { emailRedirectTo } : {}),
       },
     });
 

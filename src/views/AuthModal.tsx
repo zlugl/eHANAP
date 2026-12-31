@@ -94,6 +94,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState('');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   // Sign In State
   const [loginEmail, setLoginEmail] = useState('');
@@ -312,8 +315,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           };
 
     recordSubmissionTimestamp('auth_register');
-    const result = await registerUser(userData, extraProfile);
-    setIsLoading(false);
+    let result: Awaited<ReturnType<typeof registerUser>>;
+    try {
+      result = await registerUser(userData, extraProfile);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Registration failed. Please try again.');
+      return;
+    } finally {
+      setIsLoading(false);
+    }
 
     if (!result.success || !result.user) {
       setErrorMessage(result.error || 'Registration failed. Please check your information.');
@@ -322,13 +332,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (result.needsEmailConfirmation) {
       setErrorMessage('');
-      showToast({
-        title: 'Account Created — Check Your Email',
-        message: 'Account created! Please check your email inbox (including spam) to verify your address before signing in.',
-        type: 'success',
-      });
-      setLoginEmail(regEmail.trim().toLowerCase());
-      setAuthTab('login');
+      const cleanEmail = regEmail.trim().toLowerCase();
+      setLoginEmail(cleanEmail);
+      setPendingConfirmEmail(cleanEmail);
       return;
     }
 
@@ -1139,6 +1145,78 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </div>
 
+              {pendingConfirmEmail ? (
+                <div className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-center space-y-4">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+                    <Mail className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Check your email to confirm your account
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      We sent a verification link to{' '}
+                      <strong className="text-slate-900 dark:text-white">{pendingConfirmEmail}</strong>.
+                      Click the link in your inbox (or spam folder) to activate your account.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={resendLoading || resendCooldown > 0}
+                      onClick={async () => {
+                        setResendLoading(true);
+                        try {
+                          const { supabase } = await import('../lib/supabase');
+                          const { error } = await supabase.auth.resend({
+                            type: 'signup',
+                            email: pendingConfirmEmail,
+                          });
+                          if (error) {
+                            setErrorMessage(error.message);
+                          } else {
+                            setErrorMessage('');
+                            setResendCooldown(30);
+                            const timer = window.setInterval(() => {
+                              setResendCooldown((prev) => {
+                                if (prev <= 1) {
+                                  window.clearInterval(timer);
+                                  return 0;
+                                }
+                                return prev - 1;
+                              });
+                            }, 1000);
+                            showToast({
+                              title: 'Verification Email Resent',
+                              message: `A fresh confirmation link was sent to ${pendingConfirmEmail}.`,
+                              type: 'success',
+                            });
+                          }
+                        } finally {
+                          setResendLoading(false);
+                        }
+                      }}
+                      className="w-full min-h-[44px] rounded-xl bg-[#0B5FFF] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      {resendLoading
+                        ? 'Sending...'
+                        : resendCooldown > 0
+                          ? `Resend available in ${resendCooldown}s`
+                          : 'Resend verification email'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingConfirmEmail('');
+                        setMode('login');
+                      }}
+                      className="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
+                </div>
+              ) : (
               <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
                 <div className="sr-only" aria-hidden="true">
                   <label htmlFor="auth-register-company-url">Leave this field empty</label>
@@ -1280,6 +1358,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </button>
                 </div>
               </form>
+              )}
 
               {role !== 'admin' && (
                 <>
